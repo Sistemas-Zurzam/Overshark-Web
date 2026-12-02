@@ -13,6 +13,20 @@ document.querySelectorAll('[data-xmas]').forEach((banner) => {
     };
     dots.forEach((dot, index) => dot.addEventListener('click', () => show(index)));
 
+    let touchStart = null;
+    banner.addEventListener('touchstart', (event) => {
+        touchStart = [event.changedTouches[0].clientX, event.changedTouches[0].clientY];
+    }, { passive: true });
+    banner.addEventListener('touchend', (event) => {
+        if (!touchStart) return;
+        const dx = event.changedTouches[0].clientX - touchStart[0];
+        const dy = event.changedTouches[0].clientY - touchStart[1];
+        touchStart = null;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            show((current + (dx < 0 ? 1 : slides.length - 1)) % slides.length);
+        }
+    }, { passive: true });
+
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     setInterval(() => {
         if (document.hidden || banner.matches(':hover, :focus-within')) return;

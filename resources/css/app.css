@@ -1101,7 +1101,7 @@ html.line-wipe-in[data-line-wipe="bravos"]::after {
     background: #ffffff;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .os-mmenu {
         max-height: calc(100dvh - 3.5rem);
         border-top: 1px solid rgb(31 58 96 / 60%);
@@ -1154,7 +1154,7 @@ html.line-wipe-in[data-line-wipe="bravos"]::after {
 }
 
 /* Desde tablet el menú es el oscuro de siempre (el panel blanco es solo de celular). */
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .os-mmenu__panel {
         display: none;
     }
@@ -2789,7 +2789,7 @@ body:has(.os-orderbar:not([hidden])) .os-wa { bottom: 92px; }
 .os-xmas .os-xmas-dots button::before { content: ""; width: 9px; height: 9px; border: 1.5px solid #faf2e6; border-radius: 50%; background: transparent; }
 .os-xmas .os-xmas-dots button[aria-pressed="true"]::before { background: #faf7ef; border-color: #faf7ef; }
 .os-xmas .os-xmas-dots button:focus-visible { outline: 2px solid #faf7ef; outline-offset: -8px; }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .os-xmas { aspect-ratio: 1600 / 533; }
     .os-xmas .os-xmas-copy { left: 64.4cqw; right: auto; width: 33.75cqw; top: 5.76cqw; bottom: 1.25cqw; height: auto; flex-direction: column; justify-content: center; gap: 0; }
     .os-xmas .os-xmas-big { font-size: calc(8.75cqw * var(--fit)); }
@@ -2944,7 +2944,7 @@ body.theme-bravos { --nav-accent: #ffd60a; --nav-accent-ink: #171515; --nav-acce
 /* Alto de la cabecera fija (lo usan el contenido, los paneles fijos y el scroll): en celular barra + franja de marcas
    (56 + 52); desde tablet solo el navbar de 72 px (ya no hay cinta de anuncios). */
 body { --header-h: 108px; }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     body { --header-h: 72px; }
 }
 

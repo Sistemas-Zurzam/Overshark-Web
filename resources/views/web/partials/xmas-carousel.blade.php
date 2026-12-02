@@ -16,7 +16,7 @@
         @foreach ($slides as $slide)
             <div class="os-xmas-slide" @if ($loop->first) data-active @endif data-xmas-slide role="group" aria-roledescription="diapositiva" aria-label="{{ $loop->iteration }} de {{ $loop->count }}">
                 <picture class="os-xmas-bg">
-                    <source media="(min-width: 768px)" srcset="{{ $slide['desktop'] }}" width="1600" height="533">
+                    <source media="(min-width: 1024px)" srcset="{{ $slide['desktop'] }}" width="1600" height="533">
                     <img src="{{ $slide['mobile'] }}" width="1080" height="1080" alt="" @if ($loop->first) fetchpriority="high" @else loading="lazy" @endif>
                 </picture>
                 <div class="os-xmas-copy" style="--fit: {{ $slide['fit'] }}">

@@ -105,7 +105,7 @@
         @else
         {{-- Celular (Figma "02 · MOBILE" → "Nav Mobile"): barra blanca de 56 px (menú y búsqueda · logo de la marca · cuenta y bolsa)
              y debajo la franja "Cambiar marca" con los logos de las otras marcas. Desde tablet se usa la barra oscura de abajo. --}}
-        <div class="os-mnav md:hidden" data-brand="{{ $activeBrand }}">
+        <div class="os-mnav lg:hidden" data-brand="{{ $activeBrand }}">
             <div class="os-mnav__bar">
                 <div class="flex w-[88px] items-center">
                     <button type="button" data-web-menu-toggle class="os-mnav__btn os-focus" aria-label="Abrir menú" aria-expanded="false" aria-controls="web-menu">
@@ -142,7 +142,7 @@
         </div>
 
         {{-- Barra principal (diseño Figma "Nav Principal / Overshark"): logos de marca · menú central · búsqueda, cuenta y bolsa. Debajo, franja de anuncios. --}}
-        <div class="os-nav-bar hidden md:block">
+        <div class="os-nav-bar hidden lg:block">
             <div class="mx-auto grid h-[72px] max-w-[1440px] grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 xl:grid-cols-[auto_1fr_auto] xl:gap-8 xl:px-[100px]">
                 {{-- Marcas (Figma "Nav Principal"): logos blancos a la misma altura; la marca activa va resaltada
                      (y primero en Bravos, como en "Nav Principal / Bravos"). En celular solo se ve la activa. --}}
@@ -223,7 +223,7 @@
 
         <nav id="web-menu" data-web-menu class="os-mmenu hidden overflow-y-auto text-sm font-semibold xl:hidden" aria-label="Navegación móvil">
             {{-- Celular (Figma "Menú / Mobile / Overshark"): pantalla blanca con los enlaces grandes y "Cambiar de marca". --}}
-            <div class="os-mmenu__panel md:hidden">
+            <div class="os-mmenu__panel lg:hidden">
                 <p class="os-mmenu__title">Tu estilo, a un toque.</p>
                 @foreach ($storeMenu as $item)
                     <a href="{{ $item['url'] }}" class="os-mmenu__link os-focus" @if ($item['active']) aria-current="page" @endif>{{ str_replace('¡Arma tu Outfit!', 'Arma tu Outfit', $item['label']) }} →</a>
@@ -245,7 +245,7 @@
                     </form>
                 @endif
             </div>
-            <div class="mx-auto hidden max-w-[1440px] flex-col gap-1 px-4 py-4 sm:px-6 md:flex">
+            <div class="mx-auto hidden max-w-[1440px] flex-col gap-1 px-4 py-4 sm:px-6 lg:flex">
                 @foreach ($storeMenu as $item)
                     <a href="{{ $item['url'] }}" class="os-focus rounded-lg px-3 py-3 uppercase tracking-wide hover:bg-white/5 {{ $item['active'] ? 'text-electric-soft' : '' }}" @if ($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
                 @endforeach
