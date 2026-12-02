@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
  */
 class XmasCampaign
 {
-    /** @return Collection<int, array{desktop: ?string, mobile: ?string, greeting: string, big: string, tag: string, desc: string, cta: string, fit: float, price: float, url: string}> */
+    /** @return Collection<int, array{desktop: string, mobile: string, greeting: string, big: string, tag: string, desc: string, cta: string, fit: float, price: ?float, url: string}> */
     public static function slides(string $brand): Collection
     {
         $key = BrandHome::key($brand);
@@ -27,18 +27,28 @@ class XmasCampaign
                 $card = StorePages::combo($key, $slide['combo'] ?? null);
                 $desktop = StorePages::url($slide['imagen_escritorio'] ?? null);
 
-                return $card && $desktop ? [
+                if (! $desktop) {
+                    return null;
+                }
+
+                $shopUrl = match ($key) {
+                    'girls' => route('web.products.search', ['linea' => 'mujer']),
+                    'bravos' => route('web.products.search', ['marca' => 'BRAVOS']),
+                    default => route('web.products.search', ['linea' => 'hombre']),
+                };
+
+                return [
                     'desktop' => $desktop,
                     'mobile' => StorePages::url($slide['imagen_celular'] ?? null) ?? $desktop,
                     'greeting' => (string) ($season['saludo'] ?? ''),
                     'big' => (string) ($slide['grande'] ?? ''),
                     'tag' => (string) ($slide['sello'] ?? ''),
-                    'desc' => (string) ($slide['descripcion'] ?? ''),
-                    'cta' => (string) ($slide['boton'] ?? ''),
+                    'desc' => $card ? (string) ($slide['descripcion'] ?? '') : rtrim((string) preg_replace('/\s+x\s*$/iu', '', (string) ($slide['descripcion'] ?? ''))),
+                    'cta' => $card ? (string) ($slide['boton'] ?? '') : 'Ver prendas',
                     'fit' => max(0.5, min(1.5, (float) ($slide['ajuste'] ?? 1) ?: 1)),
-                    'price' => (float) $card['price'],
-                    'url' => $card['url'],
-                ] : null;
+                    'price' => $card ? (float) $card['price'] : null,
+                    'url' => $card['url'] ?? $shopUrl,
+                ];
             })
             ->filter()
             ->values();

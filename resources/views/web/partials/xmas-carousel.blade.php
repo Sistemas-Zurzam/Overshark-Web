@@ -26,7 +26,7 @@
                     </h2>
                     <div class="os-xmas-buy">
                         <p class="os-xmas-desc">{{ $slide['desc'] }}</p>
-                        <p class="os-xmas-price">S/ {{ number_format($slide['price'], 2) }}</p>
+                        @if ($slide['price'] !== null)<p class="os-xmas-price">S/ {{ number_format($slide['price'], 2) }}</p>@endif
                         <a class="os-xmas-btn" href="{{ $slide['url'] }}">{{ $slide['cta'] }}</a>
                     </div>
                 </div>
@@ -35,7 +35,7 @@
         @if (count($slides) > 1)
             <div class="os-xmas-dots" role="group" aria-label="Elegir combo">
                 @foreach ($slides as $slide)
-                    <button type="button" data-xmas-show="{{ $loop->index }}" aria-label="{{ $slide['desc'] }} S/ {{ number_format($slide['price'], 2) }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"></button>
+                    <button type="button" data-xmas-show="{{ $loop->index }}" aria-label="{{ $slide['desc'] }}{{ $slide['price'] !== null ? ' S/ '.number_format($slide['price'], 2) : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"></button>
                 @endforeach
             </div>
         @endif

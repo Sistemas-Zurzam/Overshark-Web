@@ -38,9 +38,10 @@ class XmasCampaignTest extends TestCase
             ->assertSee('S/ 95.00')
             ->assertSee('href="'.route('web.combos.show', $slim).'"', false)
             ->assertSee('Ver combo Slim Fit')
-            // Combo inactivo o sin combo en la tienda: esa diapositiva no sale.
-            ->assertDontSee('9 polos clásicos jersey x')
-            ->assertDontSee('2 mom jeans + 2 slim fit x')
+            // La portada permanece visible; los combos no disponibles llevan a las prendas sin anunciar su precio.
+            ->assertSee('9 polos clásicos jersey')
+            ->assertSee('2 mom jeans + 2 slim fit')
+            ->assertSee('Ver prendas')
             ->assertDontSee('Black <span>Friday</span>', false);
     }
 
@@ -64,11 +65,19 @@ class XmasCampaignTest extends TestCase
             ->assertDontSee('id="bravos-title"', false);
     }
 
-    public function test_without_matching_combos_the_men_home_has_no_carousel(): void
+    public function test_without_matching_combos_the_hero_still_shows_without_an_unavailable_price(): void
     {
         $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
-            ->assertDontSee('class="os-xmas ', false)
+            ->assertSee('class="os-xmas ', false)
+            ->assertSee('images/navidad/fondo-5-slim-fit-escritorio.webp', false)
+            ->assertSee('Ver prendas')
+            ->assertDontSee('S/ 99.00')
             ->assertDontSee('Black <span>Friday</span>', false)
             ->assertSee('Compra por prenda o en combo');
+
+        $this->withSession(['storefront.line' => 'mujer'])->get('/')->assertOk()
+            ->assertSee('os-xmas--light', false)
+            ->assertSee('images/navidad/fondo-girls-corta-9-escritorio.webp', false)
+            ->assertSee('Ver prendas');
     }
 }
