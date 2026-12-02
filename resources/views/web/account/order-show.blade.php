@@ -14,7 +14,7 @@
 @endphp
 
 @section('account')
-    <a href="{{ route('customer.orders') }}" class="os-focus text-[13px] font-bold text-[#2467cf] hover:underline">← Mis pedidos</a>
+    <a href="{{ route('customer.orders') }}" class="os-focus text-[13px] font-bold text-[#cc1f16] hover:underline">← Mis pedidos</a>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         @include('web.account.partials.order-status', ['order' => $order])

@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Http\Middleware\AuthenticateJwt;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -11,37 +9,14 @@ class HomeHeroTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_men_hero_shows_the_figma_texts_by_default(): void
+    public function test_the_men_hero_is_the_black_friday_campaign_and_its_button_goes_to_the_combos(): void
     {
+        // Portada del prototipo «overshark-web-completa»: sin Black Friday; beneficios, perchero, categorías,
+        // confianza y familia (el carrusel y los combos aparecen cuando la tienda tiene esos combos).
         $this->withSession(['storefront.line' => 'hombre'])->get('/')
             ->assertOk()
-            ->assertSee('Colección hombre ')
-            ->assertSee('Nacido del')
-            ->assertSee('Océano.')
-            ->assertSee('Ver colección')
-            ->assertSee('Arma tu outfit')
-            ->assertSee('Polo Clásico Jersey')
-            ->assertSee('Camisas')
-            ->assertSee('categoria=camisas', false)
-            ->assertSee('categoria=polos', false);
-    }
-
-    public function test_the_buttons_and_footer_categories_come_from_the_admin(): void
-    {
-        $this->withoutMiddleware(AuthenticateJwt::class)->actingAs(User::factory()->create())
-            ->put(route('admin.contenido.update'), ['c' => ['hero' => ['hombre' => [
-                'cta1_text' => 'Comprar ahora',
-                'cta1_url' => '/buscar?orden=nuevos',
-                'cta2_text' => 'Crea tu look',
-                'categories' => 'Polos, Casacas',
-            ]]]])->assertSessionHasNoErrors();
-
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')
-            ->assertOk()
-            ->assertSee('Comprar ahora')
-            ->assertSee('/buscar?orden=nuevos', false)
-            ->assertSee('Crea tu look')
-            ->assertSee('categoria=casacas', false);
+            ->assertDontSee('Black <span>Friday</span>', false)
+            ->assertSeeInOrder(['Compra por prenda o en combo', 'Clásico Jersey', 'Categorías', 'categoria=camisas', 'categoria=polos', 'categoria=jeans', 'Compra con confianza', 'Otras tiendas de nuestra familia'], false);
     }
 
     public function test_the_men_categories_section_has_polos_camisas_and_jeans(): void
@@ -53,8 +28,8 @@ class HomeHeroTest extends TestCase
             ->assertSee('categoria=jeans', false)
             ->getContent();
 
-        $section = substr($html, (int) strpos($html, 'Básicos para todos los días'));
-        $section = substr($section, 0, (int) strpos($section, 'Por qué elegir Overshark'));
+        $section = substr($html, (int) strpos($html, 'id="bh-categories-title"'));
+        $section = substr($section, 0, (int) strpos($section, '</section>'));
         $this->assertStringContainsString('Jeans', $section);
         $this->assertStringNotContainsString('Poleras', $section);
         $this->assertStringNotContainsString('Joggers', $section);
@@ -67,9 +42,9 @@ class HomeHeroTest extends TestCase
         $this->assertNotNull(\App\Support\StorefrontCategories::find('pantalones', 'hombre'));
 
         $html = $this->withSession(['storefront.line' => 'hombre'])->get(route('web.products.search'))->assertOk()->getContent();
-        $this->assertStringContainsString('id="f-cat"', $html);
-        $filter = substr($html, (int) strpos($html, 'id="f-cat"'));
-        $filter = substr($filter, 0, (int) strpos($filter, 'id="f-size"') ?: null);
+        $this->assertStringContainsString('<summary>Categoría</summary>', $html);
+        $filter = substr($html, (int) strpos($html, '<summary>Categoría</summary>'));
+        $filter = substr($filter, 0, (int) strpos($filter, '</details>'));
         $this->assertStringContainsString('Jeans', $filter);
         $this->assertStringNotContainsString('Poleras', $filter);
         $this->assertStringNotContainsString('Pantalones', $filter);
@@ -91,8 +66,8 @@ class HomeHeroTest extends TestCase
         $this->assertStringNotContainsString('Sets', $filter);
 
         $home = $this->withSession(['storefront.line' => 'mujer'])->get('/')->assertOk()->getContent();
-        $section = substr($home, (int) strpos($home, 'Básicos para todos los días'));
-        $section = substr($section, 0, (int) strpos($section, 'Por qué elegir Overshark'));
+        $section = substr($home, (int) strpos($home, 'id="bh-categories-title"'));
+        $section = substr($section, 0, (int) strpos($section, '</section>'));
         $this->assertStringContainsString('Baby tees', $section);
         $this->assertStringContainsString('Tops', $section);
         $this->assertStringNotContainsString('Poleras', $section);

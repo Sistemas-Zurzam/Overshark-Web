@@ -200,7 +200,7 @@
                         <img src="{{ $img($look) }}" alt="" class="h-[128px] w-[96px] object-cover" loading="lazy">
                     @endforeach
                 </div>
-                <a href="{{ route('web.outfit') }}" class="os-hh-btn os-focus bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)]">Empezar mi look →</a>
+                <a href="{{ route('web.outfit') }}" class="os-hh-btn os-focus bg-[#171515] text-white hover:bg-[var(--hh-accent)]">Empezar mi look →</a>
             </div>
         </div>
     </section>

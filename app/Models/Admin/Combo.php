@@ -25,6 +25,7 @@ class Combo extends Model
         'selection_limit',
         'notes',
         'status',
+        'auto_apply',
         'is_draft',
         'url',
     ];
@@ -50,6 +51,7 @@ class Combo extends Model
             'items' => 'array',
             'selection_limit' => 'integer',
             'status' => 'boolean',
+            'auto_apply' => 'boolean',
             'is_draft' => 'boolean',
         ];
     }

@@ -9,7 +9,12 @@
         ->get();
     $cartItems = collect(session('cart.items', []));
     $cartCount = $cartItems->sum('qty');
-    $cartTotal = $cartItems->sum(fn ($item) => ((float) ($item['price'] ?? 0)) * ((int) ($item['qty'] ?? 0)));
+    // Total con combos automáticos, ofertas y escalones (App\Support\CartPricing): el mismo que se cobra.
+    $cartPricing = $cartItems->isNotEmpty() ? \App\Support\CartPricing::price($cartItems->all()) : null;
+    $cartTotal = (float) ($cartPricing['net'] ?? 0);
+    // Lo mismo que muestra /carrito debajo de las prendas: «Llevas 1 de 2», ofertas cruzadas y la meta de envío.
+    $cartCrossSell = $cartPricing ? \App\Support\CartPricing::crossSell($cartPricing, 3) : [];
+    $cartFreeFrom = $cartPricing ? \App\Support\Shipping::freeFrom() : 0;
     $storeLine = session('storefront.line') === 'mujer' ? 'mujer' : 'hombre';
     $customerAccount = auth('customer')->user();
     // Al agregar una prenda con sugerencias se abre el modal "Te puede interesar"; sin ellas, el carrito lateral.
@@ -78,7 +83,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="@yield('meta_description', 'Overshark, tienda online')">
-    <meta name="theme-color" content="#030a1c">
+    <meta name="theme-color" content="#171515">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Overshark')</title>
     @if ($brand->iconUrl())
@@ -86,12 +91,12 @@
     @endif
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@500;600;700;900&family=Big+Shoulders+Display:wght@900&family=Josefin+Sans:wght@600;700&family=Manrope:wght@500;700;800&family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,900&family=Playfair+Display:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Barlow+Condensed:wght@700;800&family=Inter:wght@500;600;700;900&family=Big+Shoulders+Display:wght@900&family=Josefin+Sans:wght@600;700&family=Manrope:wght@400;500;700;800&family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,900&family=Playfair+Display:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
     @stack('head')
     @include('partials.tracking-pixels')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body style="--header-h: 108px" class="@yield('body-class', $storeLine === 'mujer' ? 'theme-neon theme-girls' : 'theme-neon') min-h-screen antialiased">
+<body class="@yield('body-class', $storeLine === 'mujer' ? 'theme-neon theme-girls' : 'theme-neon') min-h-screen antialiased">
     <a href="#contenido" class="sr-only z-[80] rounded-md bg-white px-4 py-2 font-bold text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Saltar al contenido</a>
 
     <header class="@yield('header-class', 'os-header fixed inset-x-0 top-0 z-50 text-white')">
@@ -167,9 +172,9 @@
                     <details data-account-menu class="os-nav-icon os-nav-icon--account">
                         <summary class="os-focus os-nav-icon relative cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="{{ $customerAccount ? 'Mi cuenta, '.$customerAccount->name : 'Mi cuenta' }}">
                             <img src="{{ asset('images/nav/cuenta.svg') }}" alt="" width="22" height="22">
-                            @if ($customerAccount)<span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#2fb37f] ring-2 ring-[#061c2d]" aria-hidden="true"></span>@endif
+                            @if ($customerAccount)<span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#2fb37f] ring-2 ring-[#171515]" aria-hidden="true"></span>@endif
                         </summary>
-                        <div class="absolute right-0 top-[calc(100%+14px)] z-[65] w-56 bg-white py-2 text-[14px] font-bold text-[#0b0f14] shadow-[0_12px_40px_rgb(11_15_20/22%)]">
+                        <div class="absolute right-0 top-[calc(100%+14px)] z-[65] w-56 bg-white py-2 text-[14px] font-bold text-[#171515] shadow-[0_12px_40px_rgb(11_15_20/22%)]">
                             @if ($customerAccount)
                                 <p class="truncate border-b border-[#eef1f4] px-4 pb-2 text-[12px] font-semibold text-[#65717c]">{{ $customerAccount->email }}</p>
                                 <a href="{{ route('customer.account') }}" class="block px-4 py-2.5 hover:bg-[#f5f7f9]">Mi cuenta</a>
@@ -188,6 +193,8 @@
                             <img src="{{ asset('images/nav/cuenta.svg') }}" alt="" width="22" height="22">
                         </a>
                     @endif
+                    {{-- Total del pedido junto a la bolsa (Figma «Nav Principal»): se actualiza al agregar con la hoja rápida. --}}
+                    <a href="{{ route('web.cart.index') }}" class="os-focus os-nav-total" data-nav-total aria-label="Ver mi pedido, total S/{{ number_format($cartTotal, 2) }}">S/{{ number_format($cartTotal, 2) }}</a>
                     <button type="button" data-cart-open class="os-focus os-nav-icon relative" aria-label="Carrito de compras, {{ $cartCount }} {{ $cartCount === 1 ? 'producto' : 'productos' }}, total S/{{ number_format($cartTotal, 2) }}">
                         <img src="{{ asset('images/nav/bolsa.svg') }}" alt="" width="22" height="22">
                         @if ($cartCount > 0)
@@ -202,31 +209,15 @@
             </div>
         </div>
 
-        {{-- Cinta: el combo más conveniente de la marca en la que se está (Overshark, Girls o Bravos) y sus combos. --}}
-        @php
-            $announceBrand = match ($activeBrand) { 'bravos' => 'Bravos', 'girls' => 'Girls', default => 'Overshark' };
-            $announceCombo = \App\Support\SiteContent::combo($announceBrand);
-            $announceUrl = route('web.combos.index', ['marca' => $announceBrand]);
-        @endphp
-        <a href="{{ $announceUrl }}" class="os-announce" aria-label="Combos {{ $announceCombo }}, {{ \App\Support\SiteContent::t('envío desde {desde} a todo el Perú, ') }}{{ \Illuminate\Support\Str::lower(\App\Support\SiteContent::get('promos.anuncio_pago')) }}. Ver combos">
-            <span>Combos {{ $announceCombo }}</span>
-            <span class="hidden sm:inline" aria-hidden="true">·</span>
-            <span class="hidden sm:inline">{{ \App\Support\SiteContent::t('Envío desde {desde} a todo el Perú') }}</span>
-            <span class="hidden md:inline" aria-hidden="true">·</span>
-            <span class="hidden md:inline">{{ \App\Support\SiteContent::get('promos.anuncio_pago') }}</span>
-        </a>
+        {{-- Sin cinta de anuncios («Combos … · Envío desde … · Pago contraentrega»): el navbar va solo, como en el prototipo. --}}
         @endif
 
-        <div id="search-panel" data-search-panel class="hidden border-t border-edge/60 bg-abyss/95 px-4 py-4 sm:px-6">
-            <form action="{{ $storeLine === 'mujer' && ! $brandPageContext ? route('web.girls.products') : route('web.products.search') }}" method="GET" class="mx-auto flex max-w-2xl items-center gap-2" role="search">
-                <label for="product-search" class="sr-only">Buscar productos</label>
-                <div class="relative w-full">
-                    <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                        <svg class="h-4 w-4 text-haze" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-                    </div>
-                    <input type="text" id="product-search" name="q" value="{{ request('q') }}" class="block w-full rounded-full border border-edge-strong bg-panel py-3 pl-10 pr-4 text-sm font-semibold text-white outline-none placeholder:text-haze focus:border-neon-soft focus:ring-4 focus:ring-neon/25" placeholder="Buscar polos, camisas, pantalones..." required>
-                </div>
-                <button type="submit" class="btn-primary h-11 shrink-0 px-6">Buscar</button>
+        {{-- Buscador (prototipo «overshark-web-completa», .header.nav .search): barra carbón con la etiqueta, el campo y el botón. --}}
+        <div id="search-panel" data-search-panel class="os-search hidden">
+            <form action="{{ $storeLine === 'mujer' && ! $brandPageContext ? route('web.girls.products') : route('web.products.search') }}" method="GET" class="os-search__form" role="search">
+                <label for="product-search" class="os-search__label">Buscar en la tienda</label>
+                <input type="search" id="product-search" name="q" value="{{ request('q') }}" class="os-search__input" placeholder="Polos, jeans, baby tees…" autocomplete="off" required>
+                <button type="submit" class="os-search__button os-focus">Buscar</button>
             </form>
         </div>
 
@@ -299,14 +290,14 @@
     <main id="contenido" class="@yield('main-class', 'pt-[var(--header-h)]')" tabindex="-1">@yield('content')</main>
 
     {{-- Carrito lateral: mismo sistema visual que las páginas nuevas (.os-hh); en la línea mujer usa la paleta Girls. --}}
-    <div data-cart-overlay class="fixed inset-0 z-[60] hidden bg-[#0b0f14]/55" aria-hidden="true"></div>
+    <div data-cart-overlay class="fixed inset-0 z-[60] hidden bg-[#171515]/55" aria-hidden="true"></div>
     <aside data-cart-drawer data-open="{{ $cartOpen ? 'true' : 'false' }}" @class(['cart-drawer os-hh fixed bottom-0 right-0 top-0 z-[70] flex w-full translate-x-full flex-col shadow-[-12px_0_40px_rgb(11_15_20/18%)] transition-transform duration-300 sm:max-w-[440px]', 'os-hh--girls' => $storeLine === 'mujer']) aria-label="Carrito de compras">
         <div class="flex items-center justify-between gap-4 border-b border-[var(--shop-line)] px-5 py-5 sm:px-6">
             <div class="flex items-baseline gap-3">
                 <h2 @class(['leading-none', 'os-josefin text-[26px] uppercase' => $storeLine === 'mujer', 'os-hh-display text-[34px]' => $storeLine !== 'mujer'])>Tu carrito</h2>
                 <span class="text-[14px] font-bold text-[#545966]">{{ $cartCount }} {{ $cartCount === 1 ? 'prenda' : 'prendas' }}</span>
             </div>
-            <button type="button" data-cart-close class="os-focus grid h-10 w-10 place-items-center text-[#0b0f14] transition hover:bg-[var(--hh-soft)] hover:text-[var(--hh-accent)]" aria-label="Cerrar carrito">
+            <button type="button" data-cart-close class="os-focus grid h-10 w-10 place-items-center text-[#171515] transition hover:bg-[var(--hh-soft)] hover:text-[var(--hh-accent)]" aria-label="Cerrar carrito">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             </button>
         </div>
@@ -390,30 +381,97 @@
                     </span>
                     <p class="text-[18px] font-extrabold">Tu carrito está vacío</p>
                     <p class="max-w-[280px] text-[14px] font-medium text-[#545966]">Agrega tus prendas favoritas y aparecerán aquí.</p>
-                    <a href="{{ route('web.products.search') }}" class="os-hh-btn os-focus mt-2 bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)]">Ir a la tienda →</a>
+                    <a href="{{ route('web.products.search') }}" class="os-hh-btn os-focus mt-2 bg-[#171515] text-white hover:bg-[var(--hh-accent)]">Ir a la tienda →</a>
                 </div>
             @endforelse
+
+            @if ($cartPricing)
+                @php
+                    $drawerMoney = fn (float $amount) => 'S/ '.number_format($amount, 2);
+                @endphp
+                <div class="flex flex-col gap-3 border-t border-[var(--shop-line)] py-5">
+                    {{-- Combos y ofertas que el carrito ya aplicó --}}
+                    @foreach (collect($cartPricing['adjustments'])->whereIn('type', ['combo', 'oferta']) as $adjustment)
+                        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[#e7f4ec] px-4 py-3 text-[13px] font-extrabold text-[#127a4b]">
+                            <span class="min-w-0 flex-1">✓ {{ $adjustment['type'] === 'combo' ? 'Combo aplicado' : 'Oferta aplicada' }}: {{ $adjustment['label'] }}</span>
+                            <span class="shrink-0">Ahorras {{ $drawerMoney($adjustment['amount']) }}</span>
+                        </p>
+                    @endforeach
+
+                    {{-- «Llevas 1 de 2»: completa el combo sin salir del panel --}}
+                    @foreach ($cartPricing['nudges'] as $nudge)
+                        <div class="flex flex-col items-start gap-2 border-2 border-[#171515] bg-[var(--hh-soft)] p-4">
+                            <p class="text-[15px] font-extrabold">{{ $nudge['title'] }}</p>
+                            <p class="text-[13px]">{{ $nudge['text'] }}</p>
+                            <div class="h-1.5 w-full bg-white" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $nudge['size'] }}" aria-valuenow="{{ $nudge['have'] }}" aria-label="{{ $nudge['title'] }}">
+                                <div class="h-full bg-[#cc1f16]" style="width: {{ round($nudge['progress'] * 100) }}%"></div>
+                            </div>
+                            <button type="button" class="os-focus mt-1 inline-flex h-10 items-center bg-[#171515] px-5 text-[12px] font-extrabold uppercase tracking-[0.5px] text-white hover:bg-[#2e2a2b]" data-quick-add="{{ $nudge['product_id'] }}" data-quick-reload>Quiero esta oferta</button>
+                        </div>
+                    @endforeach
+
+                    {{-- Combina con tu pedido: ofertas cruzadas y prendas de las 3 marcas --}}
+                    @if ($cartCrossSell !== [])
+                        <p class="mt-1 text-[15px] font-extrabold uppercase">Combina con tu pedido</p>
+                        @foreach ($cartCrossSell as $card)
+                            <div class="flex items-center justify-between gap-3 rounded-[10px] border border-[#d9e3ed] bg-white px-2.5 py-2.5">
+                                <button type="button" class="os-focus flex min-w-0 items-center gap-3 text-left" data-quick-add="{{ $card['product']->id }}" data-quick-reload>
+                                    <img src="{{ $card['product']->display_image ?? asset('images/default-hero-banner.png') }}" alt="" class="h-16 w-12 shrink-0 rounded-md bg-[var(--hh-soft)] object-cover" loading="lazy">
+                                    <span class="flex min-w-0 flex-col gap-1 font-bold">
+                                        <span class="text-[10px] uppercase text-[#545966]">{{ $card['brand'] }}</span>
+                                        <span class="truncate text-[13px]">{{ \App\Support\ProductName::title((string) $card['product']->name) }}</span>
+                                        <span class="text-[13px]">
+                                            @if ($card['offer_price'] !== null && $card['offer_price'] < $card['price'])
+                                                <span class="text-[#127a4b]">{{ $drawerMoney($card['offer_price']) }}</span>
+                                                <span class="ml-1 font-medium text-[#545966] line-through">{{ $drawerMoney($card['price']) }}</span>
+                                            @else
+                                                {{ $drawerMoney($card['price']) }}
+                                            @endif
+                                        </span>
+                                        @if ($card['label'])<span class="text-[11px] font-extrabold text-[#9e1610]">{{ $card['label'] }}</span>@endif
+                                    </span>
+                                </button>
+                                <button type="button" class="os-focus h-9 shrink-0 rounded-lg bg-[#171515] px-3 text-[12px] font-bold text-white hover:bg-[#2e2a2b]" data-quick-add="{{ $card['product']->id }}" data-quick-reload>Agregar</button>
+                            </div>
+                        @endforeach
+                    @endif
+
+                    {{-- Siguiente meta por monto (Admin → Ofertas del carrito) o aviso de envío --}}
+                    @if ($cartPricing['next_tier'])
+                        <div class="flex flex-col gap-2 bg-[var(--hh-soft)] px-4 py-3">
+                            <p class="text-[13px] font-bold">{{ $cartPricing['next_tier']['text'] }}</p>
+                            <div class="h-1.5 w-full bg-white"><div class="h-full bg-[#cc1f16]" style="width: {{ round($cartPricing['next_tier']['progress'] * 100) }}%"></div></div>
+                        </div>
+                    @else
+                        <p class="bg-[var(--hh-soft)] px-4 py-3 text-[13px] font-bold">{{ $cartFreeFrom > 0 && $cartTotal >= $cartFreeFrom ? 'Tu envío es gratis.' : 'Aprovecha tu envío: el costo no cambia si agregas más prendas.' }}</p>
+                    @endif
+
+                    <a href="{{ $combosUrl }}" class="os-focus flex items-center justify-between gap-3 border border-dashed border-[var(--shop-check-line)] px-4 py-3 transition hover:border-[var(--hh-accent)]">
+                        <span class="flex flex-col">
+                            <span class="text-[14px] font-extrabold">¡Ahorra más comprando en pack!</span>
+                            <span class="text-[12px] font-medium text-[#545966]">Mira los combos con mejor precio.</span>
+                        </span>
+                        <span class="shrink-0 text-[13px] font-extrabold text-[var(--hh-accent)]">Ver combos →</span>
+                    </a>
+                </div>
+            @endif
         </div>
 
         @if ($cartItems->isNotEmpty())
             <div class="border-t border-[var(--shop-line)] px-5 pb-5 pt-4 sm:px-6">
-                <a href="{{ $combosUrl }}" class="os-focus mb-4 flex items-center justify-between gap-3 border border-dashed border-[var(--shop-check-line)] px-4 py-3 transition hover:border-[var(--hh-accent)]">
-                    <span class="flex flex-col">
-                        <span class="text-[14px] font-extrabold">¡Ahorra más comprando en pack!</span>
-                        <span class="text-[12px] font-medium text-[#545966]">Mira los combos con mejor precio.</span>
-                    </span>
-                    <span class="shrink-0 text-[13px] font-extrabold text-[var(--hh-accent)]">Ver combos →</span>
-                </a>
                 <div class="flex items-baseline justify-between">
                     <span class="text-[16px] font-extrabold">Subtotal</span>
                     <span class="text-[24px] font-extrabold">S/ {{ number_format($cartTotal, 2) }}</span>
                 </div>
+                @if (($cartPricing['discount'] ?? 0) > 0)
+                    <p class="mt-1 text-[13px] font-extrabold text-[#127a4b]">Ahorras S/ {{ number_format($cartPricing['discount'], 2) }} con combos y ofertas.</p>
+                @endif
                 <p class="mt-1 text-[12px] font-medium text-[#545966]">El envío se calcula al finalizar la compra.</p>
-                <a href="{{ route('web.cart.index') }}" class="os-hh-btn os-focus mt-4 w-full gap-2 bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)]">
+                <a href="{{ route('web.cart.index') }}" class="os-hh-btn os-focus mt-4 w-full gap-2 bg-[#171515] text-white hover:bg-[var(--hh-accent)]">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8h14l1 13H4Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
                     Comprar ahora
                 </a>
-                <button type="button" data-cart-close class="os-focus mt-3 w-full py-2 text-[13px] font-extrabold uppercase tracking-[1.2px] text-[#0b0f14] underline-offset-4 hover:text-[var(--hh-accent)] hover:underline">Seguir comprando</button>
+                <button type="button" data-cart-close class="os-focus mt-3 w-full py-2 text-[13px] font-extrabold uppercase tracking-[1.2px] text-[#171515] underline-offset-4 hover:text-[var(--hh-accent)] hover:underline">Seguir comprando</button>
             </div>
         @endif
     </aside>
@@ -511,7 +569,7 @@
                 <h2 class="text-[16px] font-medium">Envíos a todo el Perú</h2>
                 <p class="text-[14px] leading-6 text-[var(--ft-muted)]">{{ \App\Support\SiteContent::t('Lima: delivery {lima}') }}</p>
                 <p class="text-[14px] leading-6 text-[var(--ft-muted)]">{{ \App\Support\SiteContent::t('Agencia Shalom: {agencia}') }}</p>
-                <p class="rounded-[6px] bg-[#e9f7f9] px-2.5 py-1 text-[14px] font-medium leading-[18px] text-[#1c7696]">Recojo en almacén gratis</p>
+                <p class="rounded-[6px] bg-[#e9f7f9] px-2.5 py-1 text-[14px] font-medium leading-[18px] text-[#cc1f16]">Recojo en almacén gratis</p>
                 <a href="{{ route('web.claims.create') }}" class="os-focus mt-2 block transition hover:opacity-80" aria-label="Libro de Reclamaciones">
                     <img src="{{ asset('images/iconos/libro_reclamaciones.svg') }}" alt="" class="h-[83px] w-[121px] object-contain">
                 </a>
@@ -538,6 +596,7 @@
             <svg viewBox="0 0 32 32" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M16.04 3C8.85 3 3 8.82 3 15.98c0 2.29.6 4.52 1.75 6.49L3 29l6.7-1.75a13.1 13.1 0 0 0 6.34 1.62h.01c7.19 0 13.04-5.82 13.04-12.98C29.09 8.82 23.24 3 16.04 3Zm0 23.68h-.01a10.9 10.9 0 0 1-5.53-1.51l-.4-.24-3.98 1.04 1.06-3.86-.26-.4a10.7 10.7 0 0 1-1.66-5.73c0-5.95 4.87-10.79 10.79-10.79 5.93 0 10.77 4.84 10.77 10.79 0 5.95-4.84 10.7-10.78 10.7Zm5.91-8.05c-.32-.16-1.92-.94-2.21-1.05-.3-.11-.51-.16-.73.16-.21.32-.83 1.05-1.02 1.27-.19.21-.38.24-.7.08-.32-.16-1.36-.5-2.59-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.38.48-.56.16-.19.21-.32.32-.54.11-.21.05-.4-.03-.56-.08-.16-.73-1.75-1-2.4-.26-.63-.53-.54-.73-.55h-.62c-.21 0-.56.08-.86.4-.3.32-1.13 1.1-1.13 2.69 0 1.58 1.16 3.11 1.32 3.33.16.21 2.28 3.47 5.52 4.87.77.33 1.37.53 1.84.68.77.24 1.48.21 2.03.13.62-.09 1.92-.78 2.19-1.54.27-.75.27-1.4.19-1.54-.08-.13-.29-.21-.62-.37Z"/></svg>
         </a>
     @endif
+    @include('web.partials.shop-overlays')
     @yield('scripts')
     @include('web.partials.legal-modal')
 </body>

@@ -33,10 +33,14 @@
 @endphp
 
 @section('content')
+    @if ($line === 'hombre')
+        {{-- Overshark Hombre: ficha del Figma «11 · Flujo del cliente» (03 · Ficha de producto). --}}
+        @include('web.partials.pdp-hombre')
+    @else
     <div @class(['os-hh os-bpdp', 'os-hh--girls' => $line === 'girls', 'os-hh--bravos' => $line === 'bravos']) data-pdp data-pdp-stock='@json($stockByColor)' data-pdp-prices='@json($priceMap)'>
         <div class="os-bravos-wrap flex flex-col gap-5 py-9 max-md:!px-6 md:gap-8 md:py-10 lg:py-16">
             {{-- Celular (Figma "Producto / … / Mobile"): «← Volver a la tienda» en lugar de la ruta. --}}
-            <a href="{{ $shopUrl }}" class="os-focus self-start text-[13px] font-extrabold leading-[1.35] text-[#0d0f14] md:hidden">← Volver a la tienda</a>
+            <a href="{{ $shopUrl }}" class="os-focus self-start text-[13px] font-extrabold leading-[1.35] text-[#171515] md:hidden">← Volver a la tienda</a>
             <nav aria-label="Ruta" class="hidden text-[13px] leading-[1.45] text-[#65717c] md:block">
                 <a href="{{ $homeUrl }}" class="hover:text-[#0b1015]">Inicio</a>
                 <span class="mx-1.5" aria-hidden="true">/</span>
@@ -76,7 +80,7 @@
                 </div>
 
                 {{-- Información y compra --}}
-                <div class="flex flex-col gap-5 text-[#0b1015] max-md:font-['Manrope'] max-md:text-[#0d0f14]">
+                <div class="flex flex-col gap-5 text-[#0b1015] max-md:font-['Manrope'] max-md:text-[#171515]">
                     @if ($categorySlug)
                         <p class="text-[11px] font-extrabold uppercase leading-[1.35] md:hidden">{{ \App\Support\StorefrontCategories::label($categorySlug) }}</p>
                     @endif
@@ -136,7 +140,7 @@
                             <button type="button" data-pdp-qty="1" class="os-focus grid h-9 w-9 place-items-center text-[18px] hover:bg-[#f5f7f9]" aria-label="Agregar una unidad">+</button>
                         </div>
 
-                        <button type="submit" data-pdp-submit class="os-focus h-12 w-full bg-[#071226] text-[14px] font-extrabold uppercase text-white md:bg-[var(--shop-deep)] md:text-[13px] md:font-bold transition hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40">Agregar al carrito</button>
+                        <button type="submit" data-pdp-submit class="os-focus h-12 w-full bg-[#171515] text-[14px] font-extrabold uppercase text-white md:bg-[var(--shop-deep)] md:text-[13px] md:font-bold transition hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40">Agregar al carrito</button>
                         <button type="submit" name="checkout" value="1" data-pdp-submit class="os-focus h-12 w-full border border-[#dae0e5] bg-white text-[13px] font-bold uppercase text-[#0b1015] transition hover:border-[var(--shop-deep)] disabled:cursor-not-allowed disabled:opacity-40">Comprar ahora</button>
                     </form>
 
@@ -192,6 +196,7 @@
             @endif
         </div>
     </div>
+    @endif
 
     @if ($producto->sizeGuideImageUrl())
         <div data-size-guide-modal class="fixed inset-0 z-50 hidden bg-black/85 px-4 py-6 backdrop-blur-sm sm:px-8" role="dialog" aria-modal="true" aria-label="Guía de tallas">

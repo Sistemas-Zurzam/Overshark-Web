@@ -8,24 +8,24 @@
         <a href="{{ route('customer.orders') }}" class="os-focus border border-[#dae0e5] p-5 transition hover:border-[#0b1015]">
             <p class="text-[13px] font-bold text-[#65717c]">Pedidos</p>
             <p class="mt-1 text-[30px] font-extrabold leading-none">{{ $ordersCount }}</p>
-            <p class="mt-3 text-[13px] font-bold text-[#2467cf]">Ver historial →</p>
+            <p class="mt-3 text-[13px] font-bold text-[#cc1f16]">Ver historial →</p>
         </a>
         <a href="{{ route('customer.addresses') }}" class="os-focus border border-[#dae0e5] p-5 transition hover:border-[#0b1015]">
             <p class="text-[13px] font-bold text-[#65717c]">Direcciones</p>
             <p class="mt-1 text-[30px] font-extrabold leading-none">{{ $addressesCount }}</p>
-            <p class="mt-3 text-[13px] font-bold text-[#2467cf]">Administrar →</p>
+            <p class="mt-3 text-[13px] font-bold text-[#cc1f16]">Administrar →</p>
         </a>
         <a href="{{ route('customer.profile') }}" class="os-focus border border-[#dae0e5] p-5 transition hover:border-[#0b1015]">
             <p class="text-[13px] font-bold text-[#65717c]">Perfil y seguridad</p>
             <p class="mt-1 truncate text-[16px] font-extrabold leading-[1.9]">{{ $account->email }}</p>
-            <p class="mt-3 text-[13px] font-bold text-[#2467cf]">Editar →</p>
+            <p class="mt-3 text-[13px] font-bold text-[#cc1f16]">Editar →</p>
         </a>
     </div>
 
     <section class="mt-8" aria-labelledby="last-orders">
         <div class="flex items-baseline justify-between gap-3">
             <h2 id="last-orders" class="text-[20px] font-extrabold">{{ $recentOrders->count() > 1 ? 'Tus últimos pedidos' : 'Tu último pedido' }}</h2>
-            @if ($ordersCount > 3)<a href="{{ route('customer.orders') }}" class="text-[13px] font-bold text-[#2467cf] hover:underline">Ver todos</a>@endif
+            @if ($ordersCount > 3)<a href="{{ route('customer.orders') }}" class="text-[13px] font-bold text-[#cc1f16] hover:underline">Ver todos</a>@endif
         </div>
 
         @forelse ($recentOrders as $order)

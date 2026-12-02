@@ -44,7 +44,7 @@
 
     <form method="POST" action="{{ route('web.claims.store') }}">
         @csrf
-        <button type="submit" class="os-focus flex h-12 w-full items-center justify-center bg-[#071226] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#0078d7]">Confirmar envío</button>
+        <button type="submit" class="os-focus flex h-12 w-full items-center justify-center bg-[#171515] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#cc1f16]">Confirmar envío</button>
     </form>
 
     <a href="{{ route('web.claims.edit') }}" class="os-focus w-fit text-[14px] font-extrabold leading-[1.55] underline-offset-4 hover:underline">← Editar mi solicitud</a>

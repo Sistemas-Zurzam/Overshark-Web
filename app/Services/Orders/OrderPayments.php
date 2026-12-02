@@ -8,8 +8,8 @@ use App\Support\Checkout;
 
 /**
  * Cambios de estado del pago de un pedido web. Toda confirmación de pago pasa por confirm() —pago con tarjeta
- * confirmado por Izipay (confirmIzipay), con firma verificada— y arranca lo que sigue (OrderFulfillment).
- * El panel no confirma pagos a mano.
+ * confirmado por Izipay (confirmIzipay) o Mercado Pago con firma verificada, o Yape/Plin/transferencia confirmado a mano
+ * por el equipo en Admin → Pedidos (confirmManually, con quién y cuándo)— y arranca lo que sigue (OrderFulfillment).
  */
 class OrderPayments
 {
@@ -94,6 +94,64 @@ class OrderPayments
         }
 
         self::confirm($order, (string) ($payment['id'] ?? $order->pago_referencia));
+
+        return true;
+    }
+
+    /**
+     * Yape/Plin o transferencia (Figma «09 · Pago con QR»): el pedido espera el pago durante PAYMENTS_WAIT_MINUTES con el
+     * QR o la cuenta a la vista. Si nadie avisa «Ya pagué» a tiempo, se cancela como uno con tarjeta (expireQrs).
+     */
+    public static function awaitWalletPayment(Order $order): void
+    {
+        self::awaitCardPayment($order);
+    }
+
+    /**
+     * «Ya pagué» (Figma «09b · Pendiente de verificación»): el pedido pasa a «Pago en verificación» y ya no vence; el equipo
+     * revisa el pago y lo confirma en Admin → Pedidos (confirmManually). No confirma nada por sí solo.
+     */
+    public static function reportWalletPayment(Order $order): void
+    {
+        $order->loadMissing('statusOrder');
+        if ($order->statusName() !== Checkout::STATUS_AWAITING_QR) {
+            return;
+        }
+
+        $order->update([
+            'status_order_id' => self::status(Checkout::STATUS_VERIFYING),
+            'pago_qr_expira' => null,
+            'pago_reportado_at' => now(),
+        ]);
+    }
+
+    /**
+     * El equipo vio el pago de Yape/Plin o transferencia en su cuenta (Admin → Pedidos → «Confirmar pago»). Queda
+     * registrado quién y cuándo; desde ahí sigue como cualquier pago confirmado (CRM, correo).
+     */
+    public static function confirmManually(Order $order, string $confirmedBy, ?string $reference = null): bool
+    {
+        $order->loadMissing('statusOrder');
+        if (! in_array($order->statusName(), [Checkout::STATUS_VERIFYING, Checkout::STATUS_AWAITING_QR, Checkout::STATUS_PENDING], true)
+            || in_array($order->payment_gateway, ['izipay', 'mercadopago'], true)) {
+            return false;
+        }
+
+        $order->update(['pago_confirmado_por' => $confirmedBy, 'pago_confirmado_at' => now()]);
+        self::confirm($order, $reference ?: 'manual');
+
+        return true;
+    }
+
+    /** El pago avisado no llegó: el pedido se cancela (la clienta puede volver a comprar). */
+    public static function rejectManually(Order $order, string $rejectedBy): bool
+    {
+        $order->loadMissing('statusOrder');
+        if (! in_array($order->statusName(), [Checkout::STATUS_VERIFYING, Checkout::STATUS_AWAITING_QR, Checkout::STATUS_PENDING], true)) {
+            return false;
+        }
+
+        $order->update(['status_order_id' => self::status(Checkout::STATUS_CANCELLED), 'pago_confirmado_por' => $rejectedBy.' (rechazó el pago)', 'pago_confirmado_at' => now()]);
 
         return true;
     }

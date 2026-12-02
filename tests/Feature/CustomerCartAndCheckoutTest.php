@@ -187,7 +187,7 @@ class CustomerCartAndCheckoutTest extends TestCase
 
         $this->get(route('web.checkout.personal'))->assertOk()
             ->assertSee('value="ana@example.com"', false)
-            ->assertSee('value="Ana"', false)
+            ->assertSee('value="Ana ', false)
             ->assertSee('value="987654321"', false)
             ->assertSee('value="Calle Los Pinos 45"', false)
             ->assertSee('value="Frente al parque"', false)
@@ -199,7 +199,7 @@ class CustomerCartAndCheckoutTest extends TestCase
         $this->addToCart();
 
         $this->get(route('web.checkout.personal'))->assertOk()
-            ->assertSee('Compra como invitado')
+            ->assertSee('Sin crear cuenta')
             ->assertSee('Inicia sesión')
             ->assertDontSee('Tus direcciones guardadas')
             ->assertDontSee('Guardar esta dirección en mi cuenta');

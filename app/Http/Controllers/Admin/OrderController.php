@@ -22,9 +22,10 @@ use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
- * Pedidos de la tienda web (creados en el checkout, App\Support\Checkout). El pago con tarjeta lo confirma solo Izipay
- * (App\Services\Orders\OrderPayments) y la venta viaja a Livex y de ahí al ERP: aquí el equipo prepara,
- * envía, entrega o anula. Un pedido que aún no se pagó se ve como "Pendiente de pago" y no se confirma desde el panel.
+ * Pedidos de la tienda web (creados en el checkout, App\Support\Checkout). El pago con tarjeta lo confirman Izipay o
+ * Mercado Pago (App\Services\Orders\OrderPayments); el de Yape/Plin o transferencia lo confirma el equipo aquí
+ * («Confirmar pago», queda quién y cuándo). La venta viaja a Livex y de ahí al ERP: aquí el equipo prepara, envía,
+ * entrega o anula.
  */
 class OrderController extends Controller
 {
@@ -35,6 +36,8 @@ class OrderController extends Controller
     private const STATUS_GROUPS = [
         // Sin pestaña propia: no hay nada que hacer con ellos desde el panel (se ven en "Todos").
         'pendiente' => ['statuses' => [Checkout::STATUS_PENDING, Checkout::STATUS_AWAITING_QR], 'label' => 'Pendiente de pago', 'tone' => 'warning', 'tab' => false],
+        // Yape/Plin o transferencia: la clienta avisó «Ya pagué»; el equipo revisa la cuenta y confirma.
+        'verificar' => ['statuses' => [Checkout::STATUS_VERIFYING], 'label' => 'Verificar pago', 'tone' => 'warning'],
         'preparacion' => ['statuses' => Checkout::PREPARATION_STATUSES, 'label' => 'En preparación', 'tone' => 'info'],
         'enviado' => ['statuses' => ['Enviado'], 'label' => 'Enviado', 'tone' => 'info'],
         'entregado' => ['statuses' => ['Entregado'], 'label' => 'Entregado', 'tone' => 'success'],
@@ -131,6 +134,31 @@ class OrderController extends Controller
         OrderStatus::change($order, $validated['status']);
 
         return back()->with('status', "Pedido {$order->number_zazu}: {$validated['status']}.");
+    }
+
+    /** Yape/Plin o transferencia: el equipo vio el pago en la cuenta y lo confirma (queda su nombre y la hora). */
+    public function confirmPayment(Request $request, Order $order): RedirectResponse
+    {
+        $validated = $request->validate(['reference' => ['nullable', 'string', 'max:80']]);
+        $by = (string) ($request->user()?->name ?: $request->user()?->email ?: 'Admin');
+
+        if (! OrderPayments::confirmManually($order, $by, $validated['reference'] ?? null)) {
+            return back()->withErrors(['payment' => 'Este pedido no tiene un pago por confirmar a mano.']);
+        }
+
+        return back()->with('status', "Pago del pedido {$order->displayNumber()} confirmado. La venta va al CRM.");
+    }
+
+    /** El pago avisado no llegó: se anula el pedido. */
+    public function rejectPayment(Request $request, Order $order): RedirectResponse
+    {
+        $by = (string) ($request->user()?->name ?: $request->user()?->email ?: 'Admin');
+
+        if (! OrderPayments::rejectManually($order, $by)) {
+            return back()->withErrors(['payment' => 'Este pedido no tiene un pago por verificar.']);
+        }
+
+        return back()->with('status', "Pedido {$order->displayNumber()} anulado: el pago no llegó.");
     }
 
     /** El equipo revisó la alerta de fraude de Mercado Pago (canceló, devolvió o confirmó que el pago es legítimo). */

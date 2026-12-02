@@ -8,6 +8,7 @@
     ],
     'VENTAS' => [
         ['admin.pedidos.index', 'Pedidos', 'bag'],
+        ['admin.ventas-marcas.index', 'Ventas por marca', 'dashboard'],
         ['admin.clientes.index', 'Clientes', 'users'],
         ['admin.reclamos.index', 'Reclamos', 'book'],
         ['admin.messages.index', 'Mensajes', 'mail'],
@@ -17,12 +18,15 @@
         ['admin.combos.index', 'Combos', 'gift'],
         ['admin.promociones.index', 'Promociones', 'percent'],
         ['admin.sugerencias.index', 'Sugerencias', 'lightbulb'],
-        ['admin.outfits.index', 'Arma tu outfit', 'shirt'],
+        ['admin.ofertas.index', 'Ofertas del carrito', 'percent'],
     ],
-    'CONTENIDO' => [
-        ['admin.banners.index', 'Banners', 'image'],
-        ['admin.contenido.edit', 'Contenido de la tienda', 'file'],
+    // Todo lo que se ve en la tienda, página por página (App\Support\StorePages, SiteContent y AboutPage).
+    'TIENDA ONLINE' => [
+        ['admin.portadas.edit', 'Portadas', 'palette'],
+        ['admin.outfits.index', 'Arma tu outfit', 'shirt'],
+        ['admin.banners.index', 'Banners y logos', 'image'],
         ['admin.about.edit', 'Página Nosotros', 'info'],
+        ['admin.contenido.edit', 'Textos, envíos y legales', 'file'],
     ],
     'CONFIGURACIÓN' => [
         ['admin.brands.index', 'Marcas', 'tag'],

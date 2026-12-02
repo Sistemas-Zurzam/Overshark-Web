@@ -6,6 +6,8 @@ import './cart-suggestions';
 import './account';
 import './legal-modal';
 import './promo-countdown';
+import './shop';
+import './xmas-carousel';
 import { shrinkImage } from './shrink-image';
 
 const sidebar = document.querySelector('[data-sidebar]');
@@ -45,7 +47,17 @@ cartOpenButtons.forEach((button) => button.addEventListener('click', openCart));
 cartCloseButtons.forEach((button) => button.addEventListener('click', closeCart));
 cartOverlay?.addEventListener('click', closeCart);
 
-if (cartDrawer?.dataset.open === 'true') {
+const reopenCart = (() => {
+    try {
+        const flag = sessionStorage.getItem('os-cart-reopen') === '1';
+        sessionStorage.removeItem('os-cart-reopen');
+        return flag;
+    } catch {
+        return false;
+    }
+})();
+
+if (cartDrawer?.dataset.open === 'true' || reopenCart) {
     openCart();
 }
 

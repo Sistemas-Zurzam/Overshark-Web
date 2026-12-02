@@ -10,7 +10,6 @@ use App\Models\Admin\MetodoPago;
 use App\Models\Admin\ProductoColorImage;
 use App\Models\Brand;
 use App\Support\AboutPage;
-use App\Support\OutfitFlyer;
 use App\Support\SiteContent;
 use Illuminate\Support\Arr;
 use Illuminate\Http\RedirectResponse;
@@ -22,8 +21,8 @@ use Illuminate\View\View;
 
 class BannerController extends Controller
 {
-    /** Marcas con portada de carrusel y su imagen predeterminada (portada de Hombre, de Mujer y de Bravos). */
-    private const DEFAULT_HEROES = ['overshark' => 'hero_hombre', 'overshark-girls' => 'hero_mujer', 'bravos' => 'bravos_hero'];
+    /** Marcas con portada de carrusel y su portada en Admin → Tienda online → Portadas (App\Support\StorePages). */
+    private const DEFAULT_HEROES = ['overshark' => 'os', 'overshark-girls' => 'girls', 'bravos' => 'bravos'];
 
     public function index(Request $request): View
     {
@@ -45,7 +44,7 @@ class BannerController extends Controller
             'selectedBrand' => $selectedBrand,
             'counts' => $counts,
             'banners' => $banners,
-            // Imagen predeterminada que se ve mientras la marca no tenga banners activos (clave de SiteContent::IMAGES).
+            // Portada que se ve mientras la marca no tenga banners activos: su carrusel de temporada (os|girls|bravos).
             'defaultHero' => $selectedBrand ? (self::DEFAULT_HEROES[$selectedBrand->slug] ?? null) : null,
             'inventory' => $this->inventory($selectedBrand),
         ]);
@@ -117,11 +116,7 @@ class BannerController extends Controller
                 'count' => (clone $combos)->whereNotNull('imagen')->count().' de '.(clone $combos)->count().' con imagen propia',
                 'thumbs' => (clone $combos)->whereNotNull('imagen')->latest()->limit(4)->get()->map->imageUrl()->all(),
                 'url' => route('admin.combos.index'), 'cta' => 'Administrar combos'],
-            ['title' => 'Flyer de «Arma tu outfit»', 'where' => 'Página «¡Arma tu Outfit!».',
-                'count' => OutfitFlyer::isCustom() ? 'Imagen subida' : 'Imagen original',
-                'thumbs' => [OutfitFlyer::url()],
-                'url' => route('admin.outfits.index'), 'cta' => 'Cambiar el flyer'],
-            ['title' => 'Página Nosotros', 'where' => 'Portada, historia, proceso y marcas de /nosotros.',
+            ['title' => 'Página Nosotros', 'where' => 'Fotos de las tres marcas en /nosotros.',
                 'count' => $aboutImages->count().' de '.count(AboutPage::IMAGES).' fotos',
                 'thumbs' => $aboutImages->take(4)->values()->all(),
                 'url' => route('admin.about.edit'), 'cta' => 'Editar Nosotros'],

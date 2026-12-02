@@ -19,5 +19,5 @@
 @endsection
 
 @section('footer-links')
-    ¿Ya tienes cuenta? <a href="{{ route('login') }}" class="font-bold text-[#2467cf] hover:underline">Inicia sesión</a>
+    ¿Ya tienes cuenta? <a href="{{ route('login') }}" class="font-bold text-[#cc1f16] hover:underline">Inicia sesión</a>
 @endsection

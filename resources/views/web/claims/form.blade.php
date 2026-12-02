@@ -6,7 +6,7 @@
 @section('claim_subtitle', 'Registra tu reclamo o queja. No necesitas una cuenta.')
 
 @php
-    $box = 'w-full border bg-[#f5f6f8] p-[14px] text-[14px] leading-[1.55] text-[#252932] outline-none focus:border-[#071226]';
+    $box = 'w-full border bg-[#f5f6f8] p-[14px] text-[14px] leading-[1.55] text-[#252932] outline-none focus:border-[#171515]';
     $border = fn (string $name) => $errors->has($name) ? 'border-[#b42318]' : 'border-[#d7dae0]';
 @endphp
 
@@ -72,8 +72,8 @@
         <fieldset class="flex flex-col gap-[6px]">
             <legend class="mb-[6px] text-[13px] font-extrabold leading-[1.55]">Tipo de solicitud *</legend>
             <div class="flex flex-col gap-1 border {{ $border('claim_type') }} bg-[#f5f6f8] p-[14px] text-[14px] leading-[1.55] text-[#252932]">
-                <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="claim_type" value="reclamo" class="h-4 w-4 accent-[#071226]" @checked(old('claim_type', 'reclamo') === 'reclamo')> Reclamo — producto o servicio</label>
-                <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="claim_type" value="queja" class="h-4 w-4 accent-[#071226]" @checked(old('claim_type') === 'queja')> Queja — atención recibida</label>
+                <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="claim_type" value="reclamo" class="h-4 w-4 accent-[#171515]" @checked(old('claim_type', 'reclamo') === 'reclamo')> Reclamo — producto o servicio</label>
+                <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="claim_type" value="queja" class="h-4 w-4 accent-[#171515]" @checked(old('claim_type') === 'queja')> Queja — atención recibida</label>
             </div>
             @error('claim_type')
                 <p class="text-[12px] leading-[1.55] text-[#b42318]">{{ $message }}</p>
@@ -87,7 +87,7 @@
 
         <div class="flex flex-col gap-[6px]">
             <label for="claim-supporting_document" class="text-[13px] font-extrabold leading-[1.55]">Documentos de sustento (opcional)</label>
-            <input id="claim-supporting_document" name="supporting_document" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="{{ $box }} {{ $border('supporting_document') }} file:mr-3 file:border-0 file:bg-transparent file:p-0 file:text-[14px] file:font-bold file:text-[#071226]">
+            <input id="claim-supporting_document" name="supporting_document" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="{{ $box }} {{ $border('supporting_document') }} file:mr-3 file:border-0 file:bg-transparent file:p-0 file:text-[14px] file:font-bold file:text-[#171515]">
             <p class="text-[12px] leading-[1.55] text-[#687080]">+ Adjuntar comprobante o evidencia (PDF o imagen, hasta 5 MB).</p>
             @error('supporting_document')
                 <p class="text-[12px] leading-[1.55] text-[#b42318]">{{ $message }}</p>
@@ -101,6 +101,6 @@
         </p>
         <p class="text-[12px] leading-[1.55] text-[#252932]">* Campos obligatorios. Presentar una reclamación no impide acudir a otras vías de solución ni es requisito previo para denunciar ante Indecopi.</p>
 
-        <button type="submit" class="os-focus flex h-12 w-full items-center justify-center bg-[#071226] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#0078d7]">Revisar solicitud</button>
+        <button type="submit" class="os-focus flex h-12 w-full items-center justify-center bg-[#171515] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#cc1f16]">Revisar solicitud</button>
     </form>
 @endsection

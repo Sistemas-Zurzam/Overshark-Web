@@ -31,8 +31,11 @@
                         <span @class(['ml-2 rounded-full px-2 py-0.5 text-xs font-bold', 'bg-emerald-50 text-emerald-700' => $rule->active, 'bg-slate-100 text-slate-500' => ! $rule->active])>{{ $rule->active ? 'Activa' : 'Inactiva' }}</span>
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ $rule->trigger_type === 'marca' ? 'Marca' : 'Prenda' }}: <span class="font-semibold text-slate-700">{{ $rule->trigger_value }}</span>
+                        {{ ['marca' => 'Marca', 'categoria' => 'Categoría'][$rule->trigger_type] ?? 'Prenda' }}: <span class="font-semibold text-slate-700">{{ $rule->trigger_value }}</span>
                         → {{ collect($rule->products)->implode(', ') }}
+                        @if ($rule->isOffer())
+                            <span class="ml-1 rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700">Oferta: {{ $rule->discount_type === 'porcentaje' ? rtrim(rtrim(number_format((float) $rule->discount_value, 2), '0'), '.').' % menos' : 'S/ '.number_format((float) $rule->discount_value, 2) }} · con {{ $rule->min_units }}</span>
+                        @endif
                     </p>
                     @if ($rule->starts_at || $rule->ends_at)
                         <p class="mt-1 text-xs text-slate-400">{{ $rule->starts_at?->format('d/m/Y') ?? 'siempre' }} → {{ $rule->ends_at?->format('d/m/Y') ?? 'sin fin' }}</p>

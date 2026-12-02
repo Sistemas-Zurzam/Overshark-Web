@@ -73,8 +73,8 @@
             @endforeach
 
             <div class="flex flex-col gap-1 rounded-sm border border-admin-border bg-admin-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-sm text-admin-text-secondary"><strong class="text-admin-text">Fotos de la tienda:</strong> portadas, promos, categorías y telas se reemplazan desde Banners, donde las ves todas juntas.</p>
-                <a href="{{ route('admin.banners.index') }}#imagenes-fijas" class="shrink-0 text-xs font-extrabold uppercase tracking-[1px] text-admin-accent hover:underline">Ir a Banners</a>
+                <p class="text-sm text-admin-text-secondary"><strong class="text-admin-text">Portadas y Arma tu outfit:</strong> sus textos, fotos, prendas y combos se editan en Tienda online → Portadas y Arma tu outfit.</p>
+                <a href="{{ route('admin.portadas.edit') }}" class="shrink-0 text-xs font-extrabold uppercase tracking-[1px] text-admin-accent hover:underline">Ir a Portadas</a>
             </div>
 
             <details class="{{ $card }}">

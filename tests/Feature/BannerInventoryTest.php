@@ -28,28 +28,26 @@ class BannerInventoryTest extends TestCase
     {
         $page = fn (string $slug) => $this->admin()->get(route('admin.banners.index', ['marca' => Brand::query()->where('slug', $slug)->firstOrFail()->id]))->assertOk();
 
+        // Las fotos de las portadas se editan en Tienda online → Portadas; aquí quedan las de la pantalla de elección y la marca del sitio.
         $page('overshark')
             ->assertSee('Imágenes fijas · ')
-            ->assertSee('Modelo (se ve cuando no hay banners activos)')->assertSee('Modelos de Hombre')->assertSee('Polos')->assertSee('Camisas')
-            ->assertSee('Promo Wafflera')->assertSee('Telas')->assertSee('Arma tu outfit (home)')
-            ->assertDontSee('Modelos de Mujer')->assertDontSee('Baby tees')->assertDontSee('Boxy Fit')
-            ->assertDontSee('Fondo (1440 × 482')
-            // Lo compartido va en su propia sección y se ve igual en las tres pestañas.
+            ->assertSee('Modelos de Hombre')
+            ->assertDontSee('Modelos de Mujer')->assertDontSee('Promo Wafflera')->assertDontSee('Arma tu outfit (home)')
             ->assertSee('Compartido por toda la tienda')->assertSee('Marca del sitio')->assertSee('Ícono de la pestaña del navegador')
-            ->assertSee('Fondo de mar')->assertSee('Compra con confianza')
+            ->assertSee('Fondo de mar')
             ->assertSee('Lo que se cambia en otras pantallas')
-            ->assertSee('Combos')->assertSee('Flyer de «Arma tu outfit»')->assertSee('Página Nosotros')->assertSee('Fotos de productos')
+            ->assertSee('Combos')->assertSee('Página Nosotros')->assertSee('Fotos de productos')
             ->assertSee('Logos de las marcas')->assertSee('Medios de pago')
+            ->assertDontSee('Flyer de «Arma tu outfit»')
             ->assertSee('Original');
 
         $page('overshark-girls')
-            ->assertSee('Fondo (1440 × 482')->assertSee('Modelos de Mujer')->assertSee('Baby tees')->assertSee('Tops')
-            ->assertDontSee('Modelos de Hombre')->assertDontSee('Camisas')->assertDontSee('Boxy Fit')
+            ->assertSee('Modelos de Mujer')
+            ->assertDontSee('Modelos de Hombre')
             ->assertSee('Compartido por toda la tienda');
 
         $page('bravos')
-            ->assertSee('Fondo')->assertSee('Modelo')->assertSee('Boxy Fit')->assertSee('Fotos de la página')
-            ->assertDontSee('Promo Wafflera')->assertDontSee('Baby tees')->assertDontSee('Modelos de Hombre')
+            ->assertSee('Esta marca no tiene imágenes fijas propias')
             ->assertSee('Compartido por toda la tienda');
     }
 
@@ -76,22 +74,25 @@ class BannerInventoryTest extends TestCase
     {
         $overshark = Brand::query()->where('slug', 'overshark')->firstOrFail();
 
+        // Sin banners activos la portada muestra su carrusel de temporada, que se edita en Portadas.
         $this->admin()->get(route('admin.banners.index', ['marca' => $overshark->id]))
-            ->assertSee('Ahora la portada de '.$overshark->name.' muestra la imagen predeterminada');
+            ->assertSee('Ahora la portada de '.$overshark->name.' muestra su carrusel de temporada')
+            ->assertSee(route('admin.portadas.edit', ['brand' => 'os']).'#seccion-temporada', false);
 
         BannerPortada::query()->create(['brand_id' => $overshark->id, 'name' => 'Verano', 'image_path' => 'banners/x.webp', 'status' => true, 'time' => 5, 'modo' => 'cover']);
 
         $this->admin()->get(route('admin.banners.index', ['marca' => $overshark->id]))
-            ->assertDontSee('Ahora la portada de '.$overshark->name.' muestra la imagen predeterminada');
+            ->assertDontSee('Ahora la portada de '.$overshark->name.' muestra su carrusel de temporada');
     }
 
     public function test_girls_and_bravos_also_show_their_default_cover_and_a_brand_without_carousel_says_so(): void
     {
-        foreach (['overshark-girls', 'bravos'] as $slug) {
+        foreach (['overshark-girls' => 'girls', 'bravos' => 'bravos'] as $slug => $key) {
             $brand = Brand::query()->where('slug', $slug)->firstOrFail();
 
             $this->admin()->get(route('admin.banners.index', ['marca' => $brand->id]))
-                ->assertSee('Ahora la portada de '.$brand->name.' muestra la imagen predeterminada');
+                ->assertSee('Ahora la portada de '.$brand->name.' muestra su carrusel de temporada')
+                ->assertSee(route('admin.portadas.edit', ['brand' => $key]), false);
         }
 
         $other = Brand::query()->create(['name' => 'Otra', 'slug' => 'otra', 'is_active' => true]);
@@ -121,31 +122,21 @@ class BannerInventoryTest extends TestCase
     public function test_an_image_can_be_replaced_from_the_page_and_restored(): void
     {
         Storage::fake('public');
-        $original = asset('images/home-hombre/promo.webp');
+        $original = asset('images/explorar/hombre-modelos.png');
 
-        $this->admin()->post(route('admin.banners.images', 'promo_hombre'), ['image' => UploadedFile::fake()->image('promo.jpg', 900, 400)])
+        $this->admin()->post(route('admin.banners.images', 'explorar_hombre'), ['image' => UploadedFile::fake()->image('modelos.jpg', 900, 400)])
             ->assertSessionHasNoErrors()->assertRedirect();
 
-        $stored = PageContent::contentFor(SiteContent::SLUG)['images']['promo_hombre'];
+        $stored = PageContent::contentFor(SiteContent::SLUG)['images']['explorar_hombre'];
         Storage::disk('public')->assertExists($stored);
-        $this->assertSame('/storage/'.$stored, SiteContent::asset('images/home-hombre/promo.webp'));
+        $this->assertSame('/storage/'.$stored, SiteContent::asset('images/explorar/hombre-modelos.png'));
 
         $this->admin()->get(route('admin.banners.index'))->assertSee('Reemplazada')->assertSee('Restaurar');
 
-        $this->admin()->post(route('admin.banners.images', 'promo_hombre'), ['restore' => 1])->assertRedirect();
+        $this->admin()->post(route('admin.banners.images', 'explorar_hombre'), ['restore' => 1])->assertRedirect();
 
         Storage::disk('public')->assertMissing($stored);
-        $this->assertSame($original, SiteContent::asset('images/home-hombre/promo.webp'));
-    }
-
-    public function test_replacing_the_default_men_hero_shows_on_the_home_when_there_are_no_banners(): void
-    {
-        Storage::fake('public');
-
-        $this->admin()->post(route('admin.banners.images', 'hero_hombre'), ['image' => UploadedFile::fake()->image('modelo.png', 600, 800)]);
-
-        $stored = PageContent::contentFor(SiteContent::SLUG)['images']['hero_hombre'];
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertSee('/storage/'.$stored, false);
+        $this->assertSame($original, SiteContent::asset('images/explorar/hombre-modelos.png'));
     }
 
     public function test_an_unknown_slot_and_a_non_image_are_rejected(): void
@@ -153,7 +144,7 @@ class BannerInventoryTest extends TestCase
         $this->admin()->post(route('admin.banners.images', 'no-existe'), ['image' => UploadedFile::fake()->image('a.jpg')])->assertNotFound();
 
         Storage::fake('public');
-        $this->admin()->post(route('admin.banners.images', 'promo_hombre'), ['image' => UploadedFile::fake()->create('virus.exe', 10)])
+        $this->admin()->post(route('admin.banners.images', 'explorar_hombre'), ['image' => UploadedFile::fake()->create('virus.exe', 10)])
             ->assertSessionHasErrors('image');
         $this->assertArrayNotHasKey('images', PageContent::contentFor(SiteContent::SLUG));
     }

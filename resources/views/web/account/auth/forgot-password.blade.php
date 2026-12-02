@@ -13,5 +13,5 @@
 @endsection
 
 @section('footer-links')
-    <a href="{{ route('login') }}" class="font-bold text-[#2467cf] hover:underline">Volver a iniciar sesión</a>
+    <a href="{{ route('login') }}" class="font-bold text-[#cc1f16] hover:underline">Volver a iniciar sesión</a>
 @endsection

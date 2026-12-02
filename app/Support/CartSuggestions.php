@@ -24,7 +24,7 @@ class CartSuggestions
     }
 
     /** Sugerencias para todo el carrito (página del carrito). */
-    public static function forCart(int $limit = self::LIMIT): Collection
+    public static function forCart(int $limit = self::LIMIT, bool $fill = true): Collection
     {
         $ids = collect(session('cart.items', []))
             ->filter(fn (array $item) => ($item['kind'] ?? null) !== 'combo')
@@ -37,7 +37,7 @@ class CartSuggestions
             return collect();
         }
 
-        return self::suggest(Producto::query()->whereIn('id', $ids)->get(), $limit);
+        return self::suggest(Producto::query()->whereIn('id', $ids)->get(), $limit, $fill);
     }
 
     public static function brandOf(Producto $product): string
@@ -46,7 +46,7 @@ class CartSuggestions
     }
 
     /** @param  Collection<int, Producto>  $anchors */
-    private static function suggest(Collection $anchors, int $limit): Collection
+    private static function suggest(Collection $anchors, int $limit, bool $fill = true): Collection
     {
         $excluded = self::cartNames()->merge($anchors->pluck('name'))->map(fn ($name) => mb_strtolower(trim((string) $name)))->all();
         $rules = CartSuggestion::query()->running()->orderBy('sort')->orderBy('id')->get();
@@ -74,7 +74,8 @@ class CartSuggestions
 
         $cards = self::cards($wanted->all());
 
-        if ($cards->count() < $limit) {
+        // Sin $fill solo cuentan las reglas del panel (el carrito completa con prendas de las 3 marcas en CartPricing::crossSell).
+        if ($fill && $cards->count() < $limit) {
             $brands = $anchors->map(fn (Producto $anchor) => self::brandOf($anchor))->filter()->unique();
             $known = $cards->pluck('name')->map(fn ($name) => mb_strtolower(trim($name)))->merge($excluded)->all();
             $fill = collect();

@@ -53,7 +53,7 @@ if (root) {
                     <span class="block aspect-[3/4] w-full overflow-hidden bg-white"><img src="${esc(color.image)}" alt="" class="h-full w-full object-cover"></span>
                     <span class="text-[11px] font-extrabold uppercase tracking-[1.5px] text-[var(--hh-accent)]">${label} · ${esc(pick.model.brand)}</span>
                     <span class="truncate text-[14px] font-bold">${esc(title(pick.model.name))} · ${esc(title(color.name))}</span>
-                    <span class="text-[13px] font-medium text-[#545966]">Talla ${esc(pick.size)} · <strong class="text-[#0b0f14]">${money(priceOf(pick))}</strong></span>
+                    <span class="text-[13px] font-medium text-[#545966]">Talla ${esc(pick.size)} · <strong class="text-[#171515]">${money(priceOf(pick))}</strong></span>
                     <span class="text-[12px] font-extrabold text-[var(--hh-accent)]">Cambiar</span>
                 </button>
                 <button type="button" class="os-focus absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center bg-white text-[18px] font-bold leading-none shadow" data-fl-clear="${i}" aria-label="Quitar ${label}">×</button>
@@ -113,7 +113,7 @@ if (root) {
                 <button type="button" class="os-focus block w-full text-left" data-fl-model="${mi}" aria-pressed="${selected}">
                     <span class="relative block aspect-[223/220] overflow-hidden bg-white">
                         <img src="${esc(color.image)}" alt="" class="h-full w-full object-cover" loading="lazy">
-                        <span class="absolute left-0 top-0 bg-[#0b0f14] px-2 py-1 text-[10px] font-extrabold uppercase tracking-[1px] text-white">${esc(model.brand)}</span>
+                        <span class="absolute left-0 top-0 bg-[#171515] px-2 py-1 text-[10px] font-extrabold uppercase tracking-[1px] text-white">${esc(model.brand)}</span>
                     </span>
                     <span class="mt-2.5 block truncate text-[14px] font-bold">${esc(title(model.name))}${selected ? ` · ${esc(title(color.name))}` : ''}</span>
                     <span class="mt-0.5 block text-[15px] font-extrabold">${money(selected ? (sizeOf(draft)?.price ?? model.price) : model.price)}</span>

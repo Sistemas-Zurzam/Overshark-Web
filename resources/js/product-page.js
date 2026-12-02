@@ -27,8 +27,11 @@ if (page) {
     });
 
     const renderThumbs = (images) => {
-        $('[data-pdp-thumbs]').innerHTML = images.slice(0, 5).map((src, i) => `
-            <button type="button" data-pdp-thumb data-image="${src}" class="os-pdp-dot${i === 0 ? ' is-active' : ''}" aria-label="Ver foto ${i + 1}"></button>`).join('');
+        // Ficha de hombre: miniaturas con la foto; las demás, puntos.
+        const photos = $('[data-pdp-thumbs]').hasAttribute('data-pdp-thumbs-photos');
+        $('[data-pdp-thumbs]').innerHTML = images.slice(0, 5).map((src, i) => photos
+            ? `<button type="button" data-pdp-thumb data-image="${src}" class="os-pdp-thumb${i === 0 ? ' is-active' : ''}" aria-label="Ver foto ${i + 1}"><img src="${src}" alt=""></button>`
+            : `<button type="button" data-pdp-thumb data-image="${src}" class="os-pdp-dot${i === 0 ? ' is-active' : ''}" aria-label="Ver foto ${i + 1}"></button>`).join('');
         bindThumbs();
         toggleArrows();
     };
@@ -85,7 +88,7 @@ if (page) {
 
     const render = () => {
         $$('[data-pdp-color]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pdpColor === color)));
-        $$('[data-pdp-color-name]').forEach((el) => { el.textContent = color; });
+        $$('[data-pdp-color-name]').forEach((el) => { el.textContent = el.classList.contains('capitalize') ? color.toLowerCase() : color; });
 
         // Si la talla elegida no existe en este color, se pasa a la primera disponible.
         if (!available(color, size)) {
@@ -107,7 +110,10 @@ if (page) {
 
         const note = $('[data-pdp-stock-note]');
         note.classList.toggle('hidden', !(units > 0 && units <= 5));
-        note.textContent = units === 1 ? '¡Última unidad en esta talla!' : `¡Quedan solo ${units} unidades en esta talla!`;
+        const titleCase = (text) => String(text).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+        note.textContent = note.dataset.format
+            ? note.dataset.format.replace('{n}', units).replace('{color}', titleCase(color)).replace('{size}', size)
+            : (units === 1 ? '¡Última unidad en esta talla!' : `¡Quedan solo ${units} unidades en esta talla!`);
 
         $('[data-pdp-input-color]').value = color;
         $('[data-pdp-input-size]').value = size;

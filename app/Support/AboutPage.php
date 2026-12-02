@@ -7,7 +7,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Página «Nosotros» (diseño Figma «04 · Nosotros»): textos por defecto, lo editado en Admin → Página Nosotros y las fotos.
+ * Página «Nosotros» (diseño del prototipo «overshark-web-completa»): textos por defecto, lo editado en Admin → Página
+ * Nosotros y las fotos de las tres marcas.
  * Cada foto puede subirse desde el admin (disco público nosotros/) o, si no, se usa
  * public/images/nosotros/{nombre}.(webp|jpg|png); sin ninguna, la vista muestra un espacio reservado.
  */
@@ -17,15 +18,6 @@ class AboutPage
 
     /** Fotos: clave => [nombre de archivo por defecto, para qué sirve]. */
     public const IMAGES = [
-        'portada' => ['portada-mar', 'Portada (fondo)'],
-        'historia_1' => ['historia-1', 'Historia · foto grande'],
-        'historia_2' => ['historia-2', 'Historia · foto pequeña'],
-        'paso_1' => ['proceso-tejido', 'Paso 1'],
-        'paso_2' => ['proceso-tenido', 'Paso 2'],
-        'paso_3' => ['proceso-corte', 'Paso 3'],
-        'paso_4' => ['proceso-confeccion', 'Paso 4'],
-        'paso_5' => ['proceso-acabados', 'Paso 5'],
-        'paso_6' => ['proceso-empaque', 'Paso 6'],
         'marca_overshark' => ['marca-overshark', 'Marca · Overshark'],
         'marca_girls' => ['marca-girls', 'Marca · Overshark Girls'],
         'marca_bravos' => ['marca-bravos', 'Marca · Bravos'],
@@ -83,6 +75,12 @@ class AboutPage
                 'tag' => 'Familia Overshark',
                 'title' => 'Una familia, tres marcas',
                 'text' => 'Cada una con su propio estilo y la misma forma de hacer las cosas',
+                // Tarjeta de cada marca (nombre, texto y botón); el botón lleva a su tienda.
+                'items' => [
+                    'os' => ['name' => 'Overshark', 'text' => 'Polos, camiseros y denim para todos los días.', 'button' => 'Explorar la línea'],
+                    'girls' => ['name' => 'Overshark Girls', 'text' => 'Baby tees y tops para combinar con tus prendas favoritas.', 'button' => 'Explorar la línea'],
+                    'bravos' => ['name' => 'Bravos Urban', 'text' => 'Poleras y pantalones de silueta amplia.', 'button' => 'Explorar la línea'],
+                ],
             ],
             'comunidad' => [
                 'title' => 'Forma parte de la comunidad',

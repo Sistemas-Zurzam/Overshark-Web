@@ -1,199 +1,146 @@
-@extends('web.checkout.layout')
+@extends('web.checkout.layout', ['step' => ($paid || $depositPaid || $order->statusName() === \App\Support\Checkout::STATUS_COD) ? 4 : 3])
 
 {{--
-    Estado del pedido: C7 · Estamos confirmando tu pago (pendiente) o C6 · ¡Tu pedido está confirmado! (cuando el
-    pedido pasa a "Pago confirmado"). Pendiente no es aprobado: solo el estado del servidor lo cambia.
-    Con tarjeta, mientras se espera el pago, ofrece volver al formulario de pago.
+    Estado del pedido (Figma «11 · Flujo del cliente»):
+    - 09b · Pendiente de verificación: la clienta avisó «Ya pagué» por Yape/Plin o transferencia; el equipo confirma.
+    - 10 · Pedido confirmado: pagado, adelanto pagado o contraentrega, con «¿Te faltó algo?».
+    - Falta tu pago (tarjeta / Mercado Pago / QR sin avisar) y Cancelado.
+    Pendiente no es aprobado: solo el estado del servidor lo cambia.
 --}}
 
-@section('title', ($paid ? 'Pedido confirmado' : ($awaitingPayment ? 'Falta tu pago' : 'Pedido recibido')).' | Overshark')
+@section('title', ($paid || $depositPaid ? 'Pedido confirmado' : ($verifying ? 'Verificando tu pago' : ($awaitingPayment ? 'Falta tu pago' : 'Tu pedido'))).' | Overshark')
 
 @php
-    $title = fn ($text) => \App\Support\ProductName::title((string) $text);
+    $money = fn ($amount) => 'S/ '.number_format((float) $amount, 2);
     $cashOnDelivery = $order->isCashOnDelivery();
-    $separo = 'S/ '.number_format((float) $order->separo, 2);
-    $saldo = 'S/ '.number_format((float) $order->precio_total - (float) $order->separo, 2);
+    $cod = $order->statusName() === \App\Support\Checkout::STATUS_COD;
+    $confirmed = $paid || $depositPaid || $cod;
+    $wallet = ! in_array($order->payment_gateway, ['izipay', 'mercadopago'], true);
+    $whatsappUrl = \App\Models\BrandSetting::current()->whatsappUrl();
+    $paidNow = (float) $order->pago_monto;
+    $balance = max(0, (float) $order->precio_total - ($confirmed && ! $cod ? $paidNow : 0));
+    $firstName = \Illuminate\Support\Str::of((string) $order->cliente_name)->explode(' ')->first();
+    $methodName = \Illuminate\Support\Str::of((string) $order->metodo_pago_nombre)->afterLast('con ')->trim();
+    $phone = preg_replace('/(\d{3})(\d{3})(\d{3})/', '$1 $2 $3', (string) $order->cliente_cel);
+    $btn = 'os-focus inline-flex h-12 items-center justify-center px-7 text-[13px] font-extrabold uppercase tracking-[0.52px] whitespace-nowrap transition';
+    $btnPrimary = $btn.' bg-[#171515] text-white hover:bg-[#2e2a2b]';
+    $btnSecondary = $btn.' border-[1.5px] border-[#171515] bg-white text-[#171515] hover:bg-[#f3f1ec]';
+    $deliveryTitle = match ($order->entrega) {
+        'agencia' => 'Agencia Shalom · 2 a 4 días hábiles',
+        \App\Support\Shipping::PICKUP => 'Recojo en almacén',
+        default => 'Lima · 2 a 3 días hábiles',
+    };
+    $deliveryDetail = match ($order->entrega) {
+        'agencia' => (string) $order->agencia,
+        \App\Support\Shipping::PICKUP => trim(\App\Support\Shipping::pickupAddress().' · Te avisamos por WhatsApp cuando esté listo para recoger.', ' ·'),
+        default => (string) $order->direccion,
+    };
 @endphp
 
 @section('checkout')
-    @if ($awaitingPayment)
-        @php
-            $byMercadoPago = $order->payment_gateway === 'mercadopago';
-        @endphp
-        <h1 class="text-[28px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]">FALTA TU PAGO</h1>
-        <section class="flex flex-col gap-4 border-2 border-[#0b1015] p-6 text-[#0b1015] sm:p-10" aria-label="Pago pendiente">
-            <p class="text-[26px] font-extrabold leading-[1.2]">S/ {{ number_format((float) $order->pago_monto, 2) }}</p>
-            <p class="text-[15px] leading-[1.45]">Tu pedido #{{ $order->displayNumber() }} se reserva hasta las {{ $order->pago_qr_expira?->format('H:i') }}. Paga {{ $byMercadoPago ? 'con Mercado Pago' : 'con tarjeta' }} para confirmarlo{{ $cashOnDelivery ? '; el saldo de '.$saldo.' lo pagas al recibir' : '' }}. Si el tiempo termina sin pago, el pedido se cancela y puedes volver a comprar.</p>
-            @error('payment')
-                <p class="border border-[#f0c2c2] bg-[#fdf1f1] px-4 py-3 text-[14px] font-bold leading-[1.45] text-[#a32020]" role="alert">{{ $message }}</p>
-            @enderror
-            <div class="flex flex-col gap-2 sm:flex-row">
-                <a href="{{ route('web.checkout.pay', $order) }}" class="os-checkout-btn os-focus w-full sm:w-[280px]">{{ $byMercadoPago ? 'PAGAR CON MERCADO PAGO' : 'CONTINUAR CON EL PAGO' }}</a>
-                <a href="{{ $byMercadoPago ? route('web.checkout.done', [$order, 'verificar' => 1]) : route('web.checkout.done', $order) }}" class="os-checkout-btn os-checkout-btn--ghost os-focus w-full sm:w-[240px]">YA PAGUÉ · ACTUALIZAR</a>
-            </div>
-        </section>
-    @elseif ($cancelled)
-        <h1 class="text-[28px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]">PEDIDO CANCELADO</h1>
-        <p class="max-w-[900px] text-[18px] leading-[1.45]">El pedido #{{ $order->displayNumber() }} se canceló{{ $order->pago_qr_expira ? ' porque el tiempo para pagar terminó' : '' }}. Si ya te cobraron, escríbenos y lo resolvemos. Puedes volver a la tienda y comprar de nuevo.</p>
-        <a href="{{ route('web.home') }}" class="os-checkout-btn os-focus w-full sm:w-[320px]">VOLVER A LA TIENDA</a>
-    @else
-    @php
-        $confirmed = $paid || $depositPaid;
-        $pickup = $order->entrega === \App\Support\Shipping::PICKUP;
-        $lines = collect($order->productos_json ?? []);
-        $units = $lines->sum(fn ($line) => (int) ($line['cantidad'] ?? 1));
-        $shippingCost = (float) $order->envio;
-        $whatsappUrl = \App\Models\BrandSetting::current()->whatsappUrl();
-        $paymentStepDone = $confirmed || ($cashOnDelivery && (float) $order->separo <= 0);
-        $shipDate = $order->entrega === 'domicilio' && $confirmed && $order->fecha_envio
-            ? \App\Support\Checkout::shippingDateLabel($order->fecha_envio->toDateString())
-            : null;
-        $steps = [
-            ['Pedido recibido', 'Ya tenemos tu compra registrada.', true],
-            [
-                $confirmed ? 'Pago confirmado' : ($paymentStepDone ? 'Pagas al recibir' : 'Confirmando tu pago'),
-                $confirmed ? 'Gracias, tu pago fue aprobado.' : ($paymentStepDone ? 'No necesitas pagar nada ahora.' : 'No vuelvas a pagar; te avisaremos al confirmarlo.'),
-                $paymentStepDone,
-            ],
-            ['Preparamos tu pedido', 'Lo alistamos y empacamos con cuidado.', false],
-            [
-                $pickup ? 'Recoge tu pedido' : 'Te lo entregamos',
-                $pickup ? 'Te avisaremos por WhatsApp cuando esté listo para recoger.' : ($shipDate ? 'Fecha de envío: '.$shipDate.'. ' : '').'Entrega estimada: 2 a 4 días hábiles.',
-                false,
-            ],
-        ];
-        $card = 'border border-[#dae0e5] bg-white p-5 sm:p-6';
-    @endphp
+    <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div class="flex min-w-0 flex-col gap-5">
+            @if ($awaitingPayment)
+                {{-- Falta el pago: QR sin avisar, o tarjeta / Mercado Pago sin terminar --}}
+                <section class="flex flex-col items-start gap-4 bg-[#f3f1ec] p-6 sm:p-10">
+                    <p class="bg-[#fff1d6] px-3 py-1.5 text-[12px] font-extrabold uppercase text-[#8a5a00]">Falta tu pago</p>
+                    <h1 class="text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">Paga {{ $money($paidNow) }} para confirmar</h1>
+                    <p class="text-[15px] text-[#5f5c57]">Tu pedido {{ $order->displayNumber() }} queda separado hasta las {{ $order->pago_qr_expira?->timezone('America/Lima')->format('H:i') }}. Si el tiempo termina sin pago, se cancela y puedes volver a comprar.</p>
+                    @error('payment')<p class="bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#b42318]" role="alert">{{ $message }}</p>@enderror
+                    <div class="flex flex-wrap gap-3">
+                        @if ($wallet)
+                            <a href="{{ route('web.checkout.qr', $order) }}" class="{{ $btnPrimary }}">Ver el QR para pagar</a>
+                        @else
+                            <a href="{{ route('web.checkout.pay', $order) }}" class="{{ $btnPrimary }}">{{ $order->payment_gateway === 'mercadopago' ? 'Pagar con Mercado Pago' : 'Continuar con el pago' }}</a>
+                            <a href="{{ $order->payment_gateway === 'mercadopago' ? route('web.checkout.done', [$order, 'verificar' => 1]) : route('web.checkout.done', $order) }}" class="{{ $btnSecondary }}">Ya pagué · actualizar</a>
+                        @endif
+                    </div>
+                </section>
+            @elseif ($cancelled)
+                <section class="flex flex-col items-start gap-4 bg-[#f3f1ec] p-6 sm:p-10">
+                    <h1 class="text-[28px] font-extrabold uppercase md:text-[36px]">Pedido cancelado</h1>
+                    <p class="text-[15px] text-[#5f5c57]">El pedido {{ $order->displayNumber() }} se canceló{{ $order->pago_qr_expira ? ' porque el tiempo para pagar terminó' : '' }}. Si ya te cobraron, escríbenos y lo resolvemos.</p>
+                    <div class="flex flex-wrap gap-3">
+                        <a href="{{ route('web.home') }}" class="{{ $btnPrimary }}">Volver a la tienda</a>
+                        @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Escribir por WhatsApp</a>@endif
+                    </div>
+                </section>
+            @elseif ($confirmed)
+                {{-- 10 · Pedido confirmado --}}
+                <section class="flex flex-col items-start gap-4 bg-[#171515] p-6 text-white sm:p-10">
+                    <p class="bg-[#127a4b] px-3 py-1.5 text-[12px] font-extrabold uppercase">✓ Pedido confirmado</p>
+                    <h1 class="text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">¡Gracias, {{ $firstName }}! Ya estamos preparando tu pedido</h1>
+                    <p class="text-[15px] text-[#dedbd3]">Pedido {{ $order->displayNumber() }} · Te enviamos el detalle por WhatsApp{{ $order->email ? ' y correo' : '' }}.</p>
+                </section>
+                <div class="grid gap-6 sm:grid-cols-3">
+                    <div class="flex flex-col gap-1.5 bg-[#f3f1ec] p-5">
+                        <p class="text-[12px] font-bold uppercase text-[#5f5c57]">Entrega</p>
+                        <p class="text-[17px] font-extrabold">{{ $deliveryTitle }}</p>
+                        <p class="text-[13px] text-[#5f5c57]">{{ $deliveryDetail }}</p>
+                    </div>
+                    <div class="flex flex-col gap-1.5 bg-[#f3f1ec] p-5">
+                        <p class="text-[12px] font-bold uppercase text-[#5f5c57]">{{ $cod ? 'Pagas' : 'Pagaste' }}</p>
+                        <p class="text-[17px] font-extrabold">{{ $cod ? 'Al recibir' : $money($paidNow).($depositPaid ? ' de adelanto' : '') }}</p>
+                        <p class="text-[13px] text-[#5f5c57]">{{ $cod ? 'Efectivo, Yape o Plin al recibir' : $methodName.' · verificado' }}</p>
+                    </div>
+                    <div class="flex flex-col gap-1.5 bg-[#f3f1ec] p-5">
+                        <p class="text-[12px] font-bold uppercase text-[#5f5c57]">Pagas al recibir</p>
+                        <p class="text-[17px] font-extrabold">{{ $balance > 0 ? $money($balance) : 'Nada' }}</p>
+                        <p class="text-[13px] text-[#5f5c57]">{{ $balance > 0 ? 'Efectivo, Yape o Plin al motorizado' : 'Tu pedido ya está pagado' }}</p>
+                    </div>
+                </div>
 
-    <section class="flex flex-col items-center gap-4 border border-[#dae0e5] bg-[#f5f7f9] px-5 py-10 text-center text-[#0b1015] sm:px-10 sm:py-12" aria-label="Estado del pedido">
-        <span @class(['grid h-16 w-16 place-items-center rounded-full', 'bg-[#e3f4ec] text-[#147d5b]' => $confirmed, 'bg-[#e6eefc] text-[#2467cf]' => ! $confirmed]) aria-hidden="true">
-            @if ($confirmed)
-                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                {{-- ¿Te faltó algo?: prendas con stock de la tienda que no están en el pedido (hoja rápida para un nuevo pedido) --}}
+                @php
+                    $ordered = collect($order->productos_json ?? [])->pluck('producto')->filter()->map(fn ($name) => mb_strtoupper(trim((string) $name)))->all();
+                    $upsell = \App\Support\ProductCards::make(
+                        \App\Models\Admin\Producto::query()
+                            ->selectRaw('MIN(id) as id, zazu_company_id, MAX(empresa_nombre) as empresa_nombre, MAX(marca) as marca, name, SUM(stock) as total_stock, MIN(price) as min_price, MAX(imagen) as imagen')
+                            ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->withColorPhoto()
+                            ->when($ordered !== [], fn ($query) => $query->whereNotIn(\Illuminate\Support\Facades\DB::raw('UPPER(TRIM(name))'), $ordered))
+                            ->groupBy('zazu_company_id', 'name')->orderByDesc('total_stock')->limit(3)->get(),
+                        asset('images/default-hero-banner.png'),
+                    );
+                @endphp
+                @if ($upsell->isNotEmpty())
+                    <h2 class="mt-2 text-[24px] font-extrabold uppercase md:text-[28px]">¿Te faltó algo?</h2>
+                    <p class="-mt-2 text-[15px] text-[#5f5c57]">Agrégalo a un nuevo pedido; si va a la misma dirección, te escribimos para coordinar el envío.</p>
+                    <div class="grid grid-cols-2 gap-6 sm:grid-cols-3">
+                        @foreach ($upsell as $product)
+                            @include('web.partials.hh-product-card', ['product' => $product, 'photoClass' => 'aspect-[250/390]'])
+                        @endforeach
+                    </div>
+                @endif
+                <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('web.home') }}" class="{{ $btnPrimary }}">Seguir comprando</a>
+                    @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Seguir mi pedido por WhatsApp</a>@endif
+                </div>
             @else
-                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+                {{-- 09b · Pendiente de verificación (o pedido recibido a la espera de revisión) --}}
+                <section class="flex flex-col items-start gap-4 bg-[#f3f1ec] p-6 sm:p-10">
+                    <p class="bg-[#fff1d6] px-3 py-1.5 text-[12px] font-extrabold uppercase text-[#8a5a00]">En verificación</p>
+                    <h1 class="text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">Recibimos tu aviso de pago</h1>
+                    <p class="max-w-[720px] text-[16px] text-[#5f5c57]">Estamos verificando tu {{ $cashOnDelivery ? 'adelanto' : 'pago' }} de {{ $money($paidNow) }}. Te escribimos por WhatsApp al {{ $phone }} en menos de 30 minutos, en horario de {{ \App\Support\SiteContent::get('contacto.horario') ?: '9 a. m. a 8 p. m.' }}.</p>
+                    <ol class="flex flex-col gap-4">
+                        <li class="flex items-start gap-3"><span class="mt-0.5 size-6 shrink-0 rounded-full bg-[#127a4b]"></span><span><strong class="block text-[16px]">Pedido creado</strong><span class="text-[13px] text-[#5f5c57]">{{ $order->displayNumber() }} · {{ $order->created_at->timezone('America/Lima')->isToday() ? 'hoy' : $order->created_at->timezone('America/Lima')->format('d/m') }} {{ $order->created_at->timezone('America/Lima')->format('g:i a') }}</span></span></li>
+                        <li class="flex items-start gap-3"><span class="mt-0.5 size-6 shrink-0 rounded-full bg-[#e8a73a]"></span><span><strong class="block text-[16px]">Pago en verificación</strong><span class="text-[13px] text-[#5f5c57]">{{ $cashOnDelivery ? 'Adelanto' : 'Pago' }} {{ $money($paidNow) }} con {{ $methodName ?: 'tu billetera' }}</span></span></li>
+                        <li class="flex items-start gap-3"><span class="mt-0.5 size-6 shrink-0 rounded-full bg-[#dedbd3]"></span><span><strong class="block text-[16px]">Pedido confirmado</strong><span class="text-[13px] text-[#5f5c57]">Te avisamos y preparamos tu envío</span></span></li>
+                    </ol>
+                </section>
+                <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('web.checkout.done', $order) }}" class="{{ $btnPrimary }}">Ver estado del pedido</a>
+                    @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Escribir por WhatsApp</a>@endif
+                </div>
+                <p class="text-[13px] text-[#5f5c57]">No vuelvas a pagar. Si el pago no aparece, te escribimos para ayudarte.</p>
             @endif
-        </span>
-        <p @class(['rounded-full px-3 py-1 text-[12px] font-extrabold tracking-[0.5px]', 'bg-[#e3f4ec] text-[#147d5b]' => $confirmed, 'bg-[#e6eefc] text-[#2467cf]' => ! $confirmed])>
-            {{ $paid ? 'PAGO APROBADO' : ($depositPaid ? 'SEPARO PAGADO' : ($cashOnDelivery ? 'PAGO CONTRAENTREGA' : 'PAGO EN PROCESO')) }}
-        </p>
-        <h1 class="text-[28px] font-extrabold leading-[1.2] sm:text-[38px]">{{ $paid ? '¡TU PEDIDO ESTÁ CONFIRMADO!' : ($cashOnDelivery ? '¡RECIBIMOS TU PEDIDO!' : 'ESTAMOS CONFIRMANDO TU PAGO') }}</h1>
-        @if ($paid)
-            <p class="max-w-[640px] text-[17px] leading-[1.5] sm:text-[18px]">Gracias por comprar en Overshark. Ya estamos preparando tu pedido.</p>
-        @elseif ($depositPaid)
-            <p class="max-w-[640px] text-[17px] leading-[1.5] sm:text-[18px]">Gracias por tu compra. Recibimos tu separo de <strong>{{ $separo }}</strong>. El saldo de {{ $saldo }} lo pagas al recibir tu pedido; te escribiremos por WhatsApp para coordinar la entrega.</p>
-        @elseif ($cashOnDelivery && (float) $order->separo > 0)
-            <p class="max-w-[640px] text-[17px] leading-[1.5] sm:text-[18px]">Gracias por tu compra. Estamos verificando la captura de tu separo de <strong>{{ $separo }}</strong>; no vuelvas a pagar. Despachamos tu pedido cuando se confirme y el saldo de {{ $saldo }} lo pagas al recibir.</p>
-        @elseif ($order->payment_gateway === 'mercadopago')
-            <p class="max-w-[640px] text-[17px] leading-[1.5] sm:text-[18px]">Mercado Pago está confirmando la operación. No vuelvas a pagar; actualiza el estado en unos segundos.</p>
-            <a href="{{ route('web.checkout.done', $order) }}" class="os-checkout-btn os-checkout-btn--ghost os-focus w-full sm:w-[280px]">ACTUALIZAR ESTADO</a>
-        @elseif ($cashOnDelivery)
-            <p class="max-w-[640px] text-[17px] leading-[1.5] sm:text-[18px]">Gracias por tu compra. Pagas al recibir tu pedido; te escribiremos por WhatsApp para coordinar la entrega.</p>
-        @else
-            <p class="max-w-[640px] text-[17px] leading-[1.5] sm:text-[18px]">Tu pedido está pendiente. No vuelvas a pagar mientras verificamos tu captura. Te avisaremos al confirmar la operación.</p>
-        @endif
-        <p class="border border-[#dae0e5] bg-white px-4 py-2 text-[15px] font-bold sm:text-[16px]">Pedido #{{ $order->displayNumber() }} · {{ $units }} {{ $units === 1 ? 'prenda' : 'prendas' }} · {{ $paid ? 'Total pagado' : 'Total' }} S/ {{ number_format((float) $order->precio_total, 2) }}</p>
-        <p class="max-w-[640px] text-[14px] leading-[1.45] text-[#65717c] sm:text-[15px]">Te enviaremos los detalles del pedido y las novedades del envío a <strong class="text-[#0b1015]">{{ $order->email }}</strong>.</p>
-    </section>
-
-    <div class="grid gap-6 text-[#0b1015] lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-        <div class="flex flex-col gap-6">
-            <section class="{{ $card }}" aria-labelledby="next-steps">
-                <h2 id="next-steps" class="text-[18px] font-extrabold">¿Qué sigue?</h2>
-                <ol class="mt-5 flex flex-col">
-                    @foreach ($steps as [$stepTitle, $stepText, $stepDone])
-                        @php($lineDone = $stepDone && ($steps[$loop->index + 1][2] ?? false))
-                        <li class="relative flex gap-4 pb-6 last:pb-0">
-                            @unless ($loop->last)
-                                <span @class(['absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-px', 'bg-[#147d5b]' => $lineDone, 'bg-[#dae0e5]' => ! $lineDone]) aria-hidden="true"></span>
-                            @endunless
-                            <span @class(['relative z-[1] grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[12px] font-extrabold', 'border-[#147d5b] bg-[#147d5b] text-white' => $stepDone, 'border-[#dae0e5] bg-white text-[#65717c]' => ! $stepDone]) aria-hidden="true">
-                                @if ($stepDone)
-                                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-                                @else
-                                    {{ $loop->iteration }}
-                                @endif
-                            </span>
-                            <div class="leading-[1.45]">
-                                <p class="text-[15px] font-extrabold">{{ $stepTitle }}</p>
-                                <p class="text-[14px] text-[#65717c]">{{ $stepText }}</p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ol>
-            </section>
-
-            <section class="{{ $card }}" aria-labelledby="order-items">
-                <h2 id="order-items" class="text-[18px] font-extrabold">Tu pedido</h2>
-                <ul class="mt-2 flex flex-col">
-                    @foreach ($lines as $line)
-                        @php($isCombo = ($line['tipo'] ?? '') === 'combo')
-                        <li class="flex gap-4 border-b border-[#eef1f4] py-4 last:border-b-0 sm:gap-5">
-                            <img src="{{ $line['imagen'] ?? asset('images/default-hero-banner.png') }}" alt="" class="h-[96px] w-[76px] shrink-0 bg-[#f5f7f9] object-cover">
-                            <div class="flex min-w-0 flex-1 flex-col gap-1 leading-[1.45]">
-                                <p class="text-[15px] font-bold">{{ $isCombo ? ($line['producto'] ?? 'Combo') : $title($line['producto'] ?? 'Producto') }}@if (($line['cantidad'] ?? 1) > 1) × {{ $line['cantidad'] }}@endif</p>
-                                @if ($isCombo)
-                                    <p class="text-[13px] text-[#65717c]">Combo · {{ count($line['selecciones'] ?? []) }} prendas</p>
-                                    @foreach (collect($line['selecciones'] ?? [])->take(6) as $selection)
-                                        <p class="truncate text-[12px] text-[#65717c]">{{ $title($selection['producto'] ?? '') }} · {{ $title($selection['color'] ?? '') }} · {{ $selection['talla'] ?? '-' }}</p>
-                                    @endforeach
-                                @else
-                                    <p class="text-[13px] text-[#65717c]">{{ $title($line['color'] ?? '') }} · Talla {{ $line['talla'] ?? '-' }}</p>
-                                @endif
-                                <p class="mt-auto text-[16px] font-extrabold">S/ {{ number_format((float) ($line['precio'] ?? 0) * (int) ($line['cantidad'] ?? 1), 2) }}</p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-            </section>
         </div>
 
-        <aside class="flex flex-col gap-6 lg:sticky lg:top-[112px]">
-            <section class="{{ $card }}" aria-labelledby="order-summary">
-                <h2 id="order-summary" class="text-[18px] font-extrabold">Resumen</h2>
-                <dl class="mt-4 flex flex-col gap-2 text-[15px]">
-                    <div class="flex justify-between"><dt class="text-[#65717c]">Subtotal</dt><dd class="font-bold">S/ {{ number_format((float) $order->subtotal, 2) }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-[#65717c]">Envío</dt><dd class="font-bold">{{ $shippingCost > 0 ? 'S/ '.number_format($shippingCost, 2) : 'Gratis' }}</dd></div>
-                    <div class="mt-2 flex items-baseline justify-between border-t border-[#dae0e5] pt-3"><dt class="text-[16px] font-extrabold">Total</dt><dd class="text-[22px] font-extrabold">S/ {{ number_format((float) $order->precio_total, 2) }}</dd></div>
-                    @if ($cashOnDelivery && (float) $order->separo > 0)
-                        <div class="flex justify-between text-[#147d5b]"><dt>{{ $depositPaid ? 'Separo pagado' : 'Separo' }}</dt><dd class="font-bold">{{ $separo }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-[#65717c]">Saldo al recibir</dt><dd class="font-bold">{{ $saldo }}</dd></div>
-                    @elseif ($cashOnDelivery)
-                        <div class="flex justify-between"><dt class="text-[#65717c]">Pagas al recibir</dt><dd class="font-bold">S/ {{ number_format((float) $order->precio_total, 2) }}</dd></div>
-                    @elseif ($paid)
-                        <div class="flex justify-between text-[#147d5b]"><dt>Pagado en línea</dt><dd class="font-bold">S/ {{ number_format((float) $order->precio_total, 2) }}</dd></div>
-                    @endif
-                </dl>
-                @if ($order->metodo_pago_nombre)
-                    <p class="mt-4 border-t border-[#eef1f4] pt-3 text-[13px] text-[#65717c]">Método de pago: <span class="font-bold text-[#0b1015]">{{ $order->metodo_pago_nombre }}</span></p>
-                @endif
-                @if ($order->tipo_comprobante)
-                    <p class="mt-1 text-[13px] text-[#65717c]">Tu {{ $order->tipo_comprobante === 'factura' ? 'factura' : 'boleta' }} electrónica te llegará por correo cuando se emita.</p>
-                @endif
-            </section>
-
-            <section class="{{ $card }}" aria-labelledby="order-delivery">
-                <h2 id="order-delivery" class="text-[18px] font-extrabold">Entrega</h2>
-                <p class="mt-3 text-[15px] leading-[1.5]">{{ \App\Support\Shipping::deliveryLabel($order->entrega, $order->agencia, $order->direccion) }}</p>
-                @if ($pickup)
-                    <p class="mt-2 text-[14px] text-[#65717c]">Te avisaremos por WhatsApp cuando tu pedido esté listo para recoger.</p>
-                @else
-                    @if ($shipDate)
-                        <p class="mt-2 text-[14px] text-[#65717c]">Fecha de envío: {{ $shipDate }}</p>
-                    @endif
-                    <p class="mt-1 text-[14px] text-[#65717c]">Entrega estimada: 2 a 4 días hábiles</p>
-                @endif
-            </section>
-
-            <div class="flex flex-col gap-3">
-                <a href="{{ route('web.home') }}" class="os-checkout-btn os-focus w-full">SEGUIR COMPRANDO</a>
-                @unless ($confirmed)
-                    <a href="{{ route('web.checkout.done', $order) }}" class="os-checkout-btn os-checkout-btn--ghost os-focus w-full">ACTUALIZAR ESTADO</a>
-                @endunless
-                @if ($whatsappUrl)
-                    <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="os-checkout-btn os-checkout-btn--ghost os-focus w-full">¿DUDAS? ESCRÍBENOS POR WHATSAPP</a>
-                @endif
-            </div>
-        </aside>
+        @component('web.checkout.partials.summary', ['order' => $order])
+            @if ($confirmed && $depositPaid)
+                <p class="bg-[#fff1d6] px-3.5 py-3 text-[13px] font-bold text-[#8a5a00]">Adelanto {{ $money($paidNow) }} pagado · saldo {{ $money($balance) }} contra entrega</p>
+            @elseif ($cod)
+                <p class="bg-[#fff1d6] px-3.5 py-3 text-[13px] font-bold text-[#8a5a00]">Pagas {{ $money($order->precio_total) }} al recibir</p>
+            @endif
+        @endcomponent
     </div>
-    @endif
 @endsection

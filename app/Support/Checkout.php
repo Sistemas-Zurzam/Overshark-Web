@@ -69,6 +69,16 @@ class Checkout
     // Contraentrega sin nada que cobrar en línea (recojo en almacén): el pedido ya está confirmado y se cobra al entregar.
     public const STATUS_COD = 'Contraentrega';
 
+    // Yape/Plin o transferencia: la clienta tocó «Ya pagué»; el equipo verifica y confirma en Admin → Pedidos.
+    public const STATUS_VERIFYING = 'Pago en verificación';
+
+    /** ¿Cuánto pagas ahora? (Figma «08 · Pago»): opciones según la entrega. */
+    public const PAY_FULL = 'completo';
+
+    public const PAY_DEPOSIT = 'adelanto';
+
+    public const PAY_COD = 'contraentrega';
+
     // Pedidos que el equipo debe preparar y enviar: el pago ya está resuelto (en línea) o se cobra al entregar.
     public const PREPARATION_STATUSES = [self::STATUS_PAID, self::STATUS_DEPOSIT_PAID, self::STATUS_COD];
 
@@ -90,15 +100,21 @@ class Checkout
     {
         $priceChanges = self::syncPrices();
         $items = collect(session('cart.items', []));
-        $subtotal = (float) $items->sum(fn (array $item) => (float) ($item['price'] ?? 0) * (int) ($item['qty'] ?? 0));
-        $shipping = $items->isEmpty() ? 0.0 : Shipping::costFor($subtotal, session('checkout.customer.delivery'));
+        // Combos automáticos, ofertas cruzadas y escalones (App\Support\CartPricing): subtotal = precio normal, net = lo que se cobra.
+        $pricing = CartPricing::price($items->all());
+        $shipping = $items->isEmpty() ? 0.0 : Shipping::costFor($pricing['net'], session('checkout.customer.delivery'));
 
         return [
             'items' => $items,
             'count' => (int) $items->sum('qty'),
-            'subtotal' => $subtotal,
+            'units' => $pricing['units'],
+            'subtotal' => $pricing['gross'],
+            'discount' => $pricing['discount'],
+            'adjustments' => $pricing['adjustments'],
+            'net' => $pricing['net'],
             'shipping' => $shipping,
-            'total' => $subtotal + $shipping,
+            'total' => round($pricing['net'] + $shipping, 2),
+            'pricing' => $pricing,
             'priceChanges' => $priceChanges,
         ];
     }
@@ -147,12 +163,18 @@ class Checkout
         return $changes;
     }
 
-    /** Total que se cobrará por estas líneas (precio vigente + envío según la entrega elegida). */
+    /** Total que se cobrará por estas líneas (precio con ofertas + envío según la entrega elegida). */
     public static function totalFor(Collection $lines, ?string $delivery): float
     {
-        $subtotal = (float) $lines->sum(fn (array $line) => $line['price'] * $line['qty']);
+        $subtotal = self::linesSubtotal($lines);
 
         return round($subtotal + Shipping::costFor($subtotal, $delivery), 2);
+    }
+
+    /** Suma de las líneas ya con combos y ofertas (cada línea trae su total en «total»). */
+    public static function linesSubtotal(Collection $lines): float
+    {
+        return round((float) $lines->sum(fn (array $line) => $line['total'] ?? $line['price'] * $line['qty']), 2);
     }
 
     /**
@@ -212,7 +234,16 @@ class Checkout
             }
         }
 
-        return ['lines' => $lines, 'error' => $lines->isEmpty() ? 'Tu carrito está vacío.' : null];
+        // Precio final de cada línea con combos automáticos, ofertas cruzadas y escalones (la misma cuenta del carrito).
+        $pricing = CartPricing::price(session('cart.items', []));
+        $lines = $lines->map(function (array $line) use ($pricing) {
+            $regular = $line['price'] * $line['qty'];
+            $total = $pricing['line_totals'][$line['key']] ?? $regular;
+
+            return $line + ['regular' => round($regular, 2), 'total' => round($total, 2)];
+        });
+
+        return ['lines' => $lines, 'error' => $lines->isEmpty() ? 'Tu carrito está vacío.' : null, 'pricing' => $pricing];
     }
 
     /**
@@ -227,6 +258,29 @@ class Checkout
             'agencia' => SiteContent::number('envio.deposit_agency'),
             default => 0.0,
         };
+    }
+
+    /**
+     * Opciones de «¿Cuánto pagas ahora?» para la entrega elegida, con el monto de cada una:
+     *  - completo: todo ahora.
+     *  - adelanto: el adelanto de Admin → Contenido (envío) ahora y el saldo al recibir (si es mayor a 0).
+     *  - contraentrega: nada ahora. En delivery solo si «Contraentrega sin adelanto» está activo; el recojo en almacén
+     *    siempre se paga al recoger. En agencia Shalom no (se separa con adelanto).
+     *
+     * @return array<string, array{amount: float, title: string, detail: string}>
+     */
+    public static function payNowOptions(?string $delivery, float $total): array
+    {
+        $options = [self::PAY_FULL => ['amount' => $total, 'title' => 'Pago completo', 'detail' => 'Pagas todo ahora']];
+        $deposit = self::depositAmount($delivery, $total);
+        if ($deposit > 0 && $deposit < $total) {
+            $options[self::PAY_DEPOSIT] = ['amount' => $deposit, 'title' => 'Adelanto', 'detail' => 'Saldo S/ '.number_format($total - $deposit, 2).' al recibir'];
+        }
+        if ($delivery === Shipping::PICKUP || ($delivery === 'domicilio' && SiteContent::get('envio.cod_sin_adelanto'))) {
+            $options[self::PAY_COD] = ['amount' => 0.0, 'title' => 'Contraentrega', 'detail' => $delivery === Shipping::PICKUP ? 'Pagas al recoger en el almacén' : 'Solo Lima · pagas al recibir'];
+        }
+
+        return $options;
     }
 
     /** Separo que se cobra en este checkout: el de la entrega, sin pasar el total. */
@@ -293,17 +347,18 @@ class Checkout
      * $method, o el elegido para el separo en contraentrega; null si no paga nada en línea). Si el mismo
      * checkout_token ya generó un pedido, devuelve ese (doble clic o reenvío del formulario).
      */
-    public static function place(array $customer, array $method, ?array $payWith, ?string $receiptPath, string $token, Collection $lines, ?int $accountId = null): Order
+    public static function place(array $customer, array $method, ?array $payWith, ?string $receiptPath, string $token, Collection $lines, ?int $accountId = null, array $offers = []): Order
     {
         if ($existing = Order::query()->where('checkout_token', $token)->first()) {
             return $existing;
         }
 
-        return DB::transaction(function () use ($customer, $method, $payWith, $receiptPath, $token, $lines, $accountId) {
+        return DB::transaction(function () use ($customer, $method, $payWith, $receiptPath, $token, $lines, $accountId, $offers) {
             $documentType = TipoDocumento::query()->firstOrCreate(['code' => $customer['doc_type']], ['name' => $customer['doc_type']]);
             $register = TipoRegistro::query()->firstOrCreate(['name' => 'Web']);
+            // El correo es opcional: sin él, la clienta se reconoce por su celular.
             $client = Cliente::query()->updateOrCreate(
-                ['email' => $customer['email']],
+                filled($customer['email'] ?? null) ? ['email' => $customer['email']] : ['cel' => $customer['phone']],
                 [
                     'name' => $customer['nombres'],
                     'apellidos' => $customer['apellidos'],
@@ -314,7 +369,8 @@ class Checkout
                 ],
             );
 
-            $subtotal = (float) $lines->sum(fn (array $line) => $line['price'] * $line['qty']);
+            $subtotal = self::linesSubtotal($lines);
+            $regular = round((float) $lines->sum(fn (array $line) => $line['regular'] ?? $line['price'] * $line['qty']), 2);
             $shipping = Shipping::costFor($subtotal, $customer['delivery']);
             $delivery = match ($customer['delivery']) {
                 'agencia' => 'Recojo en agencia Shalom',
@@ -322,7 +378,8 @@ class Checkout
                 default => 'Envío a domicilio',
             };
             $isCod = $method['id'] === self::CASH_ON_DELIVERY;
-            $deposit = $isCod ? self::depositAmount($customer['delivery'], $subtotal + $shipping) : null;
+            // Contraentrega con adelanto: se paga en línea; sin medio de pago ($payWith null) no hay adelanto.
+            $deposit = $isCod ? ($payWith ? self::depositAmount($customer['delivery'], $subtotal + $shipping) : 0.0) : null;
 
             $order = Order::query()->create([
                 'number_zazu' => 'WEB-'.Str::upper(Str::random(12)),
@@ -335,10 +392,15 @@ class Checkout
                     'talla' => $line['item']['talla'] ?? null,
                     'selecciones' => $line['item']['selections'] ?? null,
                     'cantidad' => $line['qty'],
-                    'precio' => $line['price'],
+                    // precio = lo que se cobra por unidad (con combos y ofertas); total = la línea exacta; precio_regular = sin ofertas.
+                    'precio' => round(($line['total'] ?? $line['price'] * $line['qty']) / $line['qty'], 2),
+                    'total' => round($line['total'] ?? $line['price'] * $line['qty'], 2),
+                    'precio_regular' => $line['price'],
                     'imagen' => $line['item']['image'] ?? null,
                 ])->values()->all(),
                 'subtotal' => $subtotal,
+                'descuento' => $regular - $subtotal > 0.009 ? round($regular - $subtotal, 2) : null,
+                'ofertas' => $offers ?: null,
                 'envio' => $shipping,
                 'precio_total' => $subtotal + $shipping,
                 'separo' => $isCod ? $deposit : null,
@@ -353,7 +415,8 @@ class Checkout
                 'customer_account_id' => $accountId,
                 'cliente_name' => trim($customer['nombres'].' '.$customer['apellidos']),
                 'cliente_cel' => $customer['phone'],
-                'email' => $customer['email'],
+                'email' => $customer['email'] ?? null,
+                'acepta_whatsapp' => (bool) ($customer['whatsapp_optin'] ?? false),
                 'cliente_doc_identidad' => $customer['doc_number'],
                 'tipo_documento_id' => $documentType->id,
                 'status_order_id' => StatusOrder::query()->firstOrCreate(['name' => self::STATUS_PENDING])->id,

@@ -44,7 +44,7 @@ class LineSeparationTest extends TestCase
     public function test_the_men_home_best_sellers_have_no_bravos_products(): void
     {
         $this->withSession(['storefront.line' => 'hombre'])->get('/')
-            ->assertOk()->assertSee('Polo Clasico')->assertDontSee('Polera Boxyfit')->assertDontSee('Pantalon Bratz');
+            ->assertOk()->assertSee('Clásico Jersey')->assertDontSee('Polera Boxy Fit')->assertDontSee('Pantalón Bratz');
     }
 
     public function test_bravos_products_still_show_in_bravos_and_a_concrete_search_still_finds_them(): void

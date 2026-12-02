@@ -39,7 +39,7 @@ class BrandBannersAndMarkTest extends TestCase
 
     public function test_the_women_home_shows_the_static_cover_until_girls_has_an_active_banner(): void
     {
-        $this->withSession(['storefront.line' => 'mujer'])->get('/')->assertOk()->assertSee('Nacida del arrecife')->assertDontSee('data-carousel="slide"', false);
+        $this->withSession(['storefront.line' => 'mujer'])->get('/')->assertOk()->assertSee('Combos de baby tees desde S/ 99')->assertDontSee('data-carousel="slide"', false);
 
         $this->banner('overshark-girls');
 
@@ -48,7 +48,8 @@ class BrandBannersAndMarkTest extends TestCase
             ->assertSee('data-carousel="slide"', false)
             ->assertSee('/storage/banners/overshark-girls.webp', false)
             ->assertSee('Comprar ya')
-            ->assertDontSee('Nacida del arrecife');
+            // El resto de la portada sigue debajo de los banners.
+            ->assertSee('Combos de baby tees desde S/ 99');
     }
 
     public function test_the_bravos_page_shows_its_banners_instead_of_the_static_cover(): void
@@ -155,7 +156,7 @@ class BrandBannersAndMarkTest extends TestCase
     {
         Storage::fake('public');
 
-        $this->admin()->post(route('admin.banners.images', 'promo_hombre'), [
+        $this->admin()->post(route('admin.banners.images', 'explorar_hombre'), [
             'image' => UploadedFile::fake()->createWithContent('promo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'),
         ])->assertSessionHasErrors('image');
     }

@@ -179,3 +179,11 @@
         <span>Activo (se muestra en la tienda)</span>
     </label>
 </div>
+
+<label class="flex items-start gap-2.5 text-sm font-bold text-admin-text">
+    <input type="hidden" name="auto_apply" value="0">
+    <input type="checkbox" name="auto_apply" value="1" @checked(old('auto_apply', $combo?->auto_apply ?? true)) class="mt-0.5 size-4 rounded border-admin-border-strong text-admin-accent">
+    <span>Aplicar solo en el carrito
+        <span class="block font-medium text-admin-text-muted">Si el cliente agrega las prendas sueltas (cualquier color y talla), el carrito cobra el precio del combo y le avisa cuántas le faltan. Vale para combos de una sola prenda o de «elegir N prendas».</span>
+    </span>
+</label>

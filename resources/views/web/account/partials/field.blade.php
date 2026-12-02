@@ -21,7 +21,7 @@
             @class(['os-ck-input', '!h-11 pr-20' => $isPassword, '!h-11' => ! $isPassword, '!border-[#a3261c]' => $errors->has($name)])
         >
         @if ($isPassword)
-            <button type="button" data-toggle-password="#{{ $id }}" class="os-focus absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[12px] font-bold text-[#2467cf]" aria-label="Mostrar u ocultar la contraseña">Mostrar</button>
+            <button type="button" data-toggle-password="#{{ $id }}" class="os-focus absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[12px] font-bold text-[#cc1f16]" aria-label="Mostrar u ocultar la contraseña">Mostrar</button>
         @endif
     </div>
     @isset($hint)<p class="text-[12px] text-[#65717c]">{{ $hint }}</p>@endisset

@@ -16,5 +16,5 @@
 @endsection
 
 @section('footer-links')
-    <a href="{{ route('password.request') }}" class="font-bold text-[#2467cf] hover:underline">Pedir otro enlace</a>
+    <a href="{{ route('password.request') }}" class="font-bold text-[#cc1f16] hover:underline">Pedir otro enlace</a>
 @endsection

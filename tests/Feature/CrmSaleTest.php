@@ -169,8 +169,8 @@ class CrmSaleTest extends TestCase
 
         // La venta se registra al confirmar: la clienta ve su nota de venta, no el código interno del pedido.
         $this->get(route('web.checkout.done', $order))->assertOk()
-            ->assertSee('Pedido #NV-00014')
-            ->assertDontSee("Pedido #{$order->number_zazu}");
+            ->assertSee('Pedido NV-00014')
+            ->assertDontSee("Pedido {$order->number_zazu}");
     }
 
     public function test_if_the_crm_rejects_the_sale_at_checkout_the_order_is_confirmed_and_retried_in_the_queue(): void
@@ -188,7 +188,7 @@ class CrmSaleTest extends TestCase
         $this->assertSame([OrderTask::PENDING, 1], [$task->status, $task->attempts]);
         $this->assertStringContainsString('no existe en el catálogo del CRM', $task->message);
         Queue::assertPushed(RunOrderTask::class, fn (RunOrderTask $job) => $job->orderId === $order->id && $job->task === 'crm_venta');
-        $this->get(route('web.checkout.done', $order))->assertSee("Pedido #{$order->number_zazu}");
+        $this->get(route('web.checkout.done', $order))->assertSee("Pedido {$order->number_zazu}");
     }
 
     public function test_cash_on_delivery_to_a_shalom_agency_sends_the_agency_and_only_the_deposit_as_paid(): void

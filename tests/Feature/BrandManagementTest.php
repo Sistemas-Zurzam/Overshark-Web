@@ -60,10 +60,11 @@ class BrandManagementTest extends TestCase
             'zazu_company_id' => 1,
         ]);
 
-        $this->get(route('web.brands.show', Brand::query()->where('slug', 'bravos')->firstOrFail()))
+        // Bravos tiene su propia portada; las demás marcas listan sus prendas.
+        $this->get(route('web.brands.show', Brand::query()->where('slug', 'overshark')->firstOrFail()))
             ->assertOk()
-            ->assertSee('Polo Bravos')
-            ->assertDontSee('Polo Overshark');
+            ->assertSee('POLO OVERSHARK')
+            ->assertDontSee('POLO BRAVOS');
     }
 
     public function test_bravos_page_uses_its_own_design_and_the_bravos_company_products(): void
@@ -81,14 +82,15 @@ class BrandManagementTest extends TestCase
         $this->get(route('web.brands.show', Brand::query()->where('slug', 'bravos')->firstOrFail()))
             ->assertOk()
             ->assertSee('theme-bravos', false)
-            ->assertSeeInOrder(['TUS REGLAS', 'LOS FAVORITOS', 'Polera Neru', 'MÁS ACTITUD', 'BAJA EL RITMO', 'MISMA CALLE', 'SIN COMPLICACIONES', 'SIGUE EXPLORANDO'])
-            ->assertSee('Un modelo para tu estilo.')
+            // Portada del prototipo «overshark-web-completa»: beneficios, perchero, categorías, destacadas, confianza y familia.
+            ->assertSee('data-theme="bravos"', false)
+            ->assertSeeInOrder(['Combos desde S/ 99', 'Polera Neru', 'Categorías', 'Prendas destacadas', 'Compra con confianza', 'Otras tiendas de nuestra familia'])
             ->assertDontSee('Polera Clasica');
 
         $this->get(route('web.products.search', ['marca' => 'BRAVOS']))
             ->assertOk()
-            ->assertSee('TIENDA BRAVOS')
-            ->assertSee('1 modelo')
+            ->assertSee('data-theme="bravos"', false)
+            ->assertSee('1 prenda')
             ->assertSee('Polera Neru')
             ->assertDontSee('Polera Clasica');
 
@@ -140,12 +142,13 @@ class BrandManagementTest extends TestCase
             'empresa_nombre' => 'BRAVOS', 'zazu_company_id' => 2,
         ]);
 
+        // «Arma tu outfit» de Bravos (prototipo «overshark-web-completa»): el look «Neru y Bratz» con sus prendas reales.
         $this->get(route('web.bravos.outfit'))
             ->assertOk()
-            ->assertSee('ARMA TU OUTFIT.')
-            ->assertSee('01 / ELIGE TU TOP')
-            ->assertSee('POLERA NERU')
-            ->assertSee('PANTALON BRATZ');
+            ->assertSee('data-theme="bravos"', false)
+            ->assertSee('Neru y Bratz')
+            ->assertSee('Polera Neru')
+            ->assertSee('Pantalón Bratz');
 
         $this->post(route('web.cart.look'), ['items' => [
             ['producto_id' => $neru->id, 'color' => 'NEGRO', 'talla' => 'M'],
@@ -164,18 +167,16 @@ class BrandManagementTest extends TestCase
     {
         $this->get(route('web.nosotros', ['marca' => 'bravos']))
             ->assertOk()
-            ->assertSee('os-hh--bravos', false)
-            ->assertSee('theme-bravos', false)
-            ->assertSee(route('web.contact', ['marca' => 'bravos']), false);
+            ->assertSee('data-theme="bravos"', false)
+            ->assertSee('theme-bravos', false);
 
         $this->get(route('web.contact', ['marca' => 'bravos']))
             ->assertOk()
-            ->assertSee('os-hh--bravos', false)
-            ->assertSee('icon-correo-bravos.svg', false)
+            ->assertSee('data-theme="bravos"', false)
             ->assertSee('name="marca" value="bravos"', false);
 
         $this->get(route('web.contact'))
             ->assertOk()
-            ->assertDontSee('os-hh--bravos', false);
+            ->assertDontSee('data-theme="bravos"', false);
     }
 }

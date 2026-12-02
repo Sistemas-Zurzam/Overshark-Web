@@ -39,10 +39,11 @@ class SiteContentTest extends TestCase
             ->assertOk()
             ->assertSee('ventas@overshark.com')
             ->assertSee('9am a 6pm L-V')
-            ->assertSee('Lima: delivery S/ 15 · Agencia Shalom S/ 14')
+            ->assertSee('<dt>Delivery en Lima</dt><dd>S/ 15</dd>', false)
+            ->assertSee('<dt>Envío por agencia Shalom</dt><dd>S/ 14</dd>', false)
             ->assertSee('¿Cuánto cuesta el envío?')
-            ->assertSee('cuesta S/ 15')
-            ->assertSee('Combos 3 × S/ 50');
+            ->assertSee('cuesta S/ 15');
+        $this->assertSame('3 × S/ 50', SiteContent::combo());
     }
 
     public function test_admin_prices_change_what_is_charged_and_what_every_page_says(): void
@@ -57,7 +58,8 @@ class SiteContentTest extends TestCase
         $this->assertSame(20.0, Checkout::depositFor('domicilio'));
 
         $this->get(route('web.contact'))
-            ->assertSee('Lima: delivery S/ 18 · Agencia Shalom S/ 12')
+            ->assertSee('<dt>Delivery en Lima</dt><dd>S/ 18</dd>', false)
+            ->assertSee('<dt>Envío por agencia Shalom</dt><dd>S/ 12</dd>', false)
             ->assertSee('cuesta S/ 18')
             ->assertDontSee('Shalom S/ 14');
 
@@ -147,37 +149,30 @@ class SiteContentTest extends TestCase
 
     public function test_top_bar_and_promo_texts_follow_the_price_and_the_content(): void
     {
+        // De «Promociones» solo queda el precio de combos ({combo} en los textos); la cinta y la Promo Wafflera ya no existen.
         $this->save(['promos' => ['combo' => '3 × S/ 55', 'anuncio_pago' => 'Paga al recibir', 'wafflera_title' => '10 prendas × S/ 120']]);
 
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')
-            ->assertOk()
-            ->assertSee('Combos 3 × S/ 55')
-            ->assertSee('Paga al recibir')
-            ->assertSee('Envío desde S/ 14 a todo el Perú')
-            ->assertSee('10 prendas × S/ 120')
-            ->assertDontSee('3 × S/ 50');
+        $this->assertSame('3 × S/ 55', SiteContent::combo());
+        $this->assertArrayNotHasKey('anuncio_pago', PageContent::contentFor(SiteContent::SLUG)['promos']);
+        $this->assertArrayNotHasKey('wafflera_title', PageContent::contentFor(SiteContent::SLUG)['promos']);
+        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertDontSee('class="os-announce"', false);
     }
 
     public function test_home_hero_texts_and_the_women_hero_photo_are_editable(): void
     {
-        Storage::fake('public');
+        // Los textos de la página Contacto (cabecera, formulario y mensaje al enviar) se editan aquí.
+        $this->save(['contacto' => ['titulo' => 'Hablemos', 'intro' => 'Te respondemos en {desde} minutos.', 'form_titulo' => 'Tu consulta']])->assertSessionHasNoErrors();
 
-        $this->save(
-            ['hero' => ['hombre' => ['title' => 'Salvaje por naturaleza'], 'mujer' => ['accent' => 'Hecha para brillar más']]],
-            ['images' => ['hero_mujer' => UploadedFile::fake()->image('hero.jpg', 1440, 482)]],
-        )->assertSessionHasNoErrors();
+        $this->get(route('web.contact'))->assertOk()
+            ->assertSee('<h1 class="page-title">Hablemos</h1>', false)
+            ->assertSee('Te respondemos en S/ 14 minutos.')
+            ->assertSee('Tu consulta');
 
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertSee('Salvaje por naturaleza')->assertDontSee('Nacido del');
-
-        $uploaded = PageContent::contentFor(SiteContent::SLUG)['images']['hero_mujer'];
-        Storage::disk('public')->assertExists($uploaded);
-
-        $this->withSession(['storefront.line' => 'mujer'])->get('/')
-            ->assertSee('Hecha para brillar más')
-            ->assertSee('/storage/'.$uploaded, false);
-
-        $this->save([], ['remove_images' => ['hero_mujer' => '1']]);
-        Storage::disk('public')->assertMissing($uploaded);
+        // La página ya no tiene campos de portadas (se editan en Tienda online → Portadas).
+        $this->admin()->get(route('admin.contenido.edit'))->assertOk()
+            ->assertSee('Página Contacto · título')
+            ->assertDontSee('Portadas de Hombre y Mujer')->assertDontSee('Promo Wafflera')
+            ->assertSee(route('admin.portadas.edit'), false);
     }
 
     public function test_prices_and_emails_are_validated(): void
@@ -189,13 +184,13 @@ class SiteContentTest extends TestCase
     public function test_reset_restores_every_text_and_price_but_keeps_the_photos(): void
     {
         Storage::fake('public');
-        $this->save(['envio' => ['home' => '20'], 'contacto' => ['horario' => 'Siempre']], ['images' => ['hero_mujer' => UploadedFile::fake()->image('hero.jpg')]]);
+        $this->save(['envio' => ['home' => '20'], 'contacto' => ['horario' => 'Siempre']], ['images' => ['explorar_mujer' => UploadedFile::fake()->image('modelos.jpg')]]);
 
         $this->admin()->post(route('admin.contenido.reset'))->assertRedirect();
 
         $this->assertSame(15.0, Shipping::rate('domicilio'));
         $this->assertSame('9am a 6pm L-V', SiteContent::get('contacto.horario'));
-        $this->assertNotEmpty(PageContent::contentFor(SiteContent::SLUG)['images']['hero_mujer']);
+        $this->assertNotEmpty(PageContent::contentFor(SiteContent::SLUG)['images']['explorar_mujer']);
     }
 
     public function test_the_admin_page_renders_with_current_values(): void
@@ -208,34 +203,5 @@ class SiteContentTest extends TestCase
             ->assertSee('value="17.5"', false)
             ->assertSee('Términos y condiciones (documento legal)')
             ->assertSee('Pregunta 1');
-    }
-
-    public function test_the_wafflera_banner_links_to_combos_and_can_show_only_the_uploaded_image(): void
-    {
-        // Por defecto: texto y botón sobre la imagen, y todo el banner (no solo el botón) lleva a Combos.
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
-            ->assertSee('9 prendas × S/ 99')
-            ->assertSee('Arma tu combo →')
-            ->assertSee('after:absolute after:inset-0', false);
-
-        // «Solo imagen» sin haber subido una imagen propia no hace nada: la original es solo el fondo, sin texto.
-        $this->save(['promos' => ['wafflera_image_only' => '1']])->assertRedirect();
-        $this->assertTrue((bool) SiteContent::get('promos.wafflera_image_only'));
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertSee('Arma tu combo →');
-
-        // Con una imagen propia que ya trae su texto: no se encima nada y el banner entero es un enlace.
-        Storage::fake('public');
-        $this->admin()->post(route('admin.banners.images', 'promo_hombre'), ['image' => UploadedFile::fake()->image('promo.png', 1400, 467)])->assertRedirect();
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
-            ->assertDontSee('Arma tu combo →')
-            ->assertDontSee('Elige color y talla de cada prenda')
-            ->assertSee('href="'.route('web.combos.index').'" class="os-focus absolute inset-0"', false);
-
-        // Apagarlo vuelve a mostrar el texto.
-        $this->save(['promos' => ['wafflera_image_only' => '0']])->assertRedirect();
-        $this->assertFalse((bool) SiteContent::get('promos.wafflera_image_only'));
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertSee('Arma tu combo →');
-
-        $this->admin()->get(route('admin.contenido.edit'))->assertOk()->assertSee('Promo Wafflera · mostrar solo la imagen');
     }
 }

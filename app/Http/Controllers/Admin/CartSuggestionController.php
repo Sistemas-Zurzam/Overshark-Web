@@ -63,6 +63,9 @@ class CartSuggestionController extends Controller
             'brandNames' => (clone $sellable)->get(['marca', 'empresa_nombre'])
                 ->map(fn (Producto $product) => trim((string) ($product->marca ?: $product->empresa_nombre)))
                 ->filter()->unique()->sort()->values(),
+            // Categorías de las dos líneas: una regla por categoría vale para las 3 marcas.
+            'categoryNames' => collect(\App\Support\StorefrontCategories::all('hombre'))->map(fn (array $category) => $category['label'])
+                ->union(collect(\App\Support\StorefrontCategories::all('mujer'))->map(fn (array $category) => $category['label'].' (mujer)')),
         ];
     }
 
@@ -70,9 +73,15 @@ class CartSuggestionController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'trigger_type' => ['required', 'in:'.CartSuggestion::TRIGGER_PRODUCT.','.CartSuggestion::TRIGGER_BRAND],
+            'trigger_type' => ['required', 'in:'.implode(',', CartSuggestion::TRIGGERS)],
             'trigger_product' => ['nullable', 'string', 'max:255', 'required_if:trigger_type,'.CartSuggestion::TRIGGER_PRODUCT],
             'trigger_brand' => ['nullable', 'string', 'max:255', 'required_if:trigger_type,'.CartSuggestion::TRIGGER_BRAND],
+            'trigger_category' => ['nullable', 'string', 'max:40', 'required_if:trigger_type,'.CartSuggestion::TRIGGER_CATEGORY],
+            // Oferta cruzada (opcional): sin descuento es solo una sugerencia.
+            'discount_type' => ['nullable', 'in:'.CartSuggestion::DISCOUNT_PERCENT.','.CartSuggestion::DISCOUNT_PRICE],
+            'discount_value' => ['nullable', 'numeric', 'min:0.01', 'max:99999', 'required_with:discount_type'],
+            'min_units' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'max_units' => ['nullable', 'integer', 'min:1', 'max:20'],
             'products' => ['required', 'array', 'min:1', 'max:12'],
             'products.*' => ['string', 'max:255'],
             'title' => ['nullable', 'string', 'max:80'],
@@ -84,13 +93,23 @@ class CartSuggestionController extends Controller
             'products.min' => 'Elige al menos una prenda para sugerir.',
             'trigger_product.required_if' => 'Elige la prenda que activa la sugerencia.',
             'trigger_brand.required_if' => 'Elige la marca que activa la sugerencia.',
+            'trigger_category.required_if' => 'Elige la categoría que activa la oferta.',
+            'discount_value.required_with' => 'Indica el descuento de la oferta.',
             'ends_at.after_or_equal' => 'La fecha final no puede ser anterior a la inicial.',
         ]);
 
         return [
             'name' => $validated['name'],
             'trigger_type' => $validated['trigger_type'],
-            'trigger_value' => $validated['trigger_type'] === CartSuggestion::TRIGGER_PRODUCT ? $validated['trigger_product'] : $validated['trigger_brand'],
+            'trigger_value' => match ($validated['trigger_type']) {
+                CartSuggestion::TRIGGER_PRODUCT => $validated['trigger_product'],
+                CartSuggestion::TRIGGER_CATEGORY => $validated['trigger_category'],
+                default => $validated['trigger_brand'],
+            },
+            'discount_type' => $validated['discount_type'] ?? null,
+            'discount_value' => filled($validated['discount_type'] ?? null) ? $validated['discount_value'] : null,
+            'min_units' => (int) ($validated['min_units'] ?? 1),
+            'max_units' => (int) ($validated['max_units'] ?? 1),
             'products' => array_values(array_unique($validated['products'])),
             'title' => filled($validated['title'] ?? null) ? $validated['title'] : null,
             'sort' => (int) ($validated['sort'] ?? 0),

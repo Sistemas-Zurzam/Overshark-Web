@@ -12,7 +12,7 @@
     <p class="text-[12px] leading-[1.55] text-[#687080]">Copia para guardar o imprimir. Usa la opción de imprimir de tu navegador para guardarla en PDF.</p>
 
     <div class="flex flex-col gap-7 print:hidden">
-        <button type="button" onclick="window.print()" class="os-focus flex h-12 w-full items-center justify-center bg-[#071226] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#0078d7]">Imprimir o guardar</button>
-        <a href="{{ route('web.home') }}" class="os-focus flex h-12 w-full items-center justify-center bg-[#071226] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#0078d7]">Volver a la tienda</a>
+        <button type="button" onclick="window.print()" class="os-focus flex h-12 w-full items-center justify-center bg-[#171515] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#cc1f16]">Imprimir o guardar</button>
+        <a href="{{ route('web.home') }}" class="os-focus flex h-12 w-full items-center justify-center bg-[#171515] px-4 text-[14px] font-extrabold uppercase leading-[1.35] text-white transition hover:bg-[#cc1f16]">Volver a la tienda</a>
     </div>
 @endsection

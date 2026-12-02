@@ -1,101 +1,252 @@
-@extends('web.checkout.layout', ['step' => 1])
+@extends('layouts.web')
 
-{{-- C1 · Tu carrito (y E1 · Tu carrito está vacío). Cantidades y "Eliminar" usan las rutas del carrito con stay=1. --}}
+{{--
+    06 · Carrito y 06b · Carrito vacío (Figma «11 · Flujo del cliente», 951:47819 / 951:48080). El precio sale de
+    App\Support\CartPricing: combos que se aplican solos, ofertas cruzadas entre las 3 marcas y escalones por monto, todo
+    configurable en Admin → Ofertas del carrito. Las ofertas y los avisos «Llevas 1 de 2» abren la hoja rápida para
+    agregar sin salir del carrito.
+--}}
 
-@section('title', 'Tu carrito | Overshark')
+@section('title', 'Tu pedido | Overshark')
 
-@php($title = fn ($text) => \App\Support\ProductName::title((string) $text))
+@php
+    $title = fn ($text) => \App\Support\ProductName::title((string) $text);
+    $money = fn (float $amount) => 'S/ '.number_format($amount, 2);
+    $btn = 'os-focus inline-flex h-12 items-center justify-center px-7 text-[13px] font-extrabold uppercase tracking-[0.52px] whitespace-nowrap transition';
+    $btnPrimary = $btn.' bg-[#171515] text-white hover:bg-[#2e2a2b]';
+    $btnSecondary = $btn.' border-[1.5px] border-[#171515] bg-white text-[#171515] hover:bg-[#f3f1ec]';
+    $lineTotals = $pricing['line_totals'] ?? [];
+    $crossSell = $items->isEmpty() ? [] : \App\Support\CartPricing::crossSell($pricing);
+    $freeFrom = \App\Support\Shipping::freeFrom();
+    $freeShipping = $freeFrom > 0 && $net >= $freeFrom;
+    $sizeRank = fn (string $size) => array_search(mb_strtoupper($size), ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], true) ?: (is_numeric($size) ? 100 + (int) $size : 99);
 
-@section('checkout')
-    @if ($items->isEmpty())
-        <section class="flex max-w-[560px] flex-col items-start gap-5 py-6" aria-labelledby="cart-title">
-            <h1 id="cart-title" class="text-[30px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]">TU CARRITO ESTÁ VACÍO</h1>
-            <p class="text-[16px] leading-[1.45] text-[#65717c]">Agrega tus prendas favoritas y arma tu próximo look. Enviamos a todo el Perú desde {{ \App\Support\SiteContent::t('{desde}') }}.</p>
-            <a href="{{ route('web.products.search') }}" class="os-checkout-btn os-focus w-full sm:w-[280px]">IR A LA TIENDA</a>
-        </section>
-    @else
-        <h1 class="text-[28px] font-extrabold leading-[1.45] text-[#0b1015] md:text-[36px]">TU CARRITO</h1>
+    // Colores y tallas con stock de cada prenda del carrito, para los selectores de la línea.
+    $options = [];
+    foreach ($items as $key => $item) {
+        if (($item['kind'] ?? null) === 'combo') {
+            continue;
+        }
+        $current = \App\Models\Admin\Producto::query()->find($item['variant_id'] ?? 0);
+        if (! $current) {
+            continue;
+        }
+        $options[$key] = \App\Models\Admin\Producto::query()
+            ->where('name', $current->name)
+            ->when($current->zazu_company_id !== null, fn ($query) => $query->where('zazu_company_id', $current->zazu_company_id))
+            ->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+            ->get(['color', 'talla'])
+            ->groupBy('color')
+            ->map(fn ($rows) => $rows->pluck('talla')->filter()->unique()->sortBy($sizeRank)->values())
+            ->all();
+        $options[$key]['__brand'] = \App\Support\CartPricing::brandLabel($current);
+    }
+@endphp
 
-        @if ($errors->any())
-            <p class="bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#a3261c]" role="alert">{{ $errors->first() }}</p>
-        @elseif (session('cart_notice'))
-            <p class="bg-[#fff6e0] px-4 py-3 text-[14px] font-bold text-[#8a5a00]" role="status">{{ session('cart_notice') }}</p>
-        @endif
-
-        <div class="grid gap-6 md:gap-10 lg:grid-cols-[minmax(0,1fr)_448px] lg:gap-12">
-            <section class="flex flex-col gap-6" aria-labelledby="cart-items">
-                <h2 id="cart-items" class="text-[18px] font-bold leading-[1.45] text-[#0b1015] max-md:sr-only">{{ $count }} {{ $count === 1 ? 'prenda' : 'prendas' }} para tu próximo look</h2>
-                <ul class="flex flex-col">
-                    @foreach ($items as $key => $item)
-                        @php($isCombo = ($item['kind'] ?? null) === 'combo')
-                        <li class="flex gap-5 border-b border-[#dae0e5] py-6 first:pt-0 max-md:last:pb-6 md:last:border-b-0">
-                            <img src="{{ $item['image'] ?? asset('images/default-hero-banner.png') }}" alt="" class="h-[132px] w-[104px] shrink-0 bg-[#e8e8e8] object-cover md:bg-[#f5f7f9]">
-                            <div class="flex min-w-0 flex-1 flex-col gap-2 leading-[1.45] text-[#0b1015]">
-                                <p class="text-[17px] font-bold">{{ $isCombo ? ($item['producto'] ?? 'Combo') : $title($item['producto'] ?? 'Producto') }}</p>
-                                @if ($isCombo)
-                                    @php($selections = collect($item['selections'] ?? []))
-                                    <p class="text-[13px] font-bold uppercase tracking-[0.5px] text-[#65717c]">Combo · {{ $selections->count() }} {{ $selections->count() === 1 ? 'prenda' : 'prendas' }}</p>
-                                    <ul class="flex flex-col gap-0.5 text-[13px] text-[#65717c]">
-                                        @foreach ($selections as $selection)
-                                            <li>{{ $title($selection['producto'] ?? '') }} · {{ $title($selection['color'] ?? '') }} · Talla {{ $selection['talla'] ?? '-' }}</li>
-                                        @endforeach
-                                    </ul>
-                                @else
-                                    <p class="text-[13px] text-[#65717c]">{{ $title($item['color'] ?? '') }} · Talla {{ $item['talla'] ?? '-' }}</p>
-                                @endif
-                                <p class="text-[16px] font-extrabold">@if (! empty($item['regular_price']) && (float) $item['regular_price'] > (float) $item['price'])<span class="mr-1 text-[13px] font-medium text-[#65717c] line-through">S/ {{ number_format((float) $item['regular_price'] * (int) $item['qty'], 2) }}</span><span class="mr-1 text-[#b42318]">Oferta</span>@endif S/ {{ number_format((float) $item['price'] * (int) $item['qty'], 2) }}@if ((int) $item['qty'] > 1) <span class="text-[13px] font-medium text-[#65717c]">· S/ {{ number_format((float) $item['price'], 2) }} c/u</span>@endif</p>
-                                <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-                                    @if ($isCombo)
-                                        <span class="text-[14px] font-bold">{{ $item['qty'] }} {{ (int) $item['qty'] === 1 ? 'combo' : 'combos' }}</span>
-                                    @else
-                                        <div class="flex items-center gap-1 text-[14px] font-bold">
-                                            <form method="POST" action="{{ route('web.cart.update', $item['variant_id']) }}">
-                                                @csrf @method('PATCH')
-                                                <input type="hidden" name="action" value="decrement"><input type="hidden" name="stay" value="1">
-                                                <button type="submit" class="os-focus grid h-8 w-8 place-items-center hover:bg-[#f5f7f9]" aria-label="Quitar una unidad">−</button>
-                                            </form>
-                                            <span class="w-6 text-center" aria-label="Cantidad">{{ $item['qty'] }}</span>
-                                            <form method="POST" action="{{ route('web.cart.update', $item['variant_id']) }}">
-                                                @csrf @method('PATCH')
-                                                <input type="hidden" name="action" value="increment"><input type="hidden" name="stay" value="1">
-                                                <button type="submit" class="os-focus grid h-8 w-8 place-items-center hover:bg-[#f5f7f9]" aria-label="Agregar una unidad">+</button>
-                                            </form>
-                                        </div>
-                                    @endif
-                                    <form method="POST" action="{{ $isCombo ? route('web.cart.combo.destroy', $key) : route('web.cart.destroy', $item['variant_id']) }}">
-                                        @csrf @method('DELETE')
-                                        <input type="hidden" name="stay" value="1">
-                                        <button type="submit" class="os-focus text-[13px] text-[#65717c] hover:text-[#a3261c] hover:underline">Eliminar</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-                <div class="hidden md:block"><a href="{{ route('web.products.search') }}" class="os-checkout-btn os-checkout-btn--ghost os-focus w-[280px]">SEGUIR COMPRANDO</a></div>
-            </section>
-
-            {{-- En el carrito aún no se eligió la entrega: sin fila de envío y el total es el subtotal. --}}
-            @component('web.checkout.partials.summary', ['items' => $items, 'count' => $count, 'subtotal' => $subtotal, 'shipping' => null, 'total' => $subtotal, 'priceChanges' => $priceChanges])
-                <a href="{{ route('web.checkout.personal') }}" class="os-checkout-btn os-focus w-full">CONTINUAR CON MI COMPRA</a>
-                <p class="text-[12px] leading-[1.45] text-[#65717c]">{{ \App\Support\SiteContent::t('El envío se suma al elegir la entrega: {lima} a domicilio en Lima, {agencia} en agencia Shalom o gratis si recoges en almacén.') }}</p>
-            @endcomponent
-
-            {{-- Celular: «Seguir comprando» va debajo del resumen (Figma "CARRITO · PRODUCTOS SUELTOS"). --}}
-            <div class="md:hidden"><a href="{{ route('web.products.search') }}" class="os-checkout-btn os-checkout-btn--ghost os-focus w-full">SEGUIR COMPRANDO</a></div>
-        </div>
-
-        {{-- Te puede interesar: reglas del panel (Sugerencias). Se suma sin recargar el flujo (quiet=1). --}}
-        @php($suggestions = \App\Support\CartSuggestions::forCart())
-        @if ($suggestions->isNotEmpty())
-            <section class="os-hh border-t border-[#dae0e5] pt-8" aria-labelledby="cart-suggest">
-                <h2 id="cart-suggest" class="text-[20px] font-extrabold text-[#0b1015]">Te puede interesar</h2>
-                <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    @foreach ($suggestions as $card)
-                        @include('web.partials.suggestion-card', ['card' => $card, 'quiet' => true])
-                    @endforeach
+@section('content')
+    <div class="bg-white font-['Manrope',sans-serif] text-[#171515]">
+        @if ($items->isEmpty())
+            {{-- 06b · Carrito vacío --}}
+            <section class="mx-auto flex max-w-[1240px] flex-col items-center gap-4 px-6 py-24 text-center md:py-[120px]" aria-labelledby="cart-title">
+                <h1 id="cart-title" class="text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">Tu carrito está vacío</h1>
+                <p class="text-[16px] text-[#5f5c57] md:text-[17px]">Elige tus prendas o arma un combo para empezar.</p>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <a href="{{ route('web.combos.index') }}" class="{{ $btnPrimary }}">Ver ofertas</a>
+                    <a href="{{ route('web.products.search') }}" class="{{ $btnSecondary }}">Ver catálogo</a>
                 </div>
             </section>
+        @else
+            <div class="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pb-24 pt-8 sm:px-6 lg:px-[100px] lg:pt-10">
+                @include('web.checkout.partials.steps', ['step' => 1])
+
+                <h1 class="text-[28px] font-extrabold uppercase leading-none md:text-[36px]">Tu pedido</h1>
+
+                <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
+                    <section class="flex min-w-0 flex-col gap-4" aria-label="Prendas de tu pedido">
+                        @if ($errors->any())
+                            <p class="bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#a3261c]" role="alert">{{ $errors->first() }}</p>
+                        @elseif (session('cart_notice'))
+                            <p class="bg-[#fff6e0] px-4 py-3 text-[14px] font-bold text-[#8a5a00]" role="status">{{ session('cart_notice') }}</p>
+                        @endif
+                        @foreach ($priceChanges as $change)
+                            <p class="bg-[#fff6e0] px-4 py-3 text-[14px] font-bold text-[#8a5a00]" role="status">{{ $change }}</p>
+                        @endforeach
+
+                        {{-- Combos y ofertas que el carrito ya aplicó --}}
+                        @foreach (collect($adjustments)->whereIn('type', ['combo', 'oferta']) as $adjustment)
+                            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[#e7f4ec] px-4 py-3.5 text-[14px] font-extrabold text-[#127a4b]">
+                                <span class="min-w-0 flex-1">✓ {{ $adjustment['type'] === 'combo' ? 'Combo aplicado' : 'Oferta aplicada' }}: {{ $adjustment['label'] }}</span>
+                                <span class="shrink-0">Ahorras {{ $money($adjustment['amount']) }}</span>
+                            </p>
+                        @endforeach
+
+                        {{-- Líneas --}}
+                        @foreach ($items as $key => $item)
+                            @php
+                                $isCombo = ($item['kind'] ?? null) === 'combo';
+                                $qty = (int) ($item['qty'] ?? 1);
+                                $unit = (float) ($item['price'] ?? 0);
+                                $lineRegular = $unit * $qty;
+                                $lineNet = (float) ($lineTotals[(string) $key] ?? $lineRegular);
+                                $colorOptions = $options[$key] ?? [];
+                                $brand = $colorOptions['__brand'] ?? 'Overshark';
+                                unset($colorOptions['__brand']);
+                            @endphp
+                            <article class="flex gap-4 bg-[#f3f1ec] p-4">
+                                <img src="{{ $item['image'] ?? asset('images/default-hero-banner.png') }}" alt="" class="h-[116px] w-[88px] shrink-0 bg-white object-cover">
+                                <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+                                    <div class="flex items-start gap-2">
+                                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                            <p class="text-[11px] font-bold uppercase tracking-[0.44px] text-[#5f5c57]">{{ $isCombo ? 'Combo' : $brand }}</p>
+                                            <h2 class="text-[16px] font-extrabold">{{ $isCombo ? ($item['producto'] ?? 'Combo') : $title($item['producto'] ?? 'Producto') }}</h2>
+                                        </div>
+                                        <form method="POST" action="{{ $isCombo ? route('web.cart.combo.destroy', $key) : route('web.cart.destroy', $item['variant_id']) }}">
+                                            @csrf @method('DELETE')
+                                            <input type="hidden" name="stay" value="1">
+                                            <button type="submit" class="os-focus text-[13px] font-bold text-[#9e1610] underline hover:text-[#a3261c]">Quitar</button>
+                                        </form>
+                                    </div>
+
+                                    @if ($isCombo)
+                                        <ul class="flex flex-col gap-0.5 text-[13px] text-[#5f5c57]">
+                                            @foreach ($item['selections'] ?? [] as $selection)
+                                                <li>{{ $title($selection['producto'] ?? '') }} · {{ $title($selection['color'] ?? '') }} · Talla {{ $selection['talla'] ?? '-' }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @elseif ($colorOptions !== [])
+                                        {{-- Color y talla: al cambiarlos se cambia la prenda por esa variante (misma cantidad). --}}
+                                        <form method="POST" action="{{ route('web.cart.variant', $item['variant_id']) }}" class="flex flex-wrap gap-2" data-cart-variant data-sizes='@json($colorOptions)'>
+                                            @csrf @method('PATCH')
+                                            <label class="relative">
+                                                <span class="sr-only">Color</span>
+                                                <select name="color" data-cart-color class="os-focus h-[46px] appearance-none border-[1.5px] border-[#dedbd3] bg-white py-0 pl-3.5 pr-8 text-[14px] font-bold">
+                                                    @foreach (array_keys($colorOptions) as $color)
+                                                        <option value="{{ $color }}" @selected($color === ($item['color'] ?? null))>{{ $title($color) }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-[#5f5c57]" aria-hidden="true">▾</span>
+                                            </label>
+                                            <label class="relative">
+                                                <span class="sr-only">Talla</span>
+                                                <select name="talla" data-cart-size class="os-focus h-[46px] appearance-none border-[1.5px] border-[#dedbd3] bg-white py-0 pl-3.5 pr-8 text-[14px] font-bold">
+                                                    @foreach ($colorOptions[$item['color']] ?? [] as $size)
+                                                        <option value="{{ $size }}" @selected($size === ($item['talla'] ?? null))>Talla {{ $size }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-[#5f5c57]" aria-hidden="true">▾</span>
+                                            </label>
+                                            <noscript><button type="submit" class="text-[13px] font-bold underline">Cambiar</button></noscript>
+                                        </form>
+                                    @else
+                                        <p class="text-[13px] text-[#5f5c57]">{{ $title($item['color'] ?? '') }} · Talla {{ $item['talla'] ?? '-' }}</p>
+                                    @endif
+
+                                    <div class="flex items-center gap-2">
+                                        @if ($isCombo)
+                                            <span class="text-[14px] font-bold">{{ $qty }} {{ $qty === 1 ? 'combo' : 'combos' }}</span>
+                                        @else
+                                            <div class="flex h-12 w-[138px] items-center border-[1.5px] border-[#dedbd3] bg-white">
+                                                <form method="POST" action="{{ route('web.cart.update', $item['variant_id']) }}">
+                                                    @csrf @method('PATCH')
+                                                    <input type="hidden" name="action" value="decrement"><input type="hidden" name="stay" value="1">
+                                                    <button type="submit" class="os-focus grid size-[45px] place-items-center text-[20px] font-extrabold hover:bg-[#f3f1ec]" aria-label="Quitar una unidad">−</button>
+                                                </form>
+                                                <span class="w-10 text-center text-[15px] font-extrabold" aria-label="Cantidad">{{ $qty }}</span>
+                                                <form method="POST" action="{{ route('web.cart.update', $item['variant_id']) }}">
+                                                    @csrf @method('PATCH')
+                                                    <input type="hidden" name="action" value="increment"><input type="hidden" name="stay" value="1">
+                                                    <button type="submit" class="os-focus grid size-[45px] place-items-center text-[20px] font-extrabold hover:bg-[#f3f1ec]" aria-label="Agregar una unidad">+</button>
+                                                </form>
+                                            </div>
+                                        @endif
+                                        <div class="flex min-w-0 flex-1 flex-col items-end gap-0.5 whitespace-nowrap">
+                                            @if (! $isCombo && ! empty($item['regular_price']) && (float) $item['regular_price'] > $unit)
+                                                {{-- Promoción por horas (Admin → Promociones): precio regular tachado. --}}
+                                                <span class="text-[12px] font-extrabold uppercase text-[#b42318]">Oferta · <s class="font-medium text-[#5f5c57]">{{ $money((float) $item['regular_price']) }}</s></span>
+                                            @endif
+                                            <span class="text-[13px] text-[#5f5c57]">{{ $money($unit) }} c/u</span>
+                                            @if ($lineNet < $lineRegular - 0.009 && ! collect($adjustments)->contains('type', 'combo'))
+                                                <span class="text-[13px] text-[#5f5c57] line-through">{{ $money($lineRegular) }}</span>
+                                                <span class="text-[17px] font-extrabold text-[#127a4b]">{{ $money($lineNet) }}</span>
+                                            @else
+                                                <span class="text-[17px] font-extrabold">{{ $money($lineRegular) }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                        @endforeach
+
+                        {{-- «Llevas 1 de 2 Mom Jeans»: completa el combo sin salir del carrito --}}
+                        @foreach ($pricing['nudges'] as $nudge)
+                            <div class="flex flex-col items-start gap-2.5 border-2 border-[#171515] bg-[#f3f1ec] p-5">
+                                <p class="text-[17px] font-extrabold">{{ $nudge['title'] }}</p>
+                                <p class="text-[15px]">{{ $nudge['text'] }}</p>
+                                <div class="h-1.5 w-full bg-white" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $nudge['size'] }}" aria-valuenow="{{ $nudge['have'] }}" aria-label="{{ $nudge['title'] }}">
+                                    <div class="h-full bg-[#cc1f16]" style="width: {{ round($nudge['progress'] * 100) }}%"></div>
+                                </div>
+                                <button type="button" class="{{ $btnPrimary }}" data-quick-add="{{ $nudge['product_id'] }}" data-quick-reload>Quiero esta oferta</button>
+                            </div>
+                        @endforeach
+
+                        {{-- Combina con tu pedido: ofertas cruzadas y prendas de las 3 marcas --}}
+                        @if ($crossSell !== [])
+                            <h2 class="mt-2 text-[20px] font-extrabold uppercase">Combina con tu pedido</h2>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                @foreach ($crossSell as $card)
+                                    <div class="flex items-center justify-between gap-3 rounded-[10px] border border-[#d9e3ed] bg-white px-2.5 py-3">
+                                        <button type="button" class="os-focus flex min-w-0 items-center gap-4 text-left" data-quick-add="{{ $card['product']->id }}" data-quick-reload>
+                                            <img src="{{ $card['product']->display_image ?? asset('images/default-hero-banner.png') }}" alt="" class="h-[72px] w-14 shrink-0 rounded-lg bg-[#f3f1ec] object-cover">
+                                            <span class="flex min-w-0 flex-col gap-1.5 font-bold">
+                                                <span class="text-[10px] uppercase text-[#545966]">{{ $card['brand'] }}</span>
+                                                <span class="text-[13px]">{{ $title($card['product']->name) }}</span>
+                                                <span class="text-[13px]">
+                                                    @if ($card['offer_price'] !== null && $card['offer_price'] < $card['price'])
+                                                        <span class="text-[#127a4b]">{{ $money($card['offer_price']) }}</span>
+                                                        <span class="ml-1 font-medium text-[#5f5c57] line-through">{{ $money($card['price']) }}</span>
+                                                    @else
+                                                        {{ $money($card['price']) }}
+                                                    @endif
+                                                </span>
+                                                @if ($card['label'])<span class="text-[11px] font-extrabold text-[#9e1610]">{{ $card['label'] }}</span>@endif
+                                            </span>
+                                        </button>
+                                        <button type="button" class="os-focus h-10 shrink-0 rounded-lg bg-[#171515] px-3 text-[13px] font-bold text-white hover:bg-[#2e2a2b]" data-quick-add="{{ $card['product']->id }}" data-quick-reload>Agregar</button>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        {{-- Siguiente meta por monto (Admin → Ofertas del carrito) --}}
+                        @if ($pricing['next_tier'])
+                            <div class="flex flex-col gap-2 bg-[#f3f1ec] px-4 py-3.5">
+                                <p class="text-[14px] font-bold">{{ $pricing['next_tier']['text'] }}</p>
+                                <div class="h-1.5 w-full bg-white"><div class="h-full bg-[#cc1f16]" style="width: {{ round($pricing['next_tier']['progress'] * 100) }}%"></div></div>
+                            </div>
+                        @else
+                            <p class="bg-[#f3f1ec] px-4 py-3.5 text-[14px] font-bold">{{ $freeShipping ? 'Tu envío es gratis.' : 'Aprovecha tu envío: el costo no cambia si agregas más prendas.' }}</p>
+                        @endif
+                    </section>
+
+                    {{-- Resumen --}}
+                    <aside class="flex flex-col gap-3.5 bg-[#f3f1ec] p-6 lg:sticky lg:top-[calc(var(--header-h,108px)+16px)]" aria-label="Resumen del pedido">
+                        <h2 class="text-[20px] font-extrabold uppercase">Resumen</h2>
+                        <p class="flex gap-2 text-[15px]"><span class="flex-1">Subtotal ({{ $units }} {{ $units === 1 ? 'prenda' : 'prendas' }})</span><span class="font-bold">{{ $money($subtotal) }}</span></p>
+                        @foreach ($adjustments as $adjustment)
+                            <p class="flex gap-2 text-[15px] text-[#127a4b]"><span class="flex-1">{{ $adjustment['label'] }}</span><span class="whitespace-nowrap font-bold">− {{ $money($adjustment['amount']) }}</span></p>
+                        @endforeach
+                        <p class="flex gap-2 text-[13px] text-[#5f5c57]">
+                            <span class="flex-1">Envío</span>
+                            <span class="font-bold">{{ $freeShipping ? 'Gratis' : 'Desde '.\App\Support\SiteContent::money(\App\Support\Shipping::cheapest()).' o recojo gratis' }}</span>
+                        </p>
+                        <span class="h-px w-full bg-[#dedbd3]"></span>
+                        <p class="flex gap-2 text-[20px] font-extrabold"><span class="flex-1">{{ $freeShipping ? 'Total' : 'Total sin envío' }}</span><span>{{ $money($net) }}</span></p>
+                        <a href="{{ route('web.checkout.personal') }}" class="{{ $btnPrimary }} w-full">Finalizar mi compra</a>
+                        <a href="{{ route('web.products.search') }}" class="{{ $btnSecondary }} w-full">Seguir comprando</a>
+                        <p class="text-[13px] text-[#5f5c57]">Los combos se aplican solos con el mejor precio.</p>
+                    </aside>
+                </div>
+            </div>
         @endif
-    @endif
+    </div>
 @endsection

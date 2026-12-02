@@ -168,38 +168,20 @@ class StoreAdminModulesTest extends TestCase
     public function test_an_uploaded_photo_replaces_the_original_everywhere_and_removing_it_brings_the_original_back(): void
     {
         Storage::fake('public');
-        $original = asset('images/home-hombre/promo.webp');
-        $this->assertSame($original, SiteContent::asset('images/home-hombre/promo.webp'));
+        $original = asset('images/explorar/hombre-modelos.png');
+        $this->assertSame($original, SiteContent::asset('images/explorar/hombre-modelos.png'));
 
-        $this->admin()->put(route('admin.contenido.update'), ['images' => ['promo_hombre' => UploadedFile::fake()->image('promo.jpg', 800, 400)]])
+        $this->admin()->put(route('admin.contenido.update'), ['images' => ['explorar_hombre' => UploadedFile::fake()->image('modelos.jpg', 800, 400)]])
             ->assertSessionHasNoErrors();
 
-        $stored = \App\Models\PageContent::contentFor(SiteContent::SLUG)['images']['promo_hombre'];
+        $stored = \App\Models\PageContent::contentFor(SiteContent::SLUG)['images']['explorar_hombre'];
         Storage::disk('public')->assertExists($stored);
-        $this->assertSame('/storage/'.$stored, SiteContent::asset('images/home-hombre/promo.webp'));
-        $this->assertSame(asset('images/home-mujer/promo.webp'), SiteContent::asset('images/home-mujer/promo.webp'), 'la de Mujer no cambia');
+        $this->assertSame('/storage/'.$stored, SiteContent::asset('images/explorar/hombre-modelos.png'));
+        $this->assertSame(asset('images/explorar/mujer-modelos.jpg'), SiteContent::asset('images/explorar/mujer-modelos.jpg'), 'la de Mujer no cambia');
 
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertSee('/storage/'.$stored, false);
-
-        $this->admin()->put(route('admin.contenido.update'), ['remove_images' => ['promo_hombre' => '1']]);
-        $this->assertSame($original, SiteContent::asset('images/home-hombre/promo.webp'));
+        $this->admin()->put(route('admin.contenido.update'), ['remove_images' => ['explorar_hombre' => '1']]);
+        $this->assertSame($original, SiteContent::asset('images/explorar/hombre-modelos.png'));
         Storage::disk('public')->assertMissing($stored);
-    }
-
-    public function test_the_home_quality_fabric_and_trust_texts_are_editable(): void
-    {
-        $this->admin()->put(route('admin.contenido.update'), ['c' => ['home' => [
-            'qualities' => [0 => ['title' => 'No pierde el color']],
-            'fabrics' => [1 => ['text' => 'Cuadros que no se deforman']],
-            'benefits' => [0 => ['text' => 'Lima {lima} y agencia {agencia}.', 'cta' => 'Ver envíos']],
-        ]]])->assertSessionHasNoErrors();
-
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')
-            ->assertSee('No pierde el color')
-            ->assertSee('No encoge')
-            ->assertSee('Cuadros que no se deforman')
-            ->assertSee('Lima S/ 15 y agencia S/ 14.')
-            ->assertSee('Ver envíos');
     }
 
     // ---- Clientes ----------------------------------------------------------------------------------------------

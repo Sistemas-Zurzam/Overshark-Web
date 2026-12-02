@@ -19,6 +19,7 @@
         <select name="trigger_type" data-trigger-type class="{{ $field }}">
             <option value="producto" @selected($type === 'producto')>Una prenda concreta</option>
             <option value="marca" @selected($type === 'marca')>Cualquier prenda de una marca</option>
+            <option value="categoria" @selected($type === 'categoria')>Cualquier prenda de una categoría (las 3 marcas)</option>
         </select>
     </label>
 
@@ -43,7 +44,44 @@
             </select>
             @error('trigger_brand') <span class="mt-2 block text-sm font-semibold text-red-600">{{ $message }}</span> @enderror
         </label>
+        <label data-trigger-category class="block">
+            <span class="mb-2 block text-sm font-bold text-slate-700">Categoría</span>
+            <select name="trigger_category" class="{{ $field }}">
+                <option value="">Elige una categoría</option>
+                @foreach ($categoryNames as $slug => $categoryLabel)
+                    <option value="{{ $slug }}" @selected(old('trigger_category', ($rule->trigger_type ?? '') === 'categoria' ? $rule->trigger_value : '') === $slug)>{{ $categoryLabel }}</option>
+                @endforeach
+            </select>
+            @error('trigger_category') <span class="mt-2 block text-sm font-semibold text-red-600">{{ $message }}</span> @enderror
+        </label>
     </div>
+
+    {{-- Oferta cruzada: con descuento, la prenda sugerida se cobra más barata en el carrito (App\Support\CartPricing). --}}
+    <fieldset class="grid gap-4 rounded-xl border border-cyan-100 bg-cyan-50/40 p-4 lg:col-span-2 lg:grid-cols-4">
+        <legend class="px-1 text-sm font-black text-slate-950">Oferta en el carrito (opcional)</legend>
+        <p class="text-sm text-slate-500 lg:col-span-4">Con un descuento, la sugerencia se vuelve oferta: el carrito la muestra con «Agregar» y cobra el precio especial cuando ya lleva las prendas que la activan. Sin descuento, solo se sugiere.</p>
+        <label class="block">
+            <span class="mb-2 block text-sm font-bold text-slate-700">Descuento</span>
+            <select name="discount_type" class="{{ $field }}">
+                <option value="">Sin descuento (solo sugerir)</option>
+                <option value="porcentaje" @selected(old('discount_type', $rule->discount_type ?? '') === 'porcentaje')>% de descuento</option>
+                <option value="precio" @selected(old('discount_type', $rule->discount_type ?? '') === 'precio')>Precio especial (S/ por prenda)</option>
+            </select>
+        </label>
+        <label class="block">
+            <span class="mb-2 block text-sm font-bold text-slate-700">Valor (% o S/)</span>
+            <input type="number" name="discount_value" step="0.01" min="0" value="{{ old('discount_value', $rule->discount_value ?? '') }}" class="{{ $field }}" placeholder="15">
+            @error('discount_value') <span class="mt-2 block text-sm font-semibold text-red-600">{{ $message }}</span> @enderror
+        </label>
+        <label class="block">
+            <span class="mb-2 block text-sm font-bold text-slate-700">Se activa con (prendas)</span>
+            <input type="number" name="min_units" min="1" max="50" value="{{ old('min_units', $rule->min_units ?? 1) }}" class="{{ $field }}">
+        </label>
+        <label class="block">
+            <span class="mb-2 block text-sm font-bold text-slate-700">Prendas con descuento (máx.)</span>
+            <input type="number" name="max_units" min="1" max="20" value="{{ old('max_units', $rule->max_units ?? 1) }}" class="{{ $field }}">
+        </label>
+    </fieldset>
 
     <div class="lg:col-span-2">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -101,9 +139,11 @@
         const type = form.querySelector('[data-trigger-type]');
         const product = form.querySelector('[data-trigger-product]');
         const brand = form.querySelector('[data-trigger-brand]');
+        const category = form.querySelector('[data-trigger-category]');
         const sync = () => {
             product.hidden = type.value !== 'producto';
             brand.hidden = type.value !== 'marca';
+            category.hidden = type.value !== 'categoria';
         };
         type.addEventListener('change', sync);
         sync();

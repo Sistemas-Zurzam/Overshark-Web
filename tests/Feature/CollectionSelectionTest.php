@@ -27,8 +27,7 @@ class CollectionSelectionTest extends TestCase
         $this->get(route('web.home', ['linea' => 'hombre']))
             ->assertOk()
             ->assertSessionHas('storefront.line', 'hombre')
-            ->assertSee('Nacido del')
-            ->assertSee('Océano.')
+            ->assertSee('Compra por prenda o en combo')
             ->assertDontSee('Compras en vivo')
             ->assertDontSee('Asesoría personalizada')
             ->assertDontSee('Compra manual')
@@ -54,27 +53,28 @@ class CollectionSelectionTest extends TestCase
         $this->withSession(['storefront.line' => 'mujer'])
             ->get('/')
             ->assertOk()
-            ->assertSee('Nacida del arrecife')
-            ->assertSee('Hecha para brillar')
-            ->assertSee('os-hh--girls', false)
-            ->assertSeeInOrder(['9 prendas × S/ 99', 'Baby tees', 'Calidad que se nota', '¡Arma tu outfit!', 'Compra con confianza', 'Otras tiendas'], false)
+            ->assertSee('data-theme="girls"', false)
+            ->assertSeeInOrder(['Combos de baby tees desde S/ 99', 'Categorías', 'Baby tees', 'Compra con confianza', 'Otras tiendas'], false)
             ->assertDontSee('dominar');
     }
 
     public function test_women_home_lists_only_girls_best_sellers(): void
     {
-        foreach (['BABY TY BASICA' => 'BABY-1', 'POLO WAFFLE' => 'WAF-1'] as $name => $code) {
+        foreach (['BABY TY' => 'BABY-1', 'WAFFLE' => 'WAF-1'] as $name => $code) {
             \App\Models\Admin\Producto::query()->create([
-                'name' => $name, 'default_code' => $code, 'talla' => 'M', 'color' => 'ROSA', 'stock' => 5, 'price' => 39.9, 'zazu_company_id' => 1,
+                'name' => $name, 'default_code' => $code, 'talla' => 'M', 'color' => 'ROSA', 'stock' => 5, 'price' => 17, 'zazu_company_id' => 1,
             ]);
         }
+        $babyTee = \App\Models\Admin\Producto::query()->where('name', 'BABY TY')->firstOrFail();
 
+        // El perchero de Girls solo cuelga prendas Girls (el waffle es de hombre).
         $this->withSession(['storefront.line' => 'mujer'])
             ->get('/')
             ->assertOk()
-            ->assertSee('Los más vendidos')
-            ->assertSee('Baby Tee Basica · Rosa')
-            ->assertDontSee('Polo Waffle');
+            // Al tocar la prenda se abre su ficha (resources/js/brand-home.js) con el producto real.
+            ->assertSee('data-rack-info="{&quot;id&quot;:'.$babyTee->id.',', false)
+            ->assertSee('Baby Tee')
+            ->assertDontSee('Clásico Waffle');
     }
 
     public function test_unknown_line_still_shows_the_selector(): void
@@ -95,57 +95,44 @@ class CollectionSelectionTest extends TestCase
 
     public function test_outfit_builder_lists_outfit_combos_with_their_garments(): void
     {
-        $polo = \App\Models\Admin\Producto::query()->create(['name' => 'CLASICO', 'default_code' => 'CL-N-M', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 4, 'price' => 52.9, 'zazu_company_id' => 1]);
-        $pant = \App\Models\Admin\Producto::query()->create(['name' => 'PANTALON BRATZ', 'default_code' => 'PB-B-L', 'color' => 'BEIGE', 'talla' => 'L', 'stock' => 3, 'price' => 85.9, 'zazu_company_id' => 1]);
-        $combo = \App\Models\Admin\Combo::query()->create([
-            'name' => 'Combo Básico', 'brand' => 'Overshark', 'modality' => 'Outfit', 'price' => 109,
-            'imagen' => 'combos/outfit-basico.jpg', 'status' => true, 'selection_mode' => 'fixed',
-            'items' => [['zazu' => 'CLASICO', 'cantidad' => 1], ['zazu' => 'PANTALON BRATZ', 'cantidad' => 1]],
-        ]);
-        $combo->productos()->sync([$polo->id => ['cantidad' => 1], $pant->id => ['cantidad' => 1]]);
-        \App\Models\Admin\Combo::query()->create([
-            'name' => 'Promo Live', 'brand' => 'Overshark', 'modality' => 'Live', 'price' => 99,
-            'imagen' => 'combos/x.jpg', 'status' => true, 'selection_mode' => 'fixed', 'items' => [],
-        ]);
+        // Sin stock de sus prendas no hay looks.
+        $this->withSession(['storefront.line' => 'hombre'])->get(route('web.outfit'))->assertOk()->assertSee('Los looks vuelven pronto');
 
-        $this->get(route('web.outfit'))
+        $polo = \App\Models\Admin\Producto::query()->create(['name' => 'CLASICO', 'default_code' => 'CL-N-M', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 4, 'price' => 17, 'zazu_company_id' => 1]);
+        $jean = \App\Models\Admin\Producto::query()->create(['name' => 'JEANS', 'default_code' => 'JE-C-32', 'color' => 'CELESTE', 'talla' => '32', 'stock' => 3, 'price' => 80, 'zazu_company_id' => 1]);
+
+        // Look «Básico negro» del prototipo: polo clásico negro + mom jeans celeste, a su precio (S/ 17 + S/ 80).
+        $this->withSession(['storefront.line' => 'hombre'])->get(route('web.outfit'))
             ->assertOk()
-            ->assertSee('Combo Básico')
-            ->assertSee('S/ 109.00')
-            ->assertSee(str_replace('/', '\/', route('web.combos.cart.store', $combo)), false)
-            ->assertSee('Clasico', false)
-            ->assertDontSee('data-ob-pick="'.($combo->id + 1).'"', false); // el combo que no es de outfit no aparece
+            ->assertSee('data-theme="os"', false)
+            ->assertSee('Básico negro')
+            ->assertSee('Polo Clásico Jersey')
+            ->assertSee('Mom Jeans Clásico')
+            // Cada talla de cada color lleva la variante que se agrega a la bolsa.
+            ->assertSee('&quot;M&quot;:'.$polo->id, false)
+            ->assertSee('&quot;32&quot;:'.$jean->id, false)
+            ->assertDontSee('Denim oscuro'); // sus prendas (slim fit, jean madera) no tienen stock
     }
 
     public function test_outfit_builder_shows_only_the_looks_of_the_chosen_line(): void
     {
-        $tee = \App\Models\Admin\Producto::query()->create(['name' => 'BABY TY BASICA', 'default_code' => 'BT-L-S', 'color' => 'LILA', 'talla' => 'S', 'stock' => 4, 'price' => 19.9, 'zazu_company_id' => 1]);
-        $girlsLook = \App\Models\Admin\Combo::query()->create([
-            'name' => 'Soft Pink', 'brand' => 'Overshark Girls', 'modality' => 'Outfit', 'price' => 59.9,
-            'imagen' => 'combos/soft-pink.jpg', 'status' => true, 'selection_mode' => 'fixed',
-            'items' => [['zazu' => 'BABY TY BASICA', 'cantidad' => 1]],
-        ]);
-        $girlsLook->productos()->sync([$tee->id => ['cantidad' => 1]]);
-        $polo = \App\Models\Admin\Producto::query()->create(['name' => 'CLASICO', 'default_code' => 'CL-N-M', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 4, 'price' => 52.9, 'zazu_company_id' => 1]);
-        $menLook = \App\Models\Admin\Combo::query()->create([
-            'name' => 'Casual Chino', 'brand' => 'Overshark', 'modality' => 'Outfit', 'price' => 79.9,
-            'imagen' => 'combos/casual.jpg', 'status' => true, 'selection_mode' => 'fixed',
-            'items' => [['zazu' => 'CLASICO', 'cantidad' => 1]],
-        ]);
-        $menLook->productos()->sync([$polo->id => ['cantidad' => 1]]);
+        $make = fn (string $name, string $color, string $size) => \App\Models\Admin\Producto::query()->create(['name' => $name, 'default_code' => "{$name}-{$color}-{$size}", 'color' => $color, 'talla' => $size, 'stock' => 4, 'price' => 30, 'zazu_company_id' => 1]);
+        $make('BABY TY ESCOTE', 'NEGRO', 'S');
+        $make('PANTALONES CATANIA', 'BEIGE', 'M');
+        $make('CLASICO', 'NEGRO', 'M');
+        $make('JEANS', 'CELESTE', '32');
 
         $this->withSession(['storefront.line' => 'mujer'])->get(route('web.outfit'))
             ->assertOk()
-            ->assertSee('os-hh--girls', false)
-            ->assertSee('collage-girls-1.webp', false)
-            ->assertSee('Soft Pink')
-            ->assertDontSee('Casual Chino');
+            ->assertSee('data-theme="girls"', false)
+            ->assertSee('Escote y beige')
+            ->assertDontSee('Mom Jeans Clásico');
 
-        $this->withSession(['storefront.line' => 'hombre'])->get(route('web.outfit'))
+        $this->get(route('web.outfit', ['linea' => 'hombre']))
             ->assertOk()
-            ->assertDontSee('os-hh--girls', false)
-            ->assertSee('Casual Chino')
-            ->assertDontSee('Soft Pink');
+            ->assertSee('data-theme="os"', false)
+            ->assertSee('Básico negro')
+            ->assertDontSee('Escote y beige');
     }
 
     public function test_baby_ty_from_zazu_is_shown_and_found_as_baby_tee(): void
@@ -161,7 +148,8 @@ class CollectionSelectionTest extends TestCase
         $this->withSession(['storefront.line' => 'mujer'])
             ->get(route('web.products.search', ['q' => 'baby tee']))
             ->assertOk()
-            ->assertSee('Baby Tee · Negro')
+            ->assertSee('Resultados para «baby tee»')
+            ->assertSee('<p class="card-name">Baby Tee</p>', false)
             ->assertDontSee('Baby Ty');
     }
 }

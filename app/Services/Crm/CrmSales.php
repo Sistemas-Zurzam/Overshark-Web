@@ -116,17 +116,26 @@ class CrmSales
         $units = [];
         foreach ($order->productos_json ?? [] as $line) {
             $qty = max(1, (int) ($line['cantidad'] ?? 1));
-            if (($line['tipo'] ?? null) === 'combo') {
-                $selections = array_values($line['selecciones'] ?? []);
-                $count = max(1, count($selections));
-                $unitPrice = round((float) $line['precio'] / $count, 2);
-                foreach ($selections as $i => $selection) {
-                    // El último ajusta los céntimos para que el combo sume exacto.
-                    $price = $i === $count - 1 ? round((float) $line['precio'] - $unitPrice * ($count - 1), 2) : $unitPrice;
-                    $units[] = ['variant_id' => $selection['variant_id'] ?? null, 'price' => $price, 'quantity' => $qty];
+            // Con combos automáticos u ofertas la línea trae su total exacto: la última unidad ajusta los céntimos.
+            $total = isset($line['total']) ? (float) $line['total'] : (float) ($line['precio'] ?? 0) * $qty;
+            $each = round($total / $qty, 2);
+            $parts = abs($each * $qty - $total) < 0.005
+                ? [[$each, $qty]]
+                : array_values(array_filter([[$each, $qty - 1], [round($total - $each * ($qty - 1), 2), 1]], fn (array $part) => $part[1] > 0));
+
+            foreach ($parts as [$price, $quantity]) {
+                if (($line['tipo'] ?? null) === 'combo') {
+                    $selections = array_values($line['selecciones'] ?? []);
+                    $count = max(1, count($selections));
+                    $unitPrice = round($price / $count, 2);
+                    foreach ($selections as $i => $selection) {
+                        // El último ajusta los céntimos para que el combo sume exacto.
+                        $selectionPrice = $i === $count - 1 ? round($price - $unitPrice * ($count - 1), 2) : $unitPrice;
+                        $units[] = ['variant_id' => $selection['variant_id'] ?? null, 'price' => $selectionPrice, 'quantity' => $quantity];
+                    }
+                } else {
+                    $units[] = ['variant_id' => $line['variant_id'] ?? null, 'price' => $price, 'quantity' => $quantity];
                 }
-            } else {
-                $units[] = ['variant_id' => $line['variant_id'] ?? null, 'price' => (float) ($line['precio'] ?? 0), 'quantity' => $qty];
             }
         }
 

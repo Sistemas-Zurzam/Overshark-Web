@@ -33,35 +33,23 @@
         @method('PUT')
 
         <section class="{{ $card }}">
-            <h2 class="{{ $h2 }}">1. Portada</h2>
-            <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-                <div class="grid content-start gap-4 md:grid-cols-2">
-                    @include('admin.about._input', ['name' => 'hero.tag', 'label' => 'Etiqueta', 'value' => $c['hero']['tag']])
-                    @include('admin.about._input', ['name' => 'hero.title', 'label' => 'Título', 'value' => $c['hero']['title']])
-                    <div class="md:col-span-2">@include('admin.about._input', ['name' => 'hero.text', 'label' => 'Descripción', 'value' => $c['hero']['text'], 'area' => true])</div>
-                </div>
-                @include('admin.about._image', ['key' => 'portada', 'image' => $images['portada']])
+            <h2 class="{{ $h2 }}">1. Cabecera</h2>
+            <div class="mt-4 grid content-start gap-4 md:grid-cols-2">
+                @include('admin.about._input', ['name' => 'hero.tag', 'label' => 'Etiqueta', 'value' => $c['hero']['tag']])
+                @include('admin.about._input', ['name' => 'hero.title', 'label' => 'Título', 'value' => $c['hero']['title']])
+                <div class="md:col-span-2">@include('admin.about._input', ['name' => 'hero.text', 'label' => 'Descripción', 'value' => $c['hero']['text'], 'area' => true])</div>
             </div>
         </section>
 
         <section class="{{ $card }}">
             <h2 class="{{ $h2 }}">2. Nuestra historia</h2>
             <p class="{{ $help }}">El año y el párrafo de origen son opcionales: si los dejas vacíos no se muestran. Separa los párrafos del texto con una línea en blanco.</p>
-            <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-                <div class="grid content-start gap-4 md:grid-cols-2">
-                    @include('admin.about._input', ['name' => 'historia.tag', 'label' => 'Etiqueta', 'value' => $c['historia']['tag']])
-                    @include('admin.about._input', ['name' => 'historia.title', 'label' => 'Título', 'value' => $c['historia']['title']])
-                    <div class="md:col-span-2">@include('admin.about._input', ['name' => 'historia.text', 'label' => 'Texto', 'value' => $c['historia']['text'], 'area' => true])</div>
-                    <div class="md:col-span-2">@include('admin.about._input', ['name' => 'historia.origen', 'label' => 'Origen de la marca', 'hint' => '(opcional)', 'value' => $c['historia']['origen'], 'area' => true])</div>
-                    @include('admin.about._input', ['name' => 'historia.year', 'label' => 'Año de fundación', 'hint' => '(opcional, sello «Desde»)', 'value' => $c['historia']['year']])
-                    @include('admin.about._input', ['name' => 'historia.button', 'label' => 'Botón (lleva a la Tienda)', 'value' => $c['historia']['button']])
-                    @include('admin.about._input', ['name' => 'historia.image_alt_1', 'label' => 'Descripción foto grande', 'value' => $c['historia']['image_alt_1']])
-                    @include('admin.about._input', ['name' => 'historia.image_alt_2', 'label' => 'Descripción foto pequeña', 'value' => $c['historia']['image_alt_2']])
-                </div>
-                <div class="space-y-4">
-                    @include('admin.about._image', ['key' => 'historia_1', 'image' => $images['historia_1']])
-                    @include('admin.about._image', ['key' => 'historia_2', 'image' => $images['historia_2']])
-                </div>
+            <div class="mt-4 grid content-start gap-4 md:grid-cols-2">
+                @include('admin.about._input', ['name' => 'historia.tag', 'label' => 'Título del panel', 'value' => $c['historia']['tag']])
+                @include('admin.about._input', ['name' => 'historia.title', 'label' => 'Subtítulo', 'value' => $c['historia']['title']])
+                <div class="md:col-span-2">@include('admin.about._input', ['name' => 'historia.text', 'label' => 'Texto', 'value' => $c['historia']['text'], 'area' => true])</div>
+                <div class="md:col-span-2">@include('admin.about._input', ['name' => 'historia.origen', 'label' => 'Origen de la marca', 'hint' => '(opcional)', 'value' => $c['historia']['origen'], 'area' => true])</div>
+                @include('admin.about._input', ['name' => 'historia.year', 'label' => 'Año de fundación', 'hint' => '(opcional, «Desde …»)', 'value' => $c['historia']['year']])
             </div>
         </section>
 
@@ -93,45 +81,35 @@
                 @foreach ($c['proceso']['steps'] as $i => $step)
                     <div class="space-y-3 rounded-2xl border border-slate-200 p-4">
                         <p class="text-xs font-black uppercase tracking-widest text-cyan-600">Paso {{ sprintf('%02d', $i + 1) }}</p>
-                        @include('admin.about._image', ['key' => 'paso_'.($i + 1), 'image' => $images['paso_'.($i + 1)]])
                         @include('admin.about._input', ['name' => "proceso.steps.{$i}.title", 'label' => 'Título', 'value' => $step['title']])
                         @include('admin.about._input', ['name' => "proceso.steps.{$i}.text", 'label' => 'Texto', 'value' => $step['text'], 'area' => true])
-                        @include('admin.about._input', ['name' => "proceso.steps.{$i}.image_alt", 'label' => 'Descripción de la foto', 'value' => $step['image_alt']])
                     </div>
                 @endforeach
             </div>
         </section>
 
         <section class="{{ $card }}">
-            <h2 class="{{ $h2 }}">5. Datos clave</h2>
-            <p class="{{ $help }}">Cuatro datos en grande (por ejemplo «S/ 14») con su explicación.</p>
-            <div class="mt-4 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-                @foreach ($c['datos'] as $i => $dato)
-                    <div class="space-y-3 rounded-2xl border border-slate-200 p-4">
-                        @include('admin.about._input', ['name' => "datos.{$i}.value", 'label' => 'Dato '.($i + 1), 'value' => $dato['value']])
-                        @include('admin.about._input', ['name' => "datos.{$i}.label", 'label' => 'Explicación', 'value' => $dato['label']])
-                    </div>
-                @endforeach
-            </div>
-        </section>
-
-        <section class="{{ $card }}">
-            <h2 class="{{ $h2 }}">6. Nuestras marcas</h2>
-            <p class="{{ $help }}">Cada tarjeta lleva a la tienda de esa marca.</p>
+            <h2 class="{{ $h2 }}">5. Nuestras marcas</h2>
+            <p class="{{ $help }}">Cada tarjeta lleva a la tienda de esa marca. Sin foto propia se usa la del diseño.</p>
             <div class="mt-4 grid gap-4 md:grid-cols-3">
                 @include('admin.about._input', ['name' => 'marcas.tag', 'label' => 'Etiqueta', 'value' => $c['marcas']['tag']])
                 @include('admin.about._input', ['name' => 'marcas.title', 'label' => 'Título', 'value' => $c['marcas']['title']])
                 @include('admin.about._input', ['name' => 'marcas.text', 'label' => 'Descripción', 'value' => $c['marcas']['text']])
             </div>
             <div class="mt-5 grid gap-5 md:grid-cols-3">
-                @foreach (['marca_overshark', 'marca_girls', 'marca_bravos'] as $key)
-                    @include('admin.about._image', ['key' => $key, 'image' => $images[$key]])
+                @foreach (['os' => 'marca_overshark', 'girls' => 'marca_girls', 'bravos' => 'marca_bravos'] as $brandKey => $key)
+                    <div class="space-y-3 rounded-2xl border border-slate-200 p-4">
+                        @include('admin.about._image', ['key' => $key, 'image' => $images[$key]])
+                        @include('admin.about._input', ['name' => "marcas.items.{$brandKey}.name", 'label' => 'Nombre', 'value' => $c['marcas']['items'][$brandKey]['name']])
+                        @include('admin.about._input', ['name' => "marcas.items.{$brandKey}.text", 'label' => 'Texto', 'value' => $c['marcas']['items'][$brandKey]['text'], 'area' => true])
+                        @include('admin.about._input', ['name' => "marcas.items.{$brandKey}.button", 'label' => 'Botón', 'value' => $c['marcas']['items'][$brandKey]['button']])
+                    </div>
                 @endforeach
             </div>
         </section>
 
         <section class="{{ $card }}">
-            <h2 class="{{ $h2 }}">7. Comunidad</h2>
+            <h2 class="{{ $h2 }}">6. Comunidad</h2>
             <p class="{{ $help }}">La cuenta y los botones de redes solo se muestran cuando los completas.</p>
             <div class="mt-4 grid gap-4 md:grid-cols-2">
                 @include('admin.about._input', ['name' => 'comunidad.title', 'label' => 'Título', 'value' => $c['comunidad']['title']])

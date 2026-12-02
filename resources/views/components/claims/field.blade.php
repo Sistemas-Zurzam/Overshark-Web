@@ -3,7 +3,7 @@
 {{-- Campo del Libro de Reclamaciones (Figma "Entrada · …"): etiqueta, entrada gris y mensaje de error en rojo. --}}
 @php
     $has = $errors->has($name);
-    $box = 'w-full border bg-[#f5f6f8] p-[14px] text-[14px] leading-[1.55] text-[#252932] outline-none placeholder:text-[#252932]/70 focus:border-[#071226] '
+    $box = 'w-full border bg-[#f5f6f8] p-[14px] text-[14px] leading-[1.55] text-[#252932] outline-none placeholder:text-[#252932]/70 focus:border-[#171515] '
         .($has ? 'border-[#b42318]' : 'border-[#d7dae0]');
 @endphp
 

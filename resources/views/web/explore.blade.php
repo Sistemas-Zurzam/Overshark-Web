@@ -7,7 +7,7 @@
             'items' => 'Polos · Buzos · Básicos',
             'image' => 'images/explorar/hombre-modelos.png',
             'alt' => 'Modelos con polos de la colección hombre de Overshark',
-            'color' => '#2F6FD0',
+            'color' => '#cc1f16',
         ],
         [
             'key' => 'mujer',

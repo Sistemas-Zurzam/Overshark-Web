@@ -31,7 +31,7 @@
     };
     // Colores de la tarjeta con flyer por marca (diseño "Elige tu combo").
     $promoThemes = [
-        'OVERSHARK' => ['card' => 'rounded-[8px] border-[#3fa9f5]/60 bg-[#f0f7ff] text-[#071226]', 'logo' => 'overshark', 'logoClass' => 'h-5 w-[120px]', 'button' => 'bg-[#071226] text-white'],
+        'OVERSHARK' => ['card' => 'rounded-[8px] border-[#cc1f16]/60 bg-[#f3f1ec] text-[#171515]', 'logo' => 'overshark', 'logoClass' => 'h-5 w-[120px]', 'button' => 'bg-[#171515] text-white'],
         'BRAVOS' => ['card' => 'border-[#ffdb00]/60 bg-[#f6f6f4] text-[#050505]', 'logo' => 'bravos', 'logoClass' => 'h-7 w-[88px]', 'button' => 'border-2 border-[#050505] bg-[#ffdb00] text-[#050505]'],
         'GIRLS' => ['card' => 'rounded-[12px] border-[#f07fa6]/60 bg-[#fff1f7] text-[#2a0a1e]', 'logo' => 'girls', 'logoClass' => 'h-7 w-[95px]', 'button' => 'bg-[#f07fa6] text-[#2a0a1e]'],
     ];
@@ -108,10 +108,10 @@
                 <div class="flex flex-col items-start gap-4 bg-[var(--hh-soft)] p-8">
                     <p class="text-[20px] font-extrabold">Muy pronto publicaremos nuevos combos.</p>
                     <p class="text-[14px] font-medium text-[#545966]">Mientras tanto, mira todas las prendas de la tienda.</p>
-                    <a href="{{ route('web.products.search') }}" class="os-hh-btn os-focus bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)]">Ver la tienda →</a>
+                    <a href="{{ route('web.products.search') }}" class="os-hh-btn os-focus bg-[#171515] text-white hover:bg-[var(--hh-accent)]">Ver la tienda →</a>
                 </div>
             @else
-                <div class="flex flex-col gap-3 border-b-2 border-[#0b0f14] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-col gap-3 border-b-2 border-[#171515] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-[14px] font-bold">{{ $tipo !== '' ? $grouped->get($tipo, collect())->count() : $combos->count() }} combos disponibles</p>
                     <form action="{{ route('web.combos.index') }}" method="GET">
                         @foreach (request()->only(['marca', 'tipo']) as $name => $value)
@@ -185,14 +185,14 @@
                                     @continue
                                 @endif
                                 <li>
-                                    <a href="{{ $combo['url'] }}" class="os-focus group flex h-full flex-col border border-[var(--shop-line)] bg-white transition hover:border-[#0b0f14]">
+                                    <a href="{{ $combo['url'] }}" class="os-focus group flex h-full flex-col border border-[var(--shop-line)] bg-white transition hover:border-[#171515]">
                                         <div class="relative grid aspect-[4/3] overflow-hidden bg-[var(--hh-soft)]" style="grid-template-columns: repeat({{ max(1, count($combo['images'])) }}, minmax(0, 1fr))">
                                             @forelse ($combo['images'] as $image)
                                                 <img src="{{ $image }}" alt="" class="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" loading="lazy" decoding="async">
                                             @empty
-                                                <span class="grid place-items-center text-[48px] font-extrabold text-[#0b0f14]/15">{{ $combo['quantity'] }}x</span>
+                                                <span class="grid place-items-center text-[48px] font-extrabold text-[#171515]/15">{{ $combo['quantity'] }}x</span>
                                             @endforelse
-                                            <span class="absolute left-0 top-0 bg-[#0b0f14] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[1px] text-white sm:px-3 sm:py-2 sm:text-[11px]">{{ $combo['quantity'] }} prendas</span>
+                                            <span class="absolute left-0 top-0 bg-[#171515] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[1px] text-white sm:px-3 sm:py-2 sm:text-[11px]">{{ $combo['quantity'] }} prendas</span>
                                             @if ($best[$kind] === $combo['id'])
                                                 <span class="absolute bottom-0 left-0 bg-[var(--hh-bright)] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[1px] text-[var(--hh-on-bright)] sm:px-3 sm:py-2 sm:text-[11px]">Más conveniente</span>
                                             @endif
@@ -205,7 +205,7 @@
                                                     <span class="text-[18px] font-extrabold leading-none sm:text-[22px]">S/ {{ number_format($combo['price'], 2) }}</span>
                                                     <span class="mt-1 text-[12px] font-extrabold text-[var(--hh-accent)]">S/ {{ number_format($combo['unit_price'], 2) }} c/u</span>
                                                 </p>
-                                                <span class="hidden bg-[#0b0f14] px-4 py-2.5 text-[12px] font-extrabold uppercase tracking-[1px] text-white transition group-hover:bg-[var(--hh-accent)] sm:inline-block">Elegir →</span>
+                                                <span class="hidden bg-[#171515] px-4 py-2.5 text-[12px] font-extrabold uppercase tracking-[1px] text-white transition group-hover:bg-[var(--hh-accent)] sm:inline-block">Elegir →</span>
                                             </div>
                                         </div>
                                     </a>

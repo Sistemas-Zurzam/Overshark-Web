@@ -12,7 +12,7 @@
         <td align="center" style="padding:24px 12px;">
             <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;">
                 <tr>
-                    <td style="background:#061c2d;padding:22px 28px;color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:1px;">OVERSHARK</td>
+                    <td style="background:#171515;padding:22px 28px;color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:1px;">OVERSHARK</td>
                 </tr>
                 <tr>
                     <td style="padding:28px 28px 8px;">
@@ -77,7 +77,7 @@
                 @if ($whatsapp)
                     <tr>
                         <td style="padding:22px 28px 0;">
-                            <a href="{{ $whatsapp }}" style="display:inline-block;background:#061c2d;color:#ffffff;text-decoration:none;font-size:13px;font-weight:bold;letter-spacing:.5px;padding:13px 22px;">¿DUDAS? ESCRÍBENOS POR WHATSAPP</a>
+                            <a href="{{ $whatsapp }}" style="display:inline-block;background:#171515;color:#ffffff;text-decoration:none;font-size:13px;font-weight:bold;letter-spacing:.5px;padding:13px 22px;">¿DUDAS? ESCRÍBENOS POR WHATSAPP</a>
                         </td>
                     </tr>
                 @endif

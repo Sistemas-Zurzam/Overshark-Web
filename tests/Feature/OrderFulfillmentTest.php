@@ -80,7 +80,7 @@ class OrderFulfillmentTest extends TestCase
         config(['services.payments.simulate' => true]);
         $base = $this->checkout();
 
-        $this->get(route('web.checkout.payment'))->assertSee('MODO SIMULACIÓN');
+        $this->get(route('web.checkout.payment'))->assertSee('Modo simulación');
 
         $this->post(route('web.checkout.place'), $base + ['method' => Checkout::CARD]);
         $order = Order::query()->sole();
@@ -121,16 +121,16 @@ class OrderFulfillmentTest extends TestCase
         $this->assertSame([], $this->tasks($order)); // nada sigue hasta que se pague
 
         $this->get(route('web.checkout.done', $order))->assertOk()
-            ->assertSee('FALTA TU PAGO')
+            ->assertSee('Falta tu pago')
             ->assertSee('S/ 15.00')
-            ->assertSee('CONTINUAR CON EL PAGO');
+            ->assertSee('Continuar con el pago');
 
         $this->post(route('web.checkout.simulate-payment', $order), ['result' => 'approved'])->assertRedirect(route('web.checkout.done', $order));
         $order->refresh();
         $this->assertSame(Checkout::STATUS_DEPOSIT_PAID, $order->statusName());
         $this->assertNull($order->pago_qr_expira);
         $this->assertSame(OrderTask::DONE, $this->tasks($order)['crm_venta']);
-        $this->get(route('web.checkout.done', $order))->assertSee('SEPARO PAGADO');
+        $this->get(route('web.checkout.done', $order))->assertSee('S/ 15.00 de adelanto');
     }
 
     public function test_an_unpaid_card_order_expires_and_the_order_is_cancelled(): void
@@ -144,7 +144,7 @@ class OrderFulfillmentTest extends TestCase
         $this->artisan('pedidos:vencer-qr')->assertSuccessful();
 
         $this->assertSame(Checkout::STATUS_CANCELLED, $order->refresh()->statusName());
-        $this->get(route('web.checkout.done', $order))->assertSee('PEDIDO CANCELADO')->assertSee('el tiempo para pagar terminó');
+        $this->get(route('web.checkout.done', $order))->assertSee('Pedido cancelado')->assertSee('el tiempo para pagar terminó');
         $this->post(route('web.checkout.simulate-payment', $order), ['result' => 'approved']);
         $this->assertSame(Checkout::STATUS_CANCELLED, $order->refresh()->statusName());
     }

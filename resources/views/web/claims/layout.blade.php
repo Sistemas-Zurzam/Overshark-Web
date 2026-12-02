@@ -6,7 +6,7 @@
 --}}
 
 @section('content')
-    <div class="bg-white font-['Manrope',sans-serif] text-[#071226]">
+    <div class="bg-white font-['Manrope',sans-serif] text-[#171515]">
         <div class="mx-auto flex max-w-[1440px] flex-col gap-7 px-5 py-10 sm:px-8 lg:px-[160px] lg:py-16">
             <p class="text-[11px] font-extrabold uppercase leading-[1.55]">Información legal · Overshark Hombre</p>
             <h1 class="text-[34px] font-extrabold leading-[1.15] sm:text-[48px] sm:leading-[1.55]">@yield('claim_title')</h1>

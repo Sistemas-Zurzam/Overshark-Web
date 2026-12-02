@@ -3,10 +3,10 @@
 @section('title', 'Overshark | Tienda')
 
 {{--
-    Inicio de Overshark Hombre: landing "Nacido del océano" (prototipo overshark-landing), escritorio y celular.
-    La línea mujer usa web/home-mujer.blade.php. Detalle de la vista: web/partials/landing-hombre.blade.php.
+    Inicio de Overshark Hombre: portada del prototipo «overshark-web-completa» (web/partials/brand-home.blade.php).
+    La línea mujer usa web/home-mujer.blade.php y Bravos web/bravos.blade.php, con la misma portada.
 --}}
 
 @section('content')
-    @include('web.partials.landing-hombre')
+    @include('web.partials.brand-home', ['brand' => 'Overshark', 'banners' => $banners ?? collect()])
 @endsection

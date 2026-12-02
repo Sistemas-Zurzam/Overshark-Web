@@ -194,6 +194,7 @@ class ComboController extends Controller
             'url' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/)/i'],
             'status' => ['nullable', 'boolean'],
             'is_draft' => ['nullable', 'boolean'],
+            'auto_apply' => ['nullable', 'boolean'],
             // Tipo: «fixed» = cada producto de la lista es una prenda del combo; «choice» = el cliente elige N prendas entre ellos.
             'selection_mode' => ['nullable', 'in:fixed,choice'],
             'selection_limit' => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:selection_mode,choice'],
@@ -247,6 +248,8 @@ class ComboController extends Controller
                 // Un borrador nunca se muestra en la tienda, sin importar lo que diga el checkbox de estado.
                 'is_draft' => $isDraft,
                 'status' => $isDraft ? false : $request->boolean('status'),
+                // Se aplica solo en el carrito cuando la clienta junta sus prendas sueltas (App\Support\CartPricing).
+                'auto_apply' => $request->boolean('auto_apply', true),
                 'selection_mode' => $mode,
                 // En «elegir» el límite manda; en prendas fijas se conserva el que traía el catálogo base (solo se borra al pasar de «elegir» a fijo).
                 'selection_limit' => $mode === 'choice' ? (int) $validated['selection_limit'] : ($combo->selection_mode === 'choice' ? null : $combo->selection_limit),

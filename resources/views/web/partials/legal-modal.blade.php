@@ -4,7 +4,7 @@
     {{-- La página de un documento ya muestra su texto: sin modal duplicado. --}}
     @continue(request()->routeIs($doc['route']))
 
-    <dialog data-legal-modal="{{ $key }}" aria-labelledby="legal-modal-title-{{ $key }}" class="m-auto w-[calc(100%-24px)] max-w-[820px] overflow-hidden bg-white p-0 text-[#071226] shadow-2xl backdrop:bg-[#071226]/70 sm:w-full">
+    <dialog data-legal-modal="{{ $key }}" aria-labelledby="legal-modal-title-{{ $key }}" class="m-auto w-[calc(100%-24px)] max-w-[820px] overflow-hidden bg-white p-0 text-[#171515] shadow-2xl backdrop:bg-[#171515]/70 sm:w-full">
         <div class="flex max-h-[88vh] flex-col font-['Manrope',sans-serif]">
             <div class="flex items-start justify-between gap-4 border-b border-[#dae0e5] px-5 py-4 sm:px-7">
                 <div>
@@ -22,7 +22,7 @@
 
             <div class="flex flex-col gap-2 border-t border-[#dae0e5] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
                 <a href="{{ route($doc['route']) }}" class="os-focus text-[13px] font-bold underline underline-offset-4">Abrir en una página</a>
-                <button type="button" data-legal-close class="os-focus w-full bg-[#071226] px-8 py-3 text-[13px] font-extrabold uppercase tracking-[1.2px] text-white hover:bg-[#0078d7] sm:w-auto">Entendido</button>
+                <button type="button" data-legal-close class="os-focus w-full bg-[#171515] px-8 py-3 text-[13px] font-extrabold uppercase tracking-[1.2px] text-white hover:bg-[#cc1f16] sm:w-auto">Entendido</button>
             </div>
         </div>
     </dialog>

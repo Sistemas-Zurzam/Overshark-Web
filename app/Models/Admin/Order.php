@@ -11,10 +11,10 @@ class Order extends Model
         'cliente_id', 'cliente_name', 'cliente_cel', 'cliente_doc_identidad',
         'tipo_documento_id', 'status_order_id', 'tipo_envio_id',
         'tipo_registro_id', 'distrito_id', 'direccion', 'cuenta_cliente',
-        'email', 'subtotal', 'envio', 'entrega', 'agencia', 'referencia', 'tipo_comprobante', 'ruc', 'razon_social',
+        'email', 'subtotal', 'descuento', 'ofertas', 'envio', 'entrega', 'agencia', 'referencia', 'tipo_comprobante', 'ruc', 'razon_social',
         'metodo_pago_nombre', 'comprobante_pago', 'checkout_token', 'separo', 'pago_monto', 'pago_referencia', 'payment_gateway',
         'fraud_alert_at', 'fraud_alert_detail', 'fraud_alert_reviewed_at',
-        'pago_qr', 'pago_qr_expira', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id',
+        'pago_qr', 'pago_qr_expira', 'pago_reportado_at', 'pago_confirmado_por', 'pago_confirmado_at', 'acepta_whatsapp', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id',
     ];
 
     protected function casts(): array
@@ -23,10 +23,15 @@ class Order extends Model
             'productos_json' => 'array',
             'precio_total' => 'decimal:2',
             'subtotal' => 'decimal:2',
+            'descuento' => 'decimal:2',
+            'ofertas' => 'array',
             'envio' => 'decimal:2',
             'separo' => 'decimal:2',
             'pago_monto' => 'decimal:2',
             'pago_qr_expira' => 'datetime',
+            'pago_reportado_at' => 'datetime',
+            'pago_confirmado_at' => 'datetime',
+            'acepta_whatsapp' => 'boolean',
             'fecha_envio' => 'date',
             'fraud_alert_at' => 'datetime',
             'fraud_alert_reviewed_at' => 'datetime',

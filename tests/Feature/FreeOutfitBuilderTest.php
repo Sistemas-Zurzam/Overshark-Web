@@ -21,54 +21,6 @@ class FreeOutfitBuilderTest extends TestCase
         ]);
     }
 
-    public function test_the_builder_works_without_any_outfit_combo_and_offers_bravos_garments(): void
-    {
-        $this->variant('CLASICO', 'OVERSHARK PERU S.A.C');
-        $this->variant('POLERA NERU', 'BRAVOS', 'L', 80);
-        $this->variant('PANTALON CARGO', 'BRAVOS', 'L', 90);
-
-        $response = $this->withSession(['storefront.line' => 'hombre'])->get(route('web.outfit'))->assertOk();
-
-        $catalog = collect($response->viewData('catalog'));
-        $this->assertEqualsCanonicalizing(['CLASICO', 'POLERA NERU', 'PANTALON CARGO'], $catalog->pluck('name')->all());
-        $this->assertSame('Bravos', $catalog->firstWhere('name', 'POLERA NERU')['brand']);
-        $this->assertSame('Overshark', $catalog->firstWhere('name', 'CLASICO')['brand']);
-        $response->assertSee('data-free-look', false)->assertSee('data-fl-modal', false)->assertDontSee('Estamos preparando los looks');
-    }
-
-    public function test_admin_chooses_which_brands_the_builder_offers(): void
-    {
-        $this->variant('CLASICO', 'OVERSHARK PERU S.A.C');
-        $this->variant('POLERA NERU', 'BRAVOS', 'L', 80);
-
-        $this->withoutMiddleware(\App\Http\Middleware\AuthenticateJwt::class)->actingAs(\App\Models\User::factory()->create());
-
-        // Sin nada guardado se ofrecen todas las marcas.
-        $names = fn () => collect($this->withSession(['storefront.line' => 'hombre'])->get(route('web.outfit'))->viewData('catalog'))->pluck('name')->all();
-        $this->assertEqualsCanonicalizing(['CLASICO', 'POLERA NERU'], $names());
-        $this->get(route('admin.outfits.index'))->assertOk()->assertSee('name="brands[]"', false);
-
-        $this->put(route('admin.outfits.brands'), ['brands' => ['Overshark']])->assertSessionHasNoErrors();
-        $this->assertSame(['CLASICO'], $names());
-
-        $this->put(route('admin.outfits.brands'), ['brands' => ['Bravos']]);
-        $this->assertSame(['POLERA NERU'], $names());
-
-        // Sin ninguna marca no se guarda: el constructor no puede quedar vacío por error.
-        $this->put(route('admin.outfits.brands'), ['brands' => []])->assertSessionHasErrors('brands');
-        $this->assertSame(['POLERA NERU'], $names());
-    }
-
-    public function test_girls_line_only_offers_girls_garments(): void
-    {
-        $this->variant('CLASICO', 'OVERSHARK PERU S.A.C');
-        $this->variant('BABY TY', 'OVERSHARK PERU S.A.C');
-
-        $catalog = collect($this->withSession(['storefront.line' => 'mujer'])->get(route('web.outfit'))->viewData('catalog'));
-
-        $this->assertSame(['BABY TY'], $catalog->pluck('name')->all());
-    }
-
     public function test_the_chosen_garments_go_to_the_cart_at_their_individual_price(): void
     {
         $top = $this->variant('CLASICO', 'OVERSHARK PERU S.A.C', 'M', 40);

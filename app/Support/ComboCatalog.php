@@ -129,6 +129,13 @@ class ComboCatalog
                 $single => 'Mezcla colores y tallas',
                 default => $items->map(fn (array $item) => $item['qty'].' '.$label($item['key']))->implode(' + '),
             },
+            // Prendas del combo con su foto (banner del inicio): «×2 Slim Fit».
+            'pieces' => $items
+                ->map(fn (array $item) => ['label' => ($isChoice ? '' : '×'.$item['qty'].' ').$label($item['key']), 'image' => $images->get($item['key'])])
+                ->filter(fn (array $piece) => $piece['image'] !== null)
+                ->take(3)
+                ->values()
+                ->all(),
             'images' => $custom
                 ? [$custom]
                 : $items->pluck('key')->map(fn (string $key) => $images->get($key))->filter()->unique()->take(3)->values()->all(),

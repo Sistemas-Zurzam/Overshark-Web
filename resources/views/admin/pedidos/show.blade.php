@@ -109,7 +109,29 @@
                     <p class="mt-2">Pagado en línea: <span class="font-bold">S/ {{ number_format((float) $order->pago_monto, 2) }}</span></p>
                 @endif
                 @if ($order->pago_qr_expira)
-                    <p class="mt-2 text-amber-700">Esperando el pago con tarjeta · se cancela a las {{ $order->pago_qr_expira->format('d/m H:i') }} si no se paga</p>
+                    <p class="mt-2 text-amber-700">Esperando el pago · se cancela a las {{ $order->pago_qr_expira->format('d/m H:i') }} si no se paga</p>
+                @endif
+                @if ($order->pago_reportado_at)
+                    <p class="mt-2 text-amber-700">La clienta avisó «Ya pagué» el {{ $order->pago_reportado_at->format('d/m H:i') }}.</p>
+                @endif
+                @if ($order->pago_confirmado_por)
+                    <p class="mt-2 text-slate-600">{{ str_contains($order->pago_confirmado_por, 'rechazó') ? '' : 'Pago confirmado por ' }}{{ $order->pago_confirmado_por }} · {{ $order->pago_confirmado_at?->format('d/m/Y H:i') }}</p>
+                @endif
+                {{-- Yape/Plin o transferencia: el equipo revisa la cuenta y confirma; recién ahí la venta va al CRM. --}}
+                @if (in_array($order->statusName(), [\App\Support\Checkout::STATUS_VERIFYING, \App\Support\Checkout::STATUS_AWAITING_QR, \App\Support\Checkout::STATUS_PENDING], true) && ! in_array($order->payment_gateway, ['izipay', 'mercadopago'], true) && (float) $order->pago_monto > 0)
+                    @error('payment') <p class="mt-3 text-sm font-bold text-red-600">{{ $message }}</p> @enderror
+                    <div class="mt-4 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                        <p class="text-sm font-bold text-amber-900">Revisa en tu cuenta que llegó S/ {{ number_format((float) $order->pago_monto, 2) }} con la referencia {{ $order->displayNumber() }}.</p>
+                        <form method="POST" action="{{ route('admin.pedidos.payment.confirm', $order) }}" class="flex flex-wrap gap-2" onsubmit="return confirm('¿Confirmas que el pago llegó a la cuenta?')">
+                            @csrf
+                            <input type="text" name="reference" maxlength="80" placeholder="N.º de operación (opcional)" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700">Confirmar pago</button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.pedidos.payment.reject', $order) }}" onsubmit="return confirm('¿El pago no llegó? Se anulará el pedido.')">
+                            @csrf
+                            <button type="submit" class="text-sm font-bold text-red-600 hover:underline">El pago no llegó · anular pedido</button>
+                        </form>
+                    </div>
                 @endif
                 @if ((float) $order->separo > 0)
                     <dl class="mt-3 space-y-1 border-t border-slate-200 pt-3">

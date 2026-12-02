@@ -32,13 +32,13 @@ class StorefrontNavigationTest extends TestCase
         $this->product('WAFFLE', ['talla' => 'M', 'color' => 'PERLA', 'stock' => 50]);
         $this->product('BABY TY', ['talla' => 'S', 'color' => 'ROSA', 'stock' => 90]);
 
+        // Portada del prototipo «overshark-web-completa»: perchero, categorías, destacadas, confianza y familia.
         $this->withSession(['storefront.line' => 'hombre'])
             ->get('/')
             ->assertOk()
-            ->assertSee('Nacido del')
-            // Landing «Nacido del océano»: cinta, más vendidos, combos, categorías, calidad, Promo Wafflera, telas y confianza.
-            ->assertSeeInOrder(['9 prendas × S/ 99', 'Más vendidos de la semana', 'Waffle · Perla', 'Básicos para todos los días', 'Por qué elegir Overshark', 'No destiñe', 'Arma tu combo →', 'Mismo océano', 'Waffle', 'Tu compra. Sin complicaciones.', 'Sigue explorando'], false)
-            ->assertDontSee('Baby Ty');
+            ->assertSeeInOrder(['Compra por prenda o en combo', 'Clásico Waffle', 'Categorías', 'Prendas destacadas', 'Waffle', 'Perla · Pacay', 'Compra con confianza', 'Envíos a todo el Perú', 'Otras tiendas de nuestra familia'])
+            ->assertDontSee('Baby Ty')
+            ->assertDontSee('Baby Tee');
     }
 
     public function test_floating_whatsapp_button_shows_only_with_a_number_set_in_admin(): void
@@ -63,7 +63,8 @@ class StorefrontNavigationTest extends TestCase
     {
         $this->get(route('web.nosotros'))
             ->assertOk()
-            ->assertSeeInOrder(['Somos Overshark', 'Básicos que se sienten como un triunfo', 'Nuestro ADN', 'Así creamos lo que vistes.', 'Una familia, tres marcas', 'Forma parte de la comunidad'])
+            // Diseño del prototipo «overshark-web-completa»: cabecera, historia, ADN, proceso y las tres líneas.
+            ->assertSeeInOrder(['Somos Overshark', 'Básicos que se sienten como un triunfo', 'Nuestro ADN', 'Así creamos lo que vistes.', 'Una familia, tres marcas', 'Explorar la línea'])
             ->assertSeeInOrder(['Tejido', 'Teñido', 'Corte', 'Confección', 'Acabados y calidad', 'Empaque'])
             ->assertSee(route('web.home', ['linea' => 'mujer']), false)
             ->assertSee('<meta name="description" content="Overshark fabrica sus prendas', false)
@@ -81,7 +82,8 @@ class StorefrontNavigationTest extends TestCase
         $this->actingAs(\App\Models\User::factory()->create());
 
         $this->get(route('admin.about.edit'))->assertOk()
-            ->assertSeeInOrder(['1. Portada', '2. Nuestra historia', '3. Nuestro ADN', '4. Proceso de fabricación', '5. Datos clave', '6. Nuestras marcas', '7. Comunidad']);
+            ->assertSeeInOrder(['1. Cabecera', '2. Nuestra historia', '3. Nuestro ADN', '4. Proceso de fabricación', '5. Nuestras marcas', '6. Comunidad'])
+            ->assertDontSee('Datos clave');
 
         $content = \App\Support\AboutPage::defaults();
         $content['hero']['title'] = 'Tejemos tu estilo';
@@ -89,25 +91,27 @@ class StorefrontNavigationTest extends TestCase
         $content['comunidad']['handle'] = '@overshark.pe';
         $content['comunidad']['instagram'] = 'https://instagram.com/overshark.pe';
         $content['proceso']['steps'][0]['title'] = 'Hilado';
+        $content['marcas']['items']['girls']['text'] = 'Tops que combinan con todo.';
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
 
         $this->put(route('admin.about.update'), [
             ...$content,
-            'images' => ['paso_1' => \Illuminate\Http\UploadedFile::fake()->createWithContent('tejido.png', $png)],
+            'images' => ['marca_girls' => \Illuminate\Http\UploadedFile::fake()->createWithContent('girls.png', $png)],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $stored = \App\Models\PageContent::query()->where('slug', 'nosotros')->firstOrFail()->content;
-        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($stored['images']['paso_1']);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($stored['images']['marca_girls']);
 
         $this->get(route('web.nosotros'))
             ->assertOk()
             ->assertSee('Tejemos tu estilo')
             ->assertSee('Desde')
             ->assertSee('2019')
-            ->assertSee('Etiquétanos con @overshark.pe')
+            ->assertSee('@overshark.pe')
             ->assertSee('https://instagram.com/overshark.pe', false)
             ->assertSee('Hilado')
-            ->assertSee('/storage/'.$stored['images']['paso_1'], false);
+            ->assertSee('Tops que combinan con todo.')
+            ->assertSee('/storage/'.$stored['images']['marca_girls'], false);
 
         $this->put(route('admin.about.update'), [...$content, 'comunidad' => [...$content['comunidad'], 'instagram' => 'no es un enlace']])
             ->assertSessionHasErrors('comunidad.instagram');
@@ -162,11 +166,11 @@ class StorefrontNavigationTest extends TestCase
 
         $this->get(route('web.products.search'))
             ->assertOk()
-            ->assertSee('3 productos')
-            ->assertSeeInOrder(['Polos', '1', 'Camisas', '1', 'Poleras', '1']);
+            ->assertSee('3 prendas')
+            ->assertSeeInOrder(['Polos', '1', 'Camisas', '1']);
 
         $this->get(route('web.products.search', ['talla' => 'M']))
-            ->assertSee('Polo Waffle · Azul')
+            ->assertSee('<p class="card-name">Polo Waffle</p>', false)
             ->assertDontSee('Camisa Lino')
             ->assertSee('Talla M');
 
@@ -186,8 +190,8 @@ class StorefrontNavigationTest extends TestCase
             $this->product("POLO EXTRA {$i}");
         }
 
-        $this->get(route('web.products.search'))->assertSee('Mostrando 1–12 de 15')->assertSee('aria-label="Página siguiente"', false);
-        $this->get(route('web.products.search', ['page' => 2]))->assertSee('Mostrando 13–15 de 15');
+        $this->get(route('web.products.search'))->assertSee('15 prendas')->assertSee('aria-label="Página siguiente"', false);
+        $this->assertSame(3, substr_count($this->get(route('web.products.search', ['page' => 2]))->getContent(), 'class="card"'));
     }
 
     public function test_women_shop_uses_the_girls_categories_and_design(): void
@@ -200,14 +204,13 @@ class StorefrontNavigationTest extends TestCase
         $this->get(route('web.products.search', ['linea' => 'mujer']))
             ->assertOk()
             ->assertSessionHas('storefront.line', 'mujer')
-            ->assertSee('os-hh--girls', false)
-            ->assertSee('3 productos')
+            ->assertSee('data-theme="girls"', false)
+            ->assertSee('Overshark Girls')
             ->assertSeeInOrder(['Baby tees', '1', 'Tops', '1'])
-            ->assertSeeText('9 prendas × S/ 99')
             ->assertDontSee('Polo Waffle');
 
         $this->get(route('web.products.search', ['categoria' => 'joggers']))
-            ->assertSee('Buzo Jogger · Rosa')
+            ->assertSee('<p class="card-name">Buzo Jogger</p>', false)
             ->assertDontSee('Baby Ty Basica');
 
         // ?linea=hombre vuelve a la tienda de hombre.

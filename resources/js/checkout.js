@@ -3,7 +3,6 @@
 // recojo en almacén (sin dirección ni envío) y factura.
 // Pago: despliega el panel del medio elegido, sube la captura (reducida en el navegador), exige aceptar los
 // términos y evita el doble envío.
-import { shrinkImage } from './shrink-image';
 import { productTitle } from './product-name';
 import { submitOnce } from './submit-once';
 import deliveryCoverage from '../data/delivery-coverage.json';
@@ -309,7 +308,7 @@ if (details) {
     const syncDelivery = () => {
         homeRadio.disabled = false;
         $('[data-ck-home]').classList.remove('is-disabled');
-        $('[data-ck-home-note]').textContent = 'Disponible dentro del área de cobertura marcada en el mapa.';
+        $('[data-ck-home-note]').textContent = 'Entrega a domicilio';
         addressSearchButton.classList.toggle('hidden', !homeRadio.checked);
         addressFields.classList.toggle('hidden', agencyRadio.checked);
         addressInput.required = homeRadio.checked;
@@ -328,6 +327,10 @@ if (details) {
             const chosen = [homeRadio, agencyRadio, pickupRadio].find((radio) => radio.checked)?.value ?? 'domicilio';
             const shipping = Number(costs[chosen] ?? 0);
             summary.querySelector('[data-ck-shipping]').textContent = shipping > 0 ? money(shipping) : 'Gratis';
+            const shippingLabel = summary.querySelector('[data-ck-shipping-label]');
+            if (shippingLabel) {
+                shippingLabel.textContent = { domicilio: 'Envío Lima', agencia: 'Envío agencia Shalom', almacen: 'Recojo en almacén' }[chosen] ?? 'Envío';
+            }
             summary.querySelector('[data-ck-total]').textContent = money(subtotal + shipping);
         }
     };
@@ -368,101 +371,82 @@ if (details) {
     });
     // Evita el doble envío y vuelve a habilitar el botón si la clienta regresa con Atrás.
     submitOnce(details);
+
+    // «Guardamos estos datos en tu celular para tu próxima compra»: nombre, celular, documento y correo en este equipo.
+    const rememberKey = 'os-checkout-datos';
+    const remembered = (() => { try { return JSON.parse(localStorage.getItem(rememberKey) || '{}'); } catch { return {}; } })();
+    details.querySelectorAll('[data-remember]').forEach((field) => {
+        if (!field.value && remembered[field.name]) {
+            field.value = remembered[field.name];
+        }
+    });
+    details.addEventListener('submit', () => {
+        const data = {};
+        details.querySelectorAll('[data-remember]').forEach((field) => { data[field.name] = field.value; });
+        try { localStorage.setItem(rememberKey, JSON.stringify(data)); } catch { /* sin almacenamiento: no se recuerda */ }
+    });
 }
 
 const payment = document.querySelector('[data-checkout-payment]');
 
+// 08 · Pagar y confirmar: «Pagas ahora» según la opción, métodos ocultos con contraentrega y el botón con el monto y el medio.
 if (payment) {
-    const $ = (sel) => payment.querySelector(sel);
-    const receiptBox = $('[data-ck-receipt]');
-    const status = $('[data-ck-receipt-status]');
-    const label = $('[data-ck-receipt-label]');
-    const preview = $('[data-ck-receipt-preview]');
-    const submit = $('[data-ck-submit]');
-    const terms = $('[data-ck-terms]');
-    const payError = $('[data-ck-pay-error]');
-    let hasReceipt = payment.dataset.hasReceipt === '1';
-    let uploading = false;
+    const submit = payment.querySelector('[data-ck-submit]');
+    const terms = payment.querySelector('[data-ck-terms]');
+    const nowLabel = payment.querySelector('[data-ck-now]');
+    const methodsBox = payment.querySelector('[data-ck-methods]');
+    const money = (n) => `S/ ${Number(n).toFixed(2)}`;
 
-    const selectedMethod = () => payment.querySelector('[data-ck-method]:checked');
-    // Con qué se paga ahora: el método elegido, o el del separo en contraentrega (sin separo: nada).
-    const payWith = () => {
-        const method = selectedMethod();
-        if (method?.dataset.kind !== 'cod') return method;
-        return payment.querySelector('[data-ck-deposit]:checked');
-    };
-    const needsReceipt = () => payWith()?.dataset.receipt === '1';
-    const kindNow = () => payWith()?.dataset.kind;
-    const isCod = () => selectedMethod()?.dataset.kind === 'cod';
-    const amountNow = () => Number(isCod() ? payment.dataset.deposit : payment.dataset.total);
     const render = () => {
-        const method = selectedMethod();
-        const deposit = payment.querySelector('[data-ck-deposit]:checked');
-        payment.querySelectorAll('[data-ck-panel]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.ckPanel !== method?.value));
-        payment.querySelectorAll('[data-ck-deposit-panel]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.ckDepositPanel !== deposit?.value));
-        receiptBox.classList.toggle('hidden', !needsReceipt());
-        const unavailable = payWith()?.dataset.available === '0';
-        submit.disabled = uploading || !method || unavailable || (needsReceipt() && !hasReceipt) || !terms?.checked;
-        const amount = `S/ ${amountNow().toFixed(2)}`;
-        submit.textContent = kindNow() === 'card' ? `CONTINUAR A PAGAR ${amount} CON TARJETA` : 'REALIZAR PEDIDO';
+        const payNow = payment.querySelector('[data-ck-pay-now]:checked');
+        const method = payment.querySelector('[data-ck-method]:checked');
+        const amount = Number(payNow?.dataset.amount ?? payment.dataset.total);
+        const cod = payNow?.value === 'contraentrega';
+        nowLabel.textContent = money(amount);
+        methodsBox?.classList.toggle('hidden', cod);
+        submit.textContent = cod
+            ? 'Separar mi pedido'
+            : (method?.dataset.action ?? 'Confirmar pedido').replace('{monto}', money(amount));
+        submit.disabled = !terms?.checked || (!cod && !method);
     };
 
-    payment.querySelectorAll('[data-ck-method], [data-ck-deposit]').forEach((radio) => radio.addEventListener('change', render));
+    payment.querySelectorAll('[data-ck-pay-now], [data-ck-method]').forEach((radio) => radio.addEventListener('change', render));
     terms?.addEventListener('change', render);
-
-    const showPayError = (message) => {
-        payError.textContent = message;
-        payError.classList.toggle('hidden', !message);
-    };
-
-    payment.querySelectorAll('[data-ck-copy]').forEach((button) => button.addEventListener('click', async () => {
-        try {
-            await navigator.clipboard.writeText(button.dataset.ckCopy);
-            button.textContent = 'Número copiado ✓';
-        } catch {
-            button.textContent = button.dataset.ckCopy;
-        }
-    }));
-
-    $('[data-ck-receipt-input]').addEventListener('change', async (event) => {
-        const [file] = event.target.files;
-        if (!file) return;
-        uploading = true;
-        render();
-        status.textContent = 'Subiendo captura…';
-
-        const body = new FormData();
-        body.append('payment_receipt', await shrinkImage(file, 1600));
-        body.append('_token', payment.querySelector('input[name="_token"]').value);
-
-        try {
-            const response = await fetch(payment.dataset.receiptUrl, { method: 'POST', body, headers: { Accept: 'application/json' } });
-            if (!response.ok) throw new Error();
-            const data = await response.json();
-            hasReceipt = true;
-            preview.src = data.url;
-            preview.classList.remove('hidden');
-            label.textContent = 'Captura subida ✓ · Cambiar';
-            status.textContent = '';
-        } catch {
-            status.textContent = 'No pudimos subir la captura. Prueba con otra imagen.';
-        } finally {
-            uploading = false;
-            event.target.value = '';
-            render();
-        }
-    });
-
     payment.addEventListener('submit', (event) => {
         if (submit.disabled) {
             event.preventDefault();
             return;
         }
-        showPayError('');
         // Evita el doble envío; el servidor además reutiliza el pedido del mismo token.
         submit.disabled = true;
-        submit.textContent = 'PROCESANDO PEDIDO…';
+        submit.textContent = 'Procesando pedido…';
     });
-
     render();
 }
+
+// 09 · Pago con QR: cuenta regresiva de la reserva y «Copiar» el número de la cuenta.
+document.querySelectorAll('[data-ck-countdown]').forEach((el) => {
+    const ends = new Date(el.dataset.ckCountdown).getTime();
+    // Al vencer se recarga una sola vez (si ya venía vencida, no: evita recargar sin fin).
+    const wasRunning = ends > Date.now();
+    const tick = () => {
+        const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
+        el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+        if (left === 0) {
+            clearInterval(timer);
+            if (wasRunning) {
+                setTimeout(() => window.location.reload(), 1500);
+            }
+        }
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+});
+document.querySelectorAll('[data-ck-copy]').forEach((button) => button.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(button.dataset.ckCopy);
+        button.textContent = 'Copiado ✓';
+    } catch {
+        button.textContent = button.dataset.ckCopy;
+    }
+}));

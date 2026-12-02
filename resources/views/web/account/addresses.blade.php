@@ -27,7 +27,7 @@
                     <p class="mt-1 text-[#65717c]">Recibe {{ $saved->recipient }} · {{ $saved->phone }}</p>
                 </div>
                 <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#eef1f4] pt-3 text-[13px] font-bold">
-                    <a href="{{ route('customer.addresses.edit', $saved->id) }}" class="os-focus text-[#2467cf] hover:underline">Editar</a>
+                    <a href="{{ route('customer.addresses.edit', $saved->id) }}" class="os-focus text-[#cc1f16] hover:underline">Editar</a>
                     @unless ($saved->is_default)
                         <form method="POST" action="{{ route('customer.addresses.default', $saved->id) }}">@csrf @method('PATCH')<button type="submit" class="os-focus text-[#0b1015] hover:underline">Hacer principal</button></form>
                     @endunless

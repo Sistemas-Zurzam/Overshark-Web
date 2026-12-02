@@ -4,7 +4,7 @@
     $nice = fn ($text) => \App\Support\ProductName::title((string) $text);
     $colors = array_keys($card['colors']);
     $firstColor = $colors[0] ?? '';
-    $field = 'os-focus h-10 w-full border border-[var(--shop-check-line)] bg-white px-2 text-[13px] font-semibold text-[#0b0f14]';
+    $field = 'os-focus h-10 w-full border border-[var(--shop-check-line)] bg-white px-2 text-[13px] font-semibold text-[#171515]';
 @endphp
 <form method="POST" action="{{ route('web.cart.store') }}" data-suggest-card data-variants='@json($card['colors'])' class="flex flex-col gap-2.5">
     @csrf
@@ -32,5 +32,5 @@
             @endforeach
         </select>
     </div>
-    <button type="submit" class="os-hh-btn os-focus w-full bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)]">Agregar</button>
+    <button type="submit" class="os-hh-btn os-focus w-full bg-[#171515] text-white hover:bg-[var(--hh-accent)]">Agregar</button>
 </form>

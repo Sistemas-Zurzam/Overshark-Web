@@ -13,9 +13,18 @@ class Shipping
 {
     public const PICKUP = 'almacen';
 
+    /**
+     * Monto (ya con descuentos) desde el que el envío es gratis: el menor entre STOREFRONT_FREE_SHIPPING_FROM y los escalones
+     * «Envío gratis» de Admin → Ofertas del carrito. 0 = nunca gratis.
+     */
     public static function freeFrom(): float
     {
-        return (float) config('services.storefront.free_shipping_from', 0);
+        $candidates = array_filter([
+            (float) config('services.storefront.free_shipping_from', 0),
+            (float) (\App\Models\Admin\CartTier::query()->running()->where('reward_type', \App\Models\Admin\CartTier::FREE_SHIPPING)->min('min_amount') ?? 0),
+        ], fn (float $amount) => $amount > 0);
+
+        return $candidates === [] ? 0.0 : min($candidates);
     }
 
     /** Tarifa de cada entrega, sin aplicar el envío gratis. Sin entrega elegida se usa la de domicilio. */

@@ -71,7 +71,7 @@
                 <div class="mt-8 grid min-h-[240px] place-items-center border border-dashed border-[var(--shop-check-line)] bg-white px-6 py-12 text-center">
                     <div class="flex flex-col items-center gap-3">
                         <p class="max-w-[420px] text-[18px] font-extrabold">Estamos reponiendo las prendas.</p>
-                        <a href="{{ route('web.products.search') }}" class="os-hh-btn os-focus mt-2 bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)]">Ver la tienda →</a>
+                        <a href="{{ route('web.products.search') }}" class="os-hh-btn os-focus mt-2 bg-[#171515] text-white hover:bg-[var(--hh-accent)]">Ver la tienda →</a>
                     </div>
                 </div>
             @else
@@ -94,7 +94,7 @@
                                 <dd class="text-[24px]" data-fl-total>S/ 0.00</dd>
                             </div>
                         </dl>
-                        <button type="submit" class="os-hh-btn os-focus w-full bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40" data-fl-submit disabled>Agregar look al carrito</button>
+                        <button type="submit" class="os-hh-btn os-focus w-full bg-[#171515] text-white hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40" data-fl-submit disabled>Agregar look al carrito</button>
                         <p class="text-center text-[13px] font-bold text-[var(--hh-accent)]" data-fl-hint aria-live="polite"></p>
                         <p class="text-center text-[12px] text-[#545966]">Precio de cada prenda. Los combos y promociones se aplican en sus propias secciones.</p>
                     </form>
@@ -117,7 +117,7 @@
                             <ul class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3" data-fl-models></ul>
                         </div>
                         <div class="border-t border-[var(--shop-line)] px-5 py-4 sm:px-6">
-                            <button type="button" class="os-hh-btn os-focus w-full bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40" data-fl-confirm disabled>Añadir al look</button>
+                            <button type="button" class="os-hh-btn os-focus w-full bg-[#171515] text-white hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40" data-fl-confirm disabled>Añadir al look</button>
                         </div>
                     </div>
                 </div>
@@ -196,7 +196,7 @@
                                 <dd class="text-[24px]" data-ob-total>S/ {{ number_format($firstAvailable['price'] ?? 0, 2) }}</dd>
                             </div>
                         </dl>
-                        <button type="submit" class="os-hh-btn os-focus w-full bg-[#0b0f14] text-white hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40" data-ob-submit disabled>Agregar look al carrito</button>
+                        <button type="submit" class="os-hh-btn os-focus w-full bg-[#171515] text-white hover:bg-[var(--hh-accent)] disabled:cursor-not-allowed disabled:opacity-40" data-ob-submit disabled>Agregar look al carrito</button>
                         <p class="text-center text-[13px] font-bold text-[var(--hh-accent)]" data-ob-hint aria-live="polite"></p>
                     </form>
 

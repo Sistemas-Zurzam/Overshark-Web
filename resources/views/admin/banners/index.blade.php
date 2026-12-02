@@ -151,12 +151,12 @@
             </p>
 
             @if ($defaultHero && ! $banners->contains(fn ($banner) => $banner->scheduleState() === 'activo'))
-                <div class="mx-5 mt-4 flex flex-col gap-4 rounded-sm border border-admin-warning bg-admin-warning-soft p-4 sm:flex-row sm:items-center">
-                    <img src="{{ \App\Support\SiteContent::imageUrl($defaultHero) }}" alt="" class="h-24 w-auto rounded-sm bg-[#071226] object-contain">
+                <div class="mx-5 mt-4 flex flex-col gap-3 rounded-sm border border-admin-warning bg-admin-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <p class="text-sm font-bold text-admin-text">Ahora la portada de {{ $selectedBrand->name }} muestra la imagen predeterminada</p>
-                        <p class="mt-1 text-[13px] text-admin-text-secondary">No hay banners activos, así que la tienda usa su portada de siempre. Agrega un banner para reemplazarla, o cambia la imagen predeterminada en «Imágenes fijas», más abajo.</p>
+                        <p class="text-sm font-bold text-admin-text">Ahora la portada de {{ $selectedBrand->name }} muestra su carrusel de temporada</p>
+                        <p class="mt-1 text-[13px] text-admin-text-secondary">No hay banners activos, así que la tienda usa el carrusel de su portada. Agrega un banner para reemplazarlo, o cambia sus diapositivas en Portadas.</p>
                     </div>
+                    <a href="{{ route('admin.portadas.edit', ['brand' => $defaultHero]) }}#seccion-temporada" class="shrink-0 border border-admin-border-strong bg-admin-surface px-4 py-2 text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Editar el carrusel</a>
                 </div>
             @elseif (! $defaultHero)
                 <div class="mx-5 mt-4 rounded-sm border border-admin-border bg-admin-subtle p-4 text-[13px] text-admin-text-secondary">

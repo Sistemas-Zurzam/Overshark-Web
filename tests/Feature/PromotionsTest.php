@@ -142,18 +142,18 @@ class PromotionsTest extends TestCase
 
     public function test_the_home_shows_flash_deals_with_countdown_only_while_a_promotion_is_live(): void
     {
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertDontSee('Ofertas relámpago');
+        // Sin promoción el perchero muestra el precio; con una vigente, el descuento y el precio rebajado en destacadas.
+        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertSee('S/ 100.00')->assertDontSee('-30%');
 
         $promo = $this->promo();
 
         $this->withSession(['storefront.line' => 'hombre'])->get('/')
             ->assertOk()
-            ->assertSee('Ofertas relámpago')
-            ->assertSee('S/ 70.00')
-            ->assertSee('data-countdown', false);
+            ->assertSee('-30%')
+            ->assertSee('<s>S/ 100.00</s><strong>S/ 70.00</strong>', false);
 
         $promo->update(['active' => false]);
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertDontSee('Ofertas relámpago');
+        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()->assertDontSee('-30%');
     }
 
     public function test_admin_creates_a_promotion_in_lima_time_and_it_is_stored_in_utc(): void

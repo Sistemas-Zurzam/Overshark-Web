@@ -1,6 +1,6 @@
 @php
     $swatches = [
-        'azul' => '#1d4f91',
+        'azul' => '#9e1610',
         'beige' => '#ddcdbd',
         'perla' => '#e8e0d6',
         'cemento' => '#9b9b95',
@@ -9,7 +9,7 @@
         'botella' => '#0f4f3b',
         'plomo' => '#9a9aa0',
         'pacay' => '#8c9b73',
-        'denim' => '#526f91',
+        'denim' => '#5f5c57',
         'blanco' => '#f7f7f2',
         'p. rosa' => '#e8b8bd',
     ];

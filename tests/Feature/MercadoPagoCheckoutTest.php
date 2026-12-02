@@ -129,11 +129,11 @@ class MercadoPagoCheckoutTest extends TestCase
             'doc_type' => 'DNI', 'doc_number' => '12345678', 'distrito_id' => $this->miraflores->id,
             'address' => 'Av. Larco 123', 'delivery' => 'domicilio', 'delivery_lat' => -12.1211, 'delivery_lng' => -77.0297, 'invoice' => 'boleta',
         ]);
-        $this->get(route('web.checkout.payment'))->assertOk()->assertDontSee('checkout seguro de Mercado Pago');
+        $this->get(route('web.checkout.payment'))->assertOk()->assertDontSee('pasarela de Mercado Pago');
 
         // Sin secreto de webhook igual se ofrece: el pago se verifica consultando la API.
         $this->enableMercadoPago(['access_token' => self::TOKEN]);
-        $this->get(route('web.checkout.payment'))->assertOk()->assertSee('checkout seguro de Mercado Pago');
+        $this->get(route('web.checkout.payment'))->assertOk()->assertSee('pasarela de Mercado Pago');
     }
 
     public function test_placing_an_order_creates_a_preference_for_the_order_and_sends_the_buyer_to_mercado_pago(): void
@@ -240,14 +240,14 @@ class MercadoPagoCheckoutTest extends TestCase
             ->assertRedirect(route('web.checkout.done', $order));
         $this->assertSame(Checkout::STATUS_AWAITING_QR, $this->orderStatus($order));
         $this->get(route('web.checkout.done', $order))->assertOk()
-            ->assertSee('PAGAR CON MERCADO PAGO')
+            ->assertSee('Pagar con Mercado Pago')
             ->assertSee('Aún no vemos tu pago aprobado');
 
         $this->payment = $this->approvedPayment($order);
         $this->get(route('web.checkout.done', $order).'?payment_id=123456789&status=approved')
             ->assertRedirect(route('web.checkout.done', $order));
         $this->assertSame(Checkout::STATUS_PAID, $this->orderStatus($order));
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('¡TU PEDIDO ESTÁ CONFIRMADO!');
+        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
     }
 
     public function test_a_rejected_payment_can_be_retried_and_already_paid_finds_the_payment(): void
@@ -322,7 +322,7 @@ class MercadoPagoCheckoutTest extends TestCase
             'doc_type' => 'DNI', 'doc_number' => '12345678', 'distrito_id' => $this->miraflores->id,
             'address' => 'Av. Larco 123', 'delivery' => 'domicilio', 'delivery_lat' => -12.1211, 'delivery_lng' => -77.0297, 'invoice' => 'boleta',
         ]);
-        $this->get(route('web.checkout.payment'))->assertOk()->assertSee('formulario seguro de Mercado Pago');
+        $this->get(route('web.checkout.payment'))->assertOk()->assertSee('pasarela de Mercado Pago');
 
         $this->post(route('web.checkout.place'), ['method' => 'mercadopago', 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => '95.00'])
             ->assertRedirect(route('web.checkout.pay', Order::query()->sole()));

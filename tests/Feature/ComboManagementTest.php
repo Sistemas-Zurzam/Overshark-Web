@@ -115,14 +115,15 @@ class ComboManagementTest extends TestCase
 
         $this->get(route('web.combos.show', $combo))
             ->assertOk()
-            ->assertSee('Elige talla y color')
-            ->assertSee('Usar la misma elección en todas')
-            ->assertSee('Talla')
-            ->assertSee('Color')
-            ->assertSee('×2 unidades')
-            ->assertSee('TU COMBO')
-            ->assertSee('Unidad 1')
-            ->assertSee('Unidad 2');
+            // Página de combo del prototipo «overshark-web-completa»: las prendas del combo, una tarjeta por prenda
+            // (sin talla elegida) y «Tu combo».
+            ->assertSee('2 prendas iguales')
+            ->assertSee('Elige el color y la talla de cada prenda. Puedes mezclar colores.')
+            ->assertSee('Usar los de la prenda 1 en las vacías')
+            ->assertSeeInOrder(['Prenda 1', 'Prenda 2', 'Tu combo'])
+            ->assertSee('Llevas 0 de 2 prendas')
+            ->assertSee('Agregar combo a mi bolsa')
+            ->assertSee('data-combo-v2', false);
 
         $response = $this->post(route('web.combos.cart.store', $combo), [
             'selections' => [$small->id, $medium->id],
@@ -211,7 +212,7 @@ class ComboManagementTest extends TestCase
         $this->assertSame(['Polo', 'PANTALON BRATZ'], $slots->pluck('label')->all());
         $this->assertEqualsCanonicalizing([$clasico->id, $slim->id], $slots[0]['variants']->pluck('id')->all());
 
-        $this->get(route('web.outfit'))->assertOk()->assertSee('Combo Polo')->assertSee('Polo + Pantalón');
+        // La página «Arma tu outfit» muestra los looks del prototipo; estos combos siguen en Admin → Arma tu outfit.
         $this->get(route('admin.outfits.index'))->assertOk()->assertSee('Combo Polo');
         $this->get(route('admin.combos.index'))->assertOk()->assertDontSee('Combo Polo');
     }
@@ -304,28 +305,28 @@ class ComboManagementTest extends TestCase
         $make(3, 99); // S/ 33 por prenda: el más conveniente.
 
         $this->assertSame('3 × S/ 99', \App\Support\SiteContent::combo('Bravos'));
-        $this->get(route('web.combos.index', ['marca' => 'Bravos']))->assertOk()
-            ->assertSee('<span>Combos 3 × S/ 99</span>', false)
-            ->assertSee('href="'.route('web.combos.index', ['marca' => 'Bravos']).'" class="os-announce"', false);
+        // Ya no hay cinta de anuncios en el navbar (prototipo «overshark-web-completa»).
+        $this->get(route('web.combos.index', ['marca' => 'Bravos']))->assertOk()->assertDontSee('class="os-announce"', false);
     }
 
     public function test_the_home_combo_carousel_shows_only_the_active_combos_of_the_store(): void
     {
-        Producto::query()->create(['name' => 'POLO SLIM FIT', 'default_code' => 'PS-M', 'talla' => 'M', 'color' => 'NEGRO', 'stock' => 20, 'price' => 30, 'zazu_company_id' => 1]);
-        $make = fn (string $name, bool $active) => Combo::query()->create([
-            'name' => $name, 'brand' => 'Overshark', 'price' => 99, 'compare_at_price' => 150, 'imagen' => 'images/default-hero-banner.png',
-            'items' => [['zazu' => 'POLO SLIM FIT', 'cantidad' => 5]], 'status' => $active,
+        foreach (['WAFFLE CAMISERO' => 'WC-M', 'CLASICO' => 'CL-M'] as $name => $code) {
+            Producto::query()->create(['name' => $name, 'default_code' => $code, 'talla' => 'M', 'color' => 'NEGRO', 'stock' => 20, 'price' => 30, 'zazu_company_id' => 1]);
+        }
+        $make = fn (string $name, string $zazu, int $quantity, bool $active) => Combo::query()->create([
+            'name' => $name, 'brand' => 'Overshark', 'price' => 99, 'imagen' => 'images/default-hero-banner.png',
+            'items' => [['zazu' => $zazu, 'cantidad' => $quantity]], 'status' => $active,
         ]);
-        $active = $make('Cinco slim fit', true);
-        $make('Combito oculto', false);
+        $active = $make('Cuatro camiseros', 'WAFFLE CAMISERO', 4, true);
+        $make('Nueve clásicos', 'CLASICO', 9, false);
 
+        // «Arma tu combo» (prototipo «overshark-web-completa»): solo los combos activos de la tienda.
         $this->get('/?linea=hombre')->assertOk()
-            ->assertSee('class="lh-combos"', false)
-            ->assertSee('Cinco slim fit')
+            ->assertSee('class="os-campaign', false)
+            ->assertSee('4 Camiseros Waffle')
             ->assertSee('href="'.route('web.combos.show', $active).'"', false)
-            ->assertSee('<s>'.\App\Support\SiteContent::money(150).'</s>', false)
-            ->assertDontSee('Combito oculto')
-            ->assertDontSee('banner-combito-combina.jpg');
+            ->assertDontSee('9 Clásicos Jersey');
     }
 
     private function png(): string

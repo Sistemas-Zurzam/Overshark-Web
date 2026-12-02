@@ -32,8 +32,8 @@ if (root) {
                         <img src="${esc(color.image)}" alt="" class="h-full w-full object-cover" loading="lazy">
                     </span>
                     <span class="mt-2.5 block text-[11px] font-bold tracking-[1px] text-[#666]">${categories[model.category] ?? ''}</span>
-                    <span class="mt-1 block truncate text-[15px] font-bold text-[#0b0f14]">${esc(title(model.name))} · ${esc(title(color.name))}</span>
-                    <span class="mt-1 block text-[16px] font-extrabold text-[#0b0f14]">${money(model.price)}</span>
+                    <span class="mt-1 block truncate text-[15px] font-bold text-[#171515]">${esc(title(model.name))} · ${esc(title(color.name))}</span>
+                    <span class="mt-1 block text-[16px] font-extrabold text-[#171515]">${money(model.price)}</span>
                 </button>
                 ${selected ? `
                 <div class="mt-3 flex flex-col gap-3">

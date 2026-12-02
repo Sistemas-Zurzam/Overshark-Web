@@ -27,5 +27,9 @@
     @else
         <span class="os-mcard__price">S/ {{ number_format((float) $product->min_price, 2) }}</span>
     @endif
-    <span class="os-mcard__cta">Ver prenda →</span>
+    @if ($mCombo = \App\Support\CartPricing::comboHintFor((string) $product->name))
+        <span class="os-mcard__combo">{{ $mCombo }}</span>
+    @endif
 </a>
+{{-- Hoja rápida (resources/js/shop.js): color, talla y cantidad sin salir del catálogo. --}}
+<button type="button" class="os-mcard__add os-focus" data-quick-add="{{ $product->id }}">Agregar</button>

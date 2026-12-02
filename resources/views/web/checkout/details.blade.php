@@ -1,12 +1,13 @@
 @extends('web.checkout.layout', ['step' => 2])
 
 {{--
-    C2 · Datos y entrega: compra como invitado, entrega a domicilio (solo Lima), recojo en agencia o recojo en
-    almacén (gratis, sin dirección), dirección (departamento → provincia → distrito) y comprobante. Se guarda en sesión (web.checkout.personal.store).
-    Selects en cascada, agencias y factura: resources/js/checkout.js.
+    07 · Datos y entrega (Figma «11 · Flujo del cliente», 952:48091): nombre completo, celular, documento y correo
+    opcional; entrega (delivery en Lima, agencia Shalom o recojo en almacén) con su dirección; comprobante y la casilla de
+    recordatorios por WhatsApp. Se guarda en sesión (web.checkout.personal.store) y, en el celular de la clienta, para su
+    próxima compra. Selects en cascada, agencias, mapa de cobertura y factura: resources/js/checkout.js.
 --}}
 
-@section('title', 'Datos y entrega | Overshark')
+@section('title', 'Tus datos | Overshark')
 
 @push('head')
     @vite('resources/js/checkout.js')
@@ -14,193 +15,198 @@
 
 @php
     $value = fn (string $field, $default = '') => old($field, $customer[$field] ?? $default);
+    $fullName = old('nombre_completo', trim(($customer['nombres'] ?? '').' '.($customer['apellidos'] ?? '')));
     $distritoId = (int) $value('distrito_id', 0);
     $delivery = $value('delivery', 'domicilio');
     $invoice = $value('invoice', 'boleta');
-    // Costo de cada entrega (S/ 15 domicilio, S/ 14 agencia Shalom, almacén gratis; 0 con envío gratis).
-    $shippingCosts = \App\Support\Shipping::costsFor($subtotal);
+    // Costo de cada entrega con el monto ya con ofertas (S/ 15 delivery, S/ 14 agencia, almacén gratis; 0 con envío gratis).
+    $shippingCosts = \App\Support\Shipping::costsFor($net);
     $costLabel = fn (string $delivery) => $shippingCosts[$delivery] > 0 ? 'S/ '.number_format($shippingCosts[$delivery], 2) : 'Gratis';
     $pickupAddress = \App\Support\Shipping::pickupAddress();
+    $hasError = fn (string $field) => $errors->has($field);
+    $deliveries = [
+        'domicilio' => ['Lima · Delivery', 'Entrega a domicilio'],
+        'agencia' => ['Provincia · Shalom', 'Agencia de destino (también en Lima)'],
+        'almacen' => ['Recojo en almacén', $pickupAddress !== '' ? 'Con tu documento · '.$pickupAddress : 'Con tu documento'],
+    ];
 @endphp
 
 @section('checkout')
-    <h1 class="text-[30px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]">DATOS Y ENTREGA</h1>
-
-    <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_448px] lg:gap-12">
-        <form method="POST" action="{{ route('web.checkout.personal.store') }}" class="flex flex-col gap-6 text-[#0b1015]" novalidate
-            data-checkout-details data-ubigeo='@json($ubigeo)' data-distrito="{{ $distritoId }}" data-agencies-url="{{ route('web.checkout.courier-agencies') }}" data-google-maps-key="{{ config('services.google_maps.key') }}">
+    <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <form method="POST" action="{{ route('web.checkout.personal.store') }}" class="os-form flex min-w-0 flex-col gap-5" novalidate
+            data-checkout-details data-remember-checkout data-ubigeo='@json($ubigeo)' data-distrito="{{ $distritoId }}" data-agencies-url="{{ route('web.checkout.courier-agencies') }}" data-google-maps-key="{{ config('services.google_maps.key') }}">
             @csrf
 
+            <a href="{{ route('web.cart.index') }}" class="os-focus self-start py-3 text-[13px] font-extrabold text-[#9e1610] underline">← Volver al carrito</a>
+
+            <div class="flex flex-col gap-1.5">
+                <h1 class="text-[30px] font-extrabold uppercase leading-none md:text-[36px]">Tus datos</h1>
+                <p class="text-[15px] text-[#5f5c57]">
+                    @if (auth('customer')->check())
+                        Comprando como {{ auth('customer')->user()->email }}. Puedes cambiar los datos de este pedido sin modificar tu perfil.
+                    @else
+                        Sin crear cuenta. Guardamos estos datos en tu celular para tu próxima compra.
+                        <a href="{{ route('login') }}" class="font-bold text-[#9e1610] underline">¿Ya tienes cuenta? Inicia sesión</a>
+                    @endif
+                </p>
+            </div>
+
             @if ($errors->any())
-                <div class="bg-[#fdecec] px-4 py-3 text-[14px] text-[#a3261c]" role="alert">
-                    <p class="font-bold">Revisa estos datos:</p>
-                    <ul class="mt-1 list-disc pl-5">
-                        @foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-                    </ul>
-                </div>
+                <p class="bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#b42318]" role="alert">Revisa los datos marcados en rojo.</p>
             @endif
 
-            <section class="flex flex-col gap-4" aria-labelledby="ck-guest">
-                <div>
-                    @if (auth('customer')->check())
-                        <h2 id="ck-guest" class="text-[20px] font-bold leading-[1.45]">Tus datos</h2>
-                        <p class="mt-1 text-[13px] text-[#65717c]">Comprando como {{ auth('customer')->user()->email }}. Puedes cambiar los datos de este pedido sin modificar tu perfil.</p>
-                    @else
-                        <h2 id="ck-guest" class="text-[20px] font-bold leading-[1.45]">Compra como invitado</h2>
-                        <p class="mt-1 text-[13px] text-[#65717c]">Usaremos estos datos para enviarte tu pedido. <a href="{{ route('login') }}" class="font-bold text-[#2467cf] hover:underline">¿Ya tienes cuenta? Inicia sesión</a> para usar tus datos guardados.</p>
-                    @endif
-                </div>
-                <label class="os-ck-field">Correo electrónico
-                    <input type="email" name="email" value="{{ $value('email') }}" required autocomplete="email" placeholder="nombre@correo.com" class="os-ck-input">
-                </label>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <label class="os-ck-field">Nombres
-                        <input type="text" name="nombres" value="{{ $value('nombres') }}" required autocomplete="given-name" placeholder="Ingresa tus nombres" class="os-ck-input">
-                    </label>
-                    <label class="os-ck-field">Apellidos
-                        <input type="text" name="apellidos" value="{{ $value('apellidos') }}" required autocomplete="family-name" placeholder="Ingresa tus apellidos" class="os-ck-input">
-                    </label>
-                    <label class="os-ck-field">Celular
-                        <input type="tel" name="phone" value="{{ $value('phone') }}" required autocomplete="tel-national" inputmode="numeric" maxlength="9" placeholder="999 999 999" class="os-ck-input" data-digits-only>
-                    </label>
-                    <div class="os-ck-field">
-                        <span id="ck-doc">DNI / CE</span>
-                        <div class="grid grid-cols-[88px_minmax(0,1fr)] gap-2" role="group" aria-labelledby="ck-doc">
-                            <select name="doc_type" class="os-ck-input" aria-label="Tipo de documento">
-                                @foreach (['DNI', 'CE'] as $docType)
-                                    <option value="{{ $docType }}" @selected($value('doc_type', 'DNI') === $docType)>{{ $docType }}</option>
-                                @endforeach
-                            </select>
-                            <input type="text" name="doc_number" value="{{ $value('doc_number') }}" required inputmode="numeric" maxlength="8" placeholder="8 dígitos" class="os-ck-input" aria-label="Número de documento" data-doc-number="doc_type">
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <label class="os-form__field">
+                <span class="os-form__label">Nombre completo</span>
+                <input type="text" name="nombre_completo" value="{{ $fullName }}" required autocomplete="name" placeholder="Nombre y apellido" @class(['os-form__input', 'is-invalid' => $hasError('nombres') || $hasError('apellidos')]) data-remember>
+                @if ($hasError('nombres') || $hasError('apellidos'))<span class="os-form__error">{{ $errors->first('nombres') ?: $errors->first('apellidos') }}</span>@endif
+            </label>
 
-            <fieldset class="flex flex-col gap-3">
-                <legend class="mb-3 text-[20px] font-bold leading-[1.45]">Entrega</legend>
-                <label class="os-ck-option" data-ck-home>
-                    <input type="radio" name="delivery" value="domicilio" @checked($delivery === 'domicilio') class="os-ck-radio">
-                    <span class="flex flex-col gap-1">
-                        <span class="text-[15px] font-bold">Envío a domicilio — {{ $costLabel('domicilio') }}</span>
-                        <span class="text-[12px] text-[#65717c]" data-ck-home-note>Disponible dentro del área de cobertura marcada en el mapa.</span>
-                    </span>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label class="os-form__field">
+                    <span class="os-form__label">Celular (WhatsApp)</span>
+                    <input type="tel" name="phone" value="{{ $value('phone') }}" required autocomplete="tel-national" inputmode="numeric" maxlength="9" placeholder="9XX XXX XXX" @class(['os-form__input', 'is-invalid' => $hasError('phone')]) data-digits-only data-remember>
+                    @error('phone')<span class="os-form__error">{{ $message }}</span>@enderror
                 </label>
-                <label class="os-ck-option">
-                    <input type="radio" name="delivery" value="agencia" @checked($delivery === 'agencia') class="os-ck-radio">
-                    <span class="flex flex-col gap-1">
-                        <span class="text-[15px] font-bold">Recojo en agencia Shalom — {{ $costLabel('agencia') }}</span>
-                        <span class="text-[12px] text-[#65717c]">Lima y provincias. Enviamos con Shalom; recoges con tu DNI en la agencia que elijas. Te avisamos cuando llegue.</span>
-                    </span>
-                </label>
-                <label class="os-ck-option">
-                    <input type="radio" name="delivery" value="almacen" @checked($delivery === 'almacen') class="os-ck-radio">
-                    <span class="flex flex-col gap-1">
-                        <span class="text-[15px] font-bold">Recojo en almacén — Gratis</span>
-                        <span class="text-[12px] text-[#65717c]">
-                            {{ $pickupAddress !== '' ? $pickupAddress.'.' : 'Te enviamos la dirección por WhatsApp.' }}
-                            Te avisamos cuando tu pedido esté listo para recoger.
+                <div class="os-form__field">
+                    <span class="os-form__label" id="ck-doc">Documento</span>
+                    <div class="grid grid-cols-[110px_minmax(0,1fr)] gap-2" role="group" aria-labelledby="ck-doc">
+                        <select name="doc_type" class="os-form__input" aria-label="Tipo de documento" data-remember>
+                            @foreach (['DNI', 'CE'] as $docType)
+                                <option value="{{ $docType }}" @selected($value('doc_type', 'DNI') === $docType)>{{ $docType }}</option>
+                            @endforeach
+                        </select>
+                        <input type="text" name="doc_number" value="{{ $value('doc_number') }}" required inputmode="numeric" maxlength="8" placeholder="Número de documento" @class(['os-form__input', 'is-invalid' => $hasError('doc_number')]) aria-label="Número de documento" data-doc-number="doc_type" data-remember>
+                    </div>
+                    @error('doc_number')<span class="os-form__error">{{ $message }}</span>@enderror
+                </div>
+            </div>
+
+            <label class="os-form__field">
+                <span class="os-form__label">Correo <span class="font-normal text-[#5f5c57]">(opcional)</span></span>
+                <input type="email" name="email" value="{{ $value('email') }}" autocomplete="email" placeholder="nombre@correo.com" @class(['os-form__input', 'is-invalid' => $hasError('email')]) data-remember>
+                @error('email')<span class="os-form__error">{{ $message }}</span>@enderror
+            </label>
+
+            <fieldset class="flex flex-col gap-2.5">
+                <legend class="mb-3.5 text-[20px] font-extrabold uppercase">Entrega</legend>
+                @foreach ($deliveries as $option => [$optionTitle, $optionDetail])
+                    <label class="os-form__option" @if ($option === 'domicilio') data-ck-home @endif>
+                        <input type="radio" name="delivery" value="{{ $option }}" @checked($delivery === $option) class="os-form__radio">
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span class="text-[15px] font-extrabold">{{ $optionTitle }}</span>
+                            <span class="text-[13px] text-[#5f5c57]" @if ($option === 'domicilio') data-ck-home-note @endif>{{ $optionDetail }}</span>
                         </span>
-                    </span>
-                </label>
+                        <span class="shrink-0 text-[15px] font-extrabold">{{ $costLabel($option) }}</span>
+                    </label>
+                @endforeach
+                @error('delivery')<span class="os-form__error">{{ $message }}</span>@enderror
             </fieldset>
 
-            <section @class(['flex flex-col gap-4', 'hidden' => $delivery === 'almacen']) aria-labelledby="ck-address" data-ck-address>
-                <h2 id="ck-address" class="text-[20px] font-bold leading-[1.45]">Dirección de envío</h2>
+            <section @class(['flex flex-col gap-4', 'hidden' => $delivery === 'almacen']) aria-label="Dirección de entrega" data-ck-address>
                 @if (($savedAddresses ?? collect())->isNotEmpty())
                     <div class="flex flex-col gap-2" aria-label="Tus direcciones guardadas">
-                        <p class="text-[13px] font-bold text-[#65717c]">Tus direcciones guardadas (delivery a domicilio)</p>
+                        <p class="os-form__label">Tus direcciones guardadas</p>
                         <div class="grid gap-2 sm:grid-cols-2">
                             @foreach ($savedAddresses as $saved)
-                                <a href="{{ route('web.checkout.personal', ['direccion' => $saved->id]) }}" @class(['os-focus flex flex-col gap-0.5 border p-3 text-[13px] leading-[1.45] transition hover:border-[#0b1015]', 'border-[#0b1015] bg-[#f5f7f9]' => $selectedAddressId === $saved->id, 'border-[#dae0e5]' => $selectedAddressId !== $saved->id]) @if ($selectedAddressId === $saved->id) aria-current="true" @endif>
-                                    <span class="font-extrabold">{{ $saved->alias }}@if ($saved->is_default) <span class="font-bold text-[#65717c]">· Principal</span>@endif</span>
+                                <a href="{{ route('web.checkout.personal', ['direccion' => $saved->id]) }}" @class(['os-focus flex flex-col gap-0.5 bg-[#f3f1ec] p-3 text-[13px] border-2', 'border-[#171515]' => $selectedAddressId === $saved->id, 'border-transparent' => $selectedAddressId !== $saved->id]) @if ($selectedAddressId === $saved->id) aria-current="true" @endif>
+                                    <span class="font-extrabold">{{ $saved->alias }}@if ($saved->is_default) <span class="font-bold text-[#5f5c57]">· Principal</span>@endif</span>
                                     <span>{{ $saved->address }}</span>
-                                    <span class="text-[#65717c]">{{ $saved->placeLabel() }}</span>
+                                    <span class="text-[#5f5c57]">{{ $saved->placeLabel() }}</span>
                                 </a>
                             @endforeach
                         </div>
-                        <p class="text-[12px] text-[#65717c]">Al elegir una, recargamos esta página con sus datos. Si prefieres otra dirección, escríbela abajo.</p>
                     </div>
                 @endif
                 <div class="grid gap-4 sm:grid-cols-3">
-                    <label class="os-ck-field">Departamento
-                        <select class="os-ck-input" data-ck-departamento required><option value="">Elige</option></select>
+                    <label class="os-form__field"><span class="os-form__label">Departamento</span>
+                        <select class="os-form__input" data-ck-departamento required><option value="">Elige</option></select>
                     </label>
-                    <label class="os-ck-field">Provincia
-                        <select class="os-ck-input" data-ck-provincia required disabled><option value="">Elige</option></select>
+                    <label class="os-form__field"><span class="os-form__label">Provincia</span>
+                        <select class="os-form__input" data-ck-provincia required disabled><option value="">Elige</option></select>
                     </label>
-                    <label class="os-ck-field">Distrito
-                        <select name="distrito_id" class="os-ck-input" data-ck-distrito required disabled><option value="">Selecciona tu distrito</option></select>
+                    <label class="os-form__field"><span class="os-form__label">Distrito</span>
+                        <select name="distrito_id" @class(['os-form__input', 'is-invalid' => $hasError('distrito_id')]) data-ck-distrito required disabled><option value="">Elige tu distrito</option></select>
+                        @error('distrito_id')<span class="os-form__error">{{ $message }}</span>@enderror
                     </label>
                 </div>
                 <div @class(['flex flex-col gap-4', 'hidden' => $delivery === 'agencia']) data-ck-address-fields>
-                    <label class="os-ck-field">Dirección
-                        <input type="text" name="address" value="{{ $value('address') }}" autocomplete="street-address" placeholder="Calle, número, interior o departamento" class="os-ck-input">
+                    <label class="os-form__field"><span class="os-form__label">Dirección</span>
+                        <input type="text" name="address" value="{{ $value('address') }}" autocomplete="street-address" placeholder="Calle, número, dpto." @class(['os-form__input', 'is-invalid' => $hasError('address')])>
+                        @error('address')<span class="os-form__error">{{ $message }}</span>@enderror
                     </label>
-                    <button type="button" class="os-checkout-btn os-checkout-btn--ghost os-focus !w-auto !px-4" data-delivery-address-search @class(['hidden' => $delivery !== 'domicilio'])>Buscar dirección en el mapa</button>
-                    <p class="hidden text-[12px] font-semibold text-[#a3261c]" data-delivery-switch-hint>La dirección está fuera de cobertura. Elige una agencia Shalom o recojo en almacén.</p>
-                    <label class="os-ck-field">Referencia (opcional)
-                        <input type="text" name="reference" value="{{ $value('reference') }}" placeholder="Ayúdanos a encontrar tu dirección" class="os-ck-input">
+                    <label class="os-form__field"><span class="os-form__label">Referencia <span class="font-normal text-[#5f5c57]">(opcional)</span></span>
+                        <input type="text" name="reference" value="{{ $value('reference') }}" placeholder="Cerca de…" class="os-form__input">
                     </label>
+                    <button type="button" @class(['os-focus self-start py-3 text-[13px] font-extrabold text-[#9e1610] underline', 'hidden' => $delivery !== 'domicilio']) data-delivery-address-search>Marcar mi ubicación en el mapa</button>
+                    <p class="hidden text-[13px] font-bold text-[#b42318]" data-delivery-switch-hint>La dirección está fuera de cobertura. Elige una agencia Shalom o recojo en almacén.</p>
                 </div>
-                <section @class(['flex flex-col gap-3 rounded-lg border border-[#d7dfe5] p-4', 'hidden' => $delivery !== 'domicilio']) data-delivery-coverage>
+                {{-- El delivery solo llega dentro del área de cobertura: el punto del mapa se comprueba también en el servidor. --}}
+                <section @class(['flex flex-col gap-3 bg-[#f3f1ec] p-4', 'hidden' => $delivery !== 'domicilio']) data-delivery-coverage>
                     <div>
-                        <h3 class="text-[15px] font-bold">Confirma el punto de entrega</h3>
-                        <p class="text-[12px] leading-5 text-[#65717c]">Mueve el pin a tu dirección exacta. El delivery está disponible dentro del área marcada.</p>
+                        <h2 class="text-[15px] font-extrabold">Confirma el punto de entrega</h2>
+                        <p class="text-[13px] text-[#5f5c57]">Mueve el pin a tu dirección exacta. El delivery llega dentro del área marcada.</p>
                     </div>
-                    <div class="h-[300px] overflow-hidden rounded-md" data-delivery-map aria-label="Mapa de cobertura de delivery"></div>
+                    <div class="h-[300px] overflow-hidden" data-delivery-map aria-label="Mapa de cobertura de delivery"></div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <button type="button" class="os-checkout-btn os-checkout-btn--ghost os-focus !w-auto !px-4 !py-2 text-[12px]" data-delivery-locate>Usar mi ubicación</button>
-                        <button type="button" class="os-checkout-btn os-focus !w-auto !px-4 !py-2 text-[12px]" data-delivery-switch-agency hidden>Cambiar a agencia Shalom</button>
-                        <p class="text-[12px] font-semibold text-[#65717c]" data-delivery-coverage-status aria-live="polite">Marca tu dirección en el mapa.</p>
+                        <button type="button" class="os-focus border-[1.5px] border-[#171515] bg-white px-4 py-2 text-[12px] font-extrabold uppercase" data-delivery-locate>Usar mi ubicación</button>
+                        <button type="button" class="os-focus bg-[#171515] px-4 py-2 text-[12px] font-extrabold uppercase text-white" data-delivery-switch-agency hidden>Cambiar a agencia Shalom</button>
+                        <p class="text-[13px] font-bold text-[#5f5c57]" data-delivery-coverage-status aria-live="polite">Marca tu dirección en el mapa.</p>
                     </div>
                     <input type="hidden" name="delivery_lat" value="{{ $value('delivery_lat') }}" data-delivery-lat>
                     <input type="hidden" name="delivery_lng" value="{{ $value('delivery_lng') }}" data-delivery-lng>
                     @if (auth('customer')->check())
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-                            <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" name="save_address" value="1" class="os-ck-radio" @checked(old('save_address'))> Guardar esta dirección en mi cuenta</label>
+                            <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" name="save_address" value="1" class="os-form__check" @checked(old('save_address'))> Guardar esta dirección en mi cuenta</label>
                             <label class="flex items-center gap-2">como
-                                <select name="address_alias" class="os-ck-input !h-9 !w-auto" aria-label="Nombre de la dirección guardada">
+                                <select name="address_alias" class="os-form__input !w-auto !py-2" aria-label="Nombre de la dirección guardada">
                                     @foreach (['Casa', 'Trabajo', 'Otro'] as $alias)<option value="{{ $alias }}" @selected(old('address_alias') === $alias)>{{ $alias }}</option>@endforeach
                                 </select>
                             </label>
                         </div>
                     @endif
                 </section>
-                <div class="os-ck-field hidden" data-ck-agency-field>
-                    <span id="ck-agency-label">Agencia Shalom de recojo</span>
-                    <input type="search" class="os-ck-input" placeholder="Busca por distrito, avenida o nombre de la agencia" aria-label="Buscar agencia Shalom" autocomplete="off" data-ck-agency-search>
-                    <select name="agency" class="os-ck-input" aria-labelledby="ck-agency-label" data-ck-agency data-selected="{{ old('agency', $customer['agency_id'] ?? '') }}">
+                <div class="os-form__field hidden" data-ck-agency-field>
+                    <span class="os-form__label" id="ck-agency-label">Agencia Shalom de recojo</span>
+                    <input type="search" class="os-form__input" placeholder="Busca por distrito, avenida o nombre de la agencia" aria-label="Buscar agencia Shalom" autocomplete="off" data-ck-agency-search>
+                    <select name="agency" @class(['os-form__input', 'is-invalid' => $hasError('agency')]) aria-labelledby="ck-agency-label" data-ck-agency data-selected="{{ old('agency', $customer['agency_id'] ?? '') }}">
                         <option value="">Elige primero tu distrito</option>
                     </select>
-                    <p class="text-[12px] text-[#65717c]" data-ck-agency-detail aria-live="polite"></p>
+                    <p class="text-[13px] text-[#5f5c57]" data-ck-agency-detail aria-live="polite"></p>
+                    @error('agency')<span class="os-form__error">{{ $message }}</span>@enderror
                 </div>
             </section>
+            <p class="text-[13px] text-[#5f5c57]">Si eliges Provincia se piden departamento, provincia y agencia Shalom. Si eliges Recojo no se pide dirección.</p>
 
             <fieldset class="flex flex-col gap-3">
-                <legend class="mb-3 text-[14px] font-bold">Comprobante</legend>
-                <div class="flex gap-6 text-[14px] font-bold">
+                <legend class="mb-3 text-[20px] font-extrabold uppercase">Comprobante</legend>
+                <div class="flex gap-2">
                     @foreach (['boleta' => 'Boleta', 'factura' => 'Factura'] as $invoiceValue => $invoiceLabel)
-                        <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="invoice" value="{{ $invoiceValue }}" @checked($invoice === $invoiceValue) class="os-ck-radio" data-ck-invoice> {{ $invoiceLabel }}</label>
+                        <label class="os-form__chip"><input type="radio" name="invoice" value="{{ $invoiceValue }}" @checked($invoice === $invoiceValue) class="sr-only" data-ck-invoice><span>{{ $invoiceLabel }}</span></label>
                     @endforeach
                 </div>
+                <p class="text-[13px] text-[#5f5c57]">Con factura se piden RUC (11 dígitos) y razón social.</p>
                 <div @class(['grid gap-4 sm:grid-cols-2', 'hidden' => $invoice !== 'factura']) data-ck-company>
-                    <label class="os-ck-field">RUC
-                        <input type="text" name="ruc" value="{{ $value('ruc') }}" inputmode="numeric" maxlength="11" placeholder="20XXXXXXXXX" class="os-ck-input">
+                    <label class="os-form__field"><span class="os-form__label">RUC</span>
+                        <input type="text" name="ruc" value="{{ $value('ruc') }}" inputmode="numeric" maxlength="11" placeholder="20XXXXXXXXX" @class(['os-form__input', 'is-invalid' => $hasError('ruc')])>
+                        @error('ruc')<span class="os-form__error">{{ $message }}</span>@enderror
                     </label>
-                    <label class="os-ck-field">Razón social
-                        <input type="text" name="razon_social" value="{{ $value('razon_social') }}" placeholder="Nombre de la empresa" class="os-ck-input">
+                    <label class="os-form__field"><span class="os-form__label">Razón social</span>
+                        <input type="text" name="razon_social" value="{{ $value('razon_social') }}" placeholder="Nombre de la empresa" @class(['os-form__input', 'is-invalid' => $hasError('razon_social')])>
+                        @error('razon_social')<span class="os-form__error">{{ $message }}</span>@enderror
                     </label>
                 </div>
             </fieldset>
 
-            <div class="flex flex-col gap-3">
-                <button type="submit" class="os-checkout-btn os-focus w-full">CONTINUAR AL PAGO</button>
-                <a href="{{ route('web.cart.index') }}" class="os-checkout-btn os-checkout-btn--ghost os-focus w-full">VOLVER AL CARRITO</a>
-            </div>
+            <label class="flex cursor-pointer items-start gap-2.5 text-[14px]">
+                <input type="hidden" name="whatsapp_optin" value="0">
+                <input type="checkbox" name="whatsapp_optin" value="1" @checked($value('whatsapp_optin', false)) class="os-form__check mt-0.5">
+                <span>Acepto recibir recordatorios y novedades por WhatsApp (opcional).</span>
+            </label>
+
+            <button type="submit" class="os-focus h-12 w-full bg-[#171515] text-[13px] font-extrabold uppercase tracking-[0.52px] text-white transition hover:bg-[#2e2a2b]">Continuar al pago</button>
         </form>
 
-        @component('web.checkout.partials.summary', compact('items', 'count', 'subtotal', 'shipping', 'total', 'shippingCosts', 'priceChanges'))
+        @component('web.checkout.partials.summary', compact('items', 'pricing', 'adjustments', 'net', 'subtotal', 'shipping', 'total', 'shippingCosts', 'priceChanges'))
         @endcomponent
     </div>
 @endsection

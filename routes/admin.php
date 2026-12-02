@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CartSuggestionController;
+use App\Http\Controllers\Admin\CartTierController;
 use App\Http\Controllers\Admin\ClienteController;
 use App\Http\Controllers\Admin\CourierController;
 use App\Http\Controllers\Admin\ComboController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PromocionController;
 use App\Http\Controllers\Admin\SiteContentController;
+use App\Http\Controllers\Admin\StorePageController;
 use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\ProductoController;
 use App\Http\Controllers\Admin\RoleController;
@@ -61,6 +63,8 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/pedidos/exportar-csv', [OrderController::class, 'exportCsv'])->name('pedidos.export');
     Route::get('/pedidos/{order}', [OrderController::class, 'show'])->name('pedidos.show');
     Route::patch('/pedidos/{order}/estado', [OrderController::class, 'updateStatus'])->name('pedidos.status');
+    Route::post('/pedidos/{order}/confirmar-pago', [OrderController::class, 'confirmPayment'])->name('pedidos.payment.confirm');
+    Route::post('/pedidos/{order}/rechazar-pago', [OrderController::class, 'rejectPayment'])->name('pedidos.payment.reject');
     Route::patch('/pedidos/{order}/alerta-fraude', [OrderController::class, 'reviewFraudAlert'])->name('pedidos.fraud-alert.review');
     Route::post('/pedidos/{order}/tareas/{task}/reintentar', [OrderController::class, 'retryTask'])->name('pedidos.tasks.retry');
     Route::get('/pedidos/{order}/correo', [OrderController::class, 'emailPreview'])->name('pedidos.email.preview');
@@ -119,6 +123,10 @@ Route::middleware('jwt.auth')->group(function () {
     Route::put('/integraciones/webhooks/{webhook}', [IntegrationController::class, 'updateWebhook'])->name('integraciones.webhooks.update');
     Route::delete('/integraciones/webhooks/{webhook}', [IntegrationController::class, 'destroyWebhook'])->name('integraciones.webhooks.destroy');
     Route::post('/integraciones/webhooks/{webhook}/probar', [IntegrationController::class, 'testWebhook'])->middleware('throttle:10,1')->name('integraciones.webhooks.test');
+    // Ventas por marca (Overshark hombre, Girls, Bravos y Zazu distribución), prendas y servicio de envío.
+    Route::get('/ventas-por-marca', [\App\Http\Controllers\Admin\BrandSalesController::class, 'index'])->name('ventas-marcas.index');
+    Route::get('/ventas-por-marca/exportar', [\App\Http\Controllers\Admin\BrandSalesController::class, 'export'])->name('ventas-marcas.export');
+    Route::put('/ventas-por-marca/empresas', [\App\Http\Controllers\Admin\BrandSalesController::class, 'updateCompanies'])->name('ventas-marcas.companies');
     Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
     Route::post('/banners', [BannerController::class, 'store'])->name('banners.store');
     Route::post('/banners/reordenar', [BannerController::class, 'reorder'])->name('banners.reorder');
@@ -133,6 +141,11 @@ Route::middleware('jwt.auth')->group(function () {
     Route::put('/sugerencias/{suggestion}', [CartSuggestionController::class, 'update'])->name('sugerencias.update');
     Route::patch('/sugerencias/{suggestion}/estado', [CartSuggestionController::class, 'toggle'])->name('sugerencias.toggle');
     Route::delete('/sugerencias/{suggestion}', [CartSuggestionController::class, 'destroy'])->name('sugerencias.destroy');
+    Route::get('/ofertas-carrito', [CartTierController::class, 'index'])->name('ofertas.index');
+    Route::post('/ofertas-carrito', [CartTierController::class, 'store'])->name('ofertas.store');
+    Route::put('/ofertas-carrito/{tier}', [CartTierController::class, 'update'])->name('ofertas.update');
+    Route::patch('/ofertas-carrito/{tier}/estado', [CartTierController::class, 'toggle'])->name('ofertas.toggle');
+    Route::delete('/ofertas-carrito/{tier}', [CartTierController::class, 'destroy'])->name('ofertas.destroy');
     Route::get('/promociones', [PromocionController::class, 'index'])->name('promociones.index');
     Route::get('/promociones/nueva', [PromocionController::class, 'create'])->name('promociones.create');
     Route::post('/promociones', [PromocionController::class, 'store'])->name('promociones.store');
@@ -140,7 +153,13 @@ Route::middleware('jwt.auth')->group(function () {
     Route::put('/promociones/{promocion}', [PromocionController::class, 'update'])->name('promociones.update');
     Route::patch('/promociones/{promocion}/estado', [PromocionController::class, 'toggle'])->name('promociones.toggle');
     Route::delete('/promociones/{promocion}', [PromocionController::class, 'destroy'])->name('promociones.destroy');
-    Route::get('/arma-tu-outfit', [ComboController::class, 'outfits'])->name('outfits.index');
+    // Tienda online (App\Support\StorePages): portadas de las marcas y looks de «Arma tu outfit», sección por sección.
+    Route::get('/portadas/{brand?}', [StorePageController::class, 'portadas'])->whereIn('brand', ['os', 'girls', 'bravos'])->name('portadas.edit');
+    Route::get('/arma-tu-outfit/{line?}', [StorePageController::class, 'outfit'])->whereIn('line', ['hombre', 'girls', 'bravos'])->name('outfits.index');
+    Route::put('/paginas/{page}', [StorePageController::class, 'update'])->name('paginas.update');
+    Route::post('/paginas/{page}/restaurar', [StorePageController::class, 'reset'])->name('paginas.reset');
+    // Combos de «outfit» y flyer del armador anterior (la página ya no los muestra; quedan por compatibilidad).
+    Route::get('/arma-tu-outfit-combos', [ComboController::class, 'outfits'])->name('outfits.combos');
     Route::post('/arma-tu-outfit/flyer', [ComboController::class, 'updateFlyer'])->name('outfits.flyer');
     Route::put('/arma-tu-outfit/marcas', [ComboController::class, 'updateOutfitBrands'])->name('outfits.brands');
     Route::get('/contenido-tienda', [SiteContentController::class, 'edit'])->name('contenido.edit');

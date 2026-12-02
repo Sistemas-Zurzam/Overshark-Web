@@ -139,7 +139,9 @@ Route::post('/carrito', function (Request $request) {
 
     // La talla pudo agotarse en Zazu mientras la clienta tenía abierta la ficha.
     if (! $variant) {
-        return back()->withErrors(['cart' => 'Esa talla se acaba de agotar en este color. Elige otra opción.']);
+        return $request->expectsJson()
+            ? response()->json(['message' => 'Esa talla se acaba de agotar en este color. Elige otra opción.'], 422)
+            : back()->withErrors(['cart' => 'Esa talla se acaba de agotar en este color. Elige otra opción.']);
     }
 
     $before = SessionCart::quantityOf($variant->id);
@@ -147,9 +149,11 @@ Route::post('/carrito', function (Request $request) {
     $added = $after - $before;
 
     if ($added <= 0) {
-        return back()
-            ->withErrors(['cart' => "Ya tienes en tu carrito todas las unidades disponibles de esta prenda ({$after})."])
-            ->with('cart_open', true);
+        $message = "Ya tienes en tu carrito todas las unidades disponibles de esta prenda ({$after}).";
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 422)
+            : back()->withErrors(['cart' => $message])->with('cart_open', true);
     }
 
     $notice = $added < (int) $validated['qty']
@@ -160,6 +164,15 @@ Route::post('/carrito', function (Request $request) {
         'value' => (float) $variant->price * $added,
         'items' => [['id' => $variant->id, 'name' => $variant->name, 'price' => (float) $variant->price, 'quantity' => $added]],
     ]);
+
+    // Hoja rápida (catálogo y carrito): se agrega sin salir de la página; responde el aviso y el estado de la barra de pedido.
+    if ($request->expectsJson()) {
+        return response()->json([
+            'message' => \App\Support\ProductName::title($variant->name).' agregado a tu pedido',
+            'notice' => $notice,
+            'cart' => \App\Support\CartPricing::bar(),
+        ]);
+    }
 
     if ($request->boolean('checkout')) {
         return redirect()->route('web.cart.index')->with('cart_notice', $notice);
@@ -241,6 +254,53 @@ Route::patch('/carrito/{variantId}', function (Request $request, int $variantId)
     return back()->with('cart_open', ! $request->boolean('stay'));
 })->name('web.cart.update');
 
+// Cambiar color o talla de una línea del carrito (selectores del diseño «06 · Carrito»): se cambia por la variante de ese
+// color y talla, con la misma cantidad (sin pasar su stock) y en el mismo lugar de la lista.
+Route::patch('/carrito/{variantId}/variante', function (Request $request, int $variantId) {
+    $validated = $request->validate([
+        'color' => ['required', 'string', 'max:255'],
+        'talla' => ['required', 'string', 'max:255'],
+    ]);
+    $items = session('cart.items', []);
+    $key = (string) $variantId;
+    abort_if(! isset($items[$key]), 404);
+
+    $current = Producto::query()->findOrFail($variantId);
+    $variant = Producto::query()
+        ->where('name', $current->name)
+        ->when($current->zazu_company_id !== null, fn ($query) => $query->where('zazu_company_id', $current->zazu_company_id))
+        ->where('color', $validated['color'])
+        ->where('talla', $validated['talla'])
+        ->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+        ->first();
+
+    if (! $variant) {
+        return back()->withErrors(['cart' => 'Esa combinación de color y talla no tiene stock. Elige otra.']);
+    }
+    if ($variant->id === $current->id) {
+        return back();
+    }
+
+    $qty = (int) $items[$key]['qty'];
+    $product = Producto::query()->find($items[$key]['producto_id'] ?? 0) ?? $variant;
+    $order = array_keys($items);
+    unset($items[$key]);
+    session(['cart.items' => $items]);
+    $after = SessionCart::addVariant($variant, $qty, $product);
+    // Misma posición en la lista que la línea original.
+    $updated = session('cart.items', []);
+    $ordered = [];
+    foreach ($order as $itemKey) {
+        $itemKey = (string) $itemKey === $key ? (string) $variant->id : (string) $itemKey;
+        if (isset($updated[$itemKey])) {
+            $ordered[$itemKey] = $updated[$itemKey];
+        }
+    }
+    session(['cart.items' => $ordered + $updated]);
+
+    return back()->with('cart_notice', $after < $qty ? "Solo quedaban {$after} unidades en ese color y talla." : null);
+})->name('web.cart.variant');
+
 Route::delete('/carrito/{variantId}', function (Request $request, int $variantId) {
     $items = session('cart.items', []);
     unset($items[(string) $variantId]);
@@ -296,10 +356,20 @@ Route::get('/checkout/datos-personales', function () {
 })->name('web.checkout.personal');
 
 Route::post('/checkout/datos-personales', function (Request $request) {
+    // «Nombre completo» (Figma «07 · Datos y entrega»): se separa en nombres y apellidos para el pedido, el CRM y la boleta.
+    if ($request->filled('nombre_completo')) {
+        $words = preg_split('/\s+/u', trim((string) $request->input('nombre_completo'))) ?: [];
+        $request->merge(count($words) >= 2
+            ? ['nombres' => implode(' ', array_slice($words, 0, max(1, count($words) - 2))), 'apellidos' => implode(' ', array_slice($words, max(1, count($words) - 2)))]
+            : ['nombres' => $words[0] ?? '', 'apellidos' => '']);
+    }
     $validated = $request->validate([
-        'email' => ['required', 'email', 'max:255'],
+        // Correo opcional: sin él no hay correo de confirmación (todo llega por WhatsApp).
+        'email' => ['nullable', 'email', 'max:255'],
+        'nombre_completo' => ['nullable', 'string', 'max:200'],
         'nombres' => ['required', 'string', 'max:120'],
         'apellidos' => ['required', 'string', 'max:120'],
+        'whatsapp_optin' => ['nullable', 'boolean'],
         'phone' => ['required', 'regex:/^9\d{8}$/'],
         'doc_type' => ['required', 'in:DNI,CE'],
         'doc_number' => ['required', 'string', 'max:12', \App\Support\DocumentNumber::rule($request->input('doc_type'))],
@@ -319,10 +389,9 @@ Route::post('/checkout/datos-personales', function (Request $request) {
         'ruc' => ['required_if:invoice,factura', 'nullable', 'regex:/^(10|20)\d{9}$/'],
         'razon_social' => ['required_if:invoice,factura', 'nullable', 'string', 'max:255'],
     ], [
-        'email.required' => 'Ingresa tu correo.',
         'email.email' => 'Revisa tu correo.',
-        'nombres.required' => 'Ingresa tus nombres.',
-        'apellidos.required' => 'Ingresa tus apellidos.',
+        'nombres.required' => 'Escribe tu nombre y apellido.',
+        'apellidos.required' => 'Escribe tu nombre y apellido.',
         'phone.required' => 'Ingresa tu celular.',
         'phone.regex' => 'Ingresa un celular de 9 dígitos que empiece con 9.',
         'doc_number.required' => 'Ingresa tu número de documento.',
@@ -354,7 +423,8 @@ Route::post('/checkout/datos-personales', function (Request $request) {
         AccountCheckout::saveAddress($account, $validated, $request->input('address_alias'));
     }
 
-    session(['checkout.customer' => Arr::except($validated, ['save_address', 'address_alias'])]);
+    $validated['whatsapp_optin'] = $request->boolean('whatsapp_optin');
+    session(['checkout.customer' => Arr::except($validated, ['save_address', 'address_alias', 'nombre_completo'])]);
 
     return redirect()->route('web.checkout.payment');
 })->name('web.checkout.personal.store');
@@ -390,6 +460,9 @@ Route::get('/checkout/pago', function () {
         'shippingDateLabel' => Checkout::shippingDateLabel(Checkout::shippingDate($customer['delivery'] ?? null)),
         'simulating' => PaymentSimulator::enabled(),
         'methods' => Checkout::paymentMethods(),
+        // «¿Cuánto pagas ahora?» y «Método de pago» (Figma «08 · Pago»).
+        'payNow' => Checkout::payNowOptions($customer['delivery'] ?? null, $summary['total']),
+        'onlineMethods' => Checkout::onlineMethods(),
         'token' => session('checkout.token'),
         'receiptPath' => session('checkout.payment_receipt_path'),
     ]);
@@ -399,17 +472,30 @@ Route::post('/checkout/pedido', function (Request $request) {
     $methods = Checkout::availableMethods(); // los "Muy pronto" no se pueden elegir
     $online = Checkout::onlineMethods();
     $deposit = Checkout::depositAmount(session('checkout.customer.delivery'), Checkout::summary()['total']);
+
+    // «¿Cuánto pagas ahora?» (Figma «08 · Pago»): completo = el medio elegido; adelanto = contraentrega con el adelanto
+    // pagado con ese medio; contraentrega = nada ahora (solo si la entrega lo permite, Checkout::payNowOptions).
+    $payNow = $request->input('pay_now');
+    if (in_array($payNow, [Checkout::PAY_DEPOSIT, Checkout::PAY_COD], true)) {
+        $allowed = Checkout::payNowOptions(session('checkout.customer.delivery'), Checkout::summary()['total']);
+        if (! isset($allowed[$payNow])) {
+            return back()->withErrors(['method' => 'Esa forma de pago no está disponible para tu entrega. Elige otra.']);
+        }
+        $request->merge(['deposit_method' => $payNow === Checkout::PAY_DEPOSIT ? $request->input('method') : null, 'method' => Checkout::CASH_ON_DELIVERY]);
+    }
+    $codWithoutDeposit = $payNow === Checkout::PAY_COD;
+
     $validated = $request->validate([
         'method' => ['required', 'in:'.$methods->pluck('id')->implode(',')],
-        // Contraentrega con separo: con qué se paga el separo ahora (tarjeta o Yape/Plin).
-        'deposit_method' => [Rule::requiredIf(fn () => $request->input('method') === Checkout::CASH_ON_DELIVERY && $deposit > 0), 'nullable', 'in:'.$online->pluck('id')->implode(',')],
+        // Contraentrega con adelanto: con qué se paga el adelanto ahora (tarjeta, Mercado Pago, Yape/Plin o transferencia).
+        'deposit_method' => [Rule::requiredIf(fn () => $request->input('method') === Checkout::CASH_ON_DELIVERY && $deposit > 0 && ! $codWithoutDeposit), 'nullable', 'in:'.$online->pluck('id')->implode(',')],
         'token' => ['required', 'string', 'size:40'],
         'terms' => ['accepted'],
         // Total que la clienta vio en la pantalla de pago: el pedido solo se crea por ese importe.
         'expected_total' => ['required', 'numeric', 'min:0'],
     ], [
         'method.required' => 'Elige cómo vas a pagar.',
-        'deposit_method.required' => 'Elige cómo pagarás el separo.',
+        'deposit_method.required' => 'Elige cómo pagarás el adelanto.',
         'terms.accepted' => 'Acepta los Términos y condiciones y la Política de privacidad para continuar.',
     ]);
 
@@ -431,12 +517,16 @@ Route::post('/checkout/pedido', function (Request $request) {
 
     $method = $methods->firstWhere('id', $validated['method']);
     $isCod = $method['id'] === Checkout::CASH_ON_DELIVERY;
-    // Medio con el que se paga en línea: el elegido, o el del separo en contraentrega (sin separo: nada).
-    $payWith = $isCod ? ($deposit > 0 ? $online->firstWhere('id', $validated['deposit_method'] ?? null) : null) : $method;
+    // Medio con el que se paga en línea: el elegido, o el del adelanto en contraentrega (sin adelanto: nada).
+    $payWith = $isCod ? ($deposit > 0 && ! $codWithoutDeposit ? $online->firstWhere('id', $validated['deposit_method'] ?? null) : null) : $method;
 
+    // Yape/Plin o transferencia ya no piden la captura antes del pedido: se paga en la pantalla del QR y se avisa «Ya pagué».
     $receipt = session('checkout.payment_receipt_path');
-    if (($payWith['receipt'] ?? false) && ! $receipt) {
-        return back()->withInput()->withErrors(['receipt' => $isCod ? 'Sube la captura del pago de tu separo para confirmar el pedido.' : 'Sube la captura de tu pago para confirmar el pedido.']);
+    $byWallet = ($payWith['kind'] ?? null) === 'wallet';
+
+    // La pasarela de tarjeta (Izipay) pide el correo de la clienta.
+    if (($payWith['kind'] ?? null) === 'card' && blank($customer['email'] ?? null) && ! PaymentSimulator::enabled()) {
+        return back()->withErrors(['method' => 'Para pagar con tarjeta necesitamos tu correo. Agrégalo en «Tus datos» o elige otro medio de pago.']);
     }
 
     // Izipay y Mercado Pago con Public Key abren su formulario de tarjeta en el siguiente paso; Mercado Pago sin Public
@@ -463,7 +553,7 @@ Route::post('/checkout/pedido', function (Request $request) {
     }
 
     // El pedido se crea antes de pagar: así nunca queda un cobro sin pedido.
-    $order = Checkout::place($customer, $method, $payWith, ($payWith['receipt'] ?? false) ? $receipt : null, $validated['token'], $cart['lines'], auth('customer')->id());
+    $order = Checkout::place($customer, $method, $payWith, ($payWith['receipt'] ?? false) ? $receipt : null, $validated['token'], $cart['lines'], auth('customer')->id(), $cart['pricing']['adjustments'] ?? []);
 
     if ($order->wasRecentlyCreated) {
         if ($byCard) {
@@ -484,16 +574,21 @@ Route::post('/checkout/pedido', function (Request $request) {
             session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
             session()->push('checkout.orders', $order->id);
             return redirect()->away($preferenceUrl);
+        } elseif ($byWallet) {
+            // Yape/Plin o transferencia: QR o cuenta a la vista; la clienta avisa «Ya pagué» y el equipo confirma.
+            OrderPayments::awaitWalletPayment($order);
         } elseif (! $payWith) {
-            // Contraentrega sin nada que pagar en línea (recojo en almacén): pasa directo a preparación; se cobra al entregar.
+            // Contraentrega sin nada que pagar en línea: pasa directo a preparación; se cobra al entregar.
             OrderPayments::markCashOnDelivery($order);
         }
-        // Captura de Yape/Plin del admin: el panel ya no confirma pagos a mano (Izipay confirma los pagos con tarjeta),
-        // así que ese pedido queda pendiente de pago hasta que su medio tenga confirmación automática.
     }
 
     session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
     session()->push('checkout.orders', $order->id);
+
+    if ($byWallet && $order->wasRecentlyCreated) {
+        return redirect()->route('web.checkout.qr', $order);
+    }
 
     return ($byCard || $byMercadoPagoForm) && $order->wasRecentlyCreated
         ? redirect()->route('web.checkout.pay', $order)
@@ -554,6 +649,31 @@ Route::post('/webhooks/mercadopago', function (Request $request, MercadoPagoGate
     return response()->json(['received' => true]);
 })->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])->middleware('throttle:120,1')->name('web.payments.mercadopago.webhook');
 
+// 09 · Pago con QR: Yape/Plin (QR del medio de pago) o transferencia (cuenta), con el monto, la referencia del pedido y
+// cuánto falta para que venza la reserva. «Ya pagué» lo deja en verificación para el equipo.
+Route::get('/checkout/pedido/{order}/qr', function (Order $order) {
+    $ownsOrder = auth('customer')->check() && $order->customer_account_id === auth('customer')->id();
+    abort_unless($ownsOrder || in_array($order->id, session('checkout.orders', []), true), 404);
+
+    if ($order->load('statusOrder')->statusName() !== Checkout::STATUS_AWAITING_QR) {
+        return redirect()->route('web.checkout.done', $order);
+    }
+
+    return view('web.checkout.qr', [
+        'order' => $order,
+        'method' => $order->metodo_pago_id ? \App\Models\Admin\MetodoPago::query()->find($order->metodo_pago_id) : null,
+        'whatsappUrl' => \App\Models\BrandSetting::current()->whatsappUrl(),
+    ]);
+})->name('web.checkout.qr');
+
+Route::post('/checkout/pedido/{order}/ya-pague', function (Order $order) {
+    $ownsOrder = auth('customer')->check() && $order->customer_account_id === auth('customer')->id();
+    abort_unless($ownsOrder || in_array($order->id, session('checkout.orders', []), true), 404);
+    OrderPayments::reportWalletPayment($order);
+
+    return redirect()->route('web.checkout.done', $order);
+})->middleware('throttle:10,1')->name('web.checkout.reported');
+
 // Estado del pedido (pendiente o confirmado): solo lo ve quien lo hizo, desde su sesión.
 Route::get('/checkout/pedido/{order}', function (Request $request, Order $order, MercadoPagoGateway $mercadoPago) {
     // Lo ve quien lo hizo desde esta sesión o la cuenta dueña del pedido (nunca otra cuenta ni otro invitado).
@@ -594,6 +714,7 @@ Route::get('/checkout/pedido/{order}', function (Request $request, Order $order,
         'paid' => $order->statusOrder?->name === Checkout::STATUS_PAID,
         'depositPaid' => $order->statusOrder?->name === Checkout::STATUS_DEPOSIT_PAID,
         'awaitingPayment' => $order->statusOrder?->name === Checkout::STATUS_AWAITING_QR,
+        'verifying' => $order->statusOrder?->name === Checkout::STATUS_VERIFYING,
         'cancelled' => $order->statusOrder?->name === Checkout::STATUS_CANCELLED,
     ]);
 })->name('web.checkout.done');
@@ -820,15 +941,17 @@ Route::get('/combos', function (Request $request) {
     ]);
 })->name('web.combos.index');
 
-// Arma tu outfit: combos de outfit (modalidad "Outfit" en Admin → Combos).
-Route::get('/arma-tu-outfit', function (\App\Support\OutfitBuilder $builder) {
-    $line = session('storefront.line') === 'mujer' ? 'mujer' : 'hombre';
+// Arma tu outfit (prototipo «overshark-web-completa»): looks de cuerpo entero de la línea elegida (hombre o Girls) con
+// prendas reales que se compran sueltas (App\Support\OutfitLooks, web/outfit-proto.blade.php).
+Route::get('/arma-tu-outfit', function (Request $request) {
+    if (in_array($request->query('linea'), ['hombre', 'mujer'], true)) {
+        session(['storefront.line' => $request->query('linea')]);
+    }
+    $girls = session('storefront.line') === 'mujer';
 
-    return view('web.outfit', [
-        'combos' => $builder->combos(),
-        // Constructor libre: la clienta elige cualquier prenda de la tienda (también de Bravos), no un combo armado.
-        'catalog' => \App\Support\OutfitCatalog::models(null, $line, \App\Support\OutfitSettings::brands()),
-        'categories' => collect(\App\Support\StorefrontCategories::all($line))->map(fn (array $category) => $category['label'])->all(),
+    return view('web.outfit-proto', [
+        'looks' => \App\Support\OutfitLooks::for($girls ? 'girls' : 'hombre'),
+        'theme' => $girls ? 'girls' : 'os',
     ]);
 })->name('web.outfit');
 
@@ -859,9 +982,10 @@ Route::get('/libro-de-reclamaciones/constancia', [LibroReclamacionController::cl
 Route::get('/marcas/bravos/arma-tu-outfit', function () {
     $brand = Brand::query()->active()->where('slug', 'bravos')->firstOrFail();
 
-    return view('web.bravos-outfit', [
+    return view('web.outfit-proto', [
         'brandPage' => $brand,
-        'steps' => \App\Support\BravosOutfit::steps($brand),
+        'looks' => \App\Support\OutfitLooks::for('bravos'),
+        'theme' => 'bravos',
     ]);
 })->name('web.bravos.outfit');
 
@@ -909,6 +1033,50 @@ Route::get('/marcas/{brand:slug}', function (Brand $brand) {
         'products' => $products,
     ]);
 })->name('web.brands.show');
+
+// Hoja rápida «Agregar» (diseño «04 · Hoja rápida de talla y color»): colores con su foto, tallas con stock por color,
+// precio y el combo que se arma con esta prenda. La usan el catálogo, el carrito y las ofertas cruzadas.
+Route::get('/productos/{producto}/rapido', function (Producto $producto) {
+    $variants = Producto::query()
+        ->where('name', $producto->name)
+        ->when($producto->zazu_company_id !== null, fn ($query) => $query->where('zazu_company_id', $producto->zazu_company_id))
+        ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->withColorPhoto()
+        ->get();
+    abort_if($variants->isEmpty(), 404);
+
+    $galleries = ProductoColorImage::query()->where('product_name', $producto->name)->get()->keyBy('color');
+    $sizeRank = fn (string $size) => array_search(mb_strtoupper($size), ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], true) ?: (is_numeric($size) ? 100 + (int) $size : 99);
+    $sizes = $variants->pluck('talla')->filter()->unique()->sortBy($sizeRank)->values();
+    $colors = $variants->whereNotNull('color')->groupBy('color')
+        ->sortByDesc(fn ($items, string $color) => [$galleries->has($color) ? 1 : 0, $items->sum('stock')])
+        ->map(fn ($items, string $color) => [
+            'name' => $color,
+            'label' => \App\Support\ProductName::title($color),
+            'hex' => \App\Support\GarmentSwatch::hex($color),
+            'image' => \App\Support\Thumb::url($galleries->get($color)?->imageUrls()[0] ?? null, 640) ?? $producto->imageUrl() ?? asset('images/default-hero-banner.png'),
+            'stock' => $items->mapWithKeys(fn (Producto $variant) => [(string) $variant->talla => (int) $variant->stock])->all(),
+        ])->values();
+
+    $name = mb_strtoupper(trim($producto->name));
+    $combo = collect(\App\Support\CartPricing::autoCombos())->first(fn (array $combo) => in_array($name, $combo['pool'], true));
+    $company = mb_strtoupper((string) $producto->empresa_nombre);
+    $category = \App\Support\StorefrontCategories::slugFor($producto->name);
+
+    return response()->json([
+        'id' => $producto->id,
+        'name' => \App\Support\ProductName::title($producto->name),
+        'brand' => GirlsHome::isGirls($producto->name, $producto->marca) ? 'Overshark Girls' : (str_contains($company, 'BRAVO') ? 'Bravos' : 'Overshark'),
+        'category' => $category ? \App\Support\StorefrontCategories::label($category) : null,
+        'price' => 'S/ '.number_format((float) $variants->map(fn (Producto $variant) => Promotions::priceFor($variant))->min(), 2),
+        // Precio sin promoción (la ficha del perchero lo tacha cuando hay descuento).
+        'regular' => 'S/ '.number_format((float) $variants->min('price'), 2),
+        'combo' => $combo ? $combo['size'].' por '.\App\Support\SiteContent::money($combo['price']) : null,
+        'sizes' => $sizes,
+        'colors' => $colors,
+        'url' => route('web.products.show', $producto),
+        'action' => route('web.cart.store'),
+    ]);
+})->name('web.products.quick');
 
 Route::get('/productos/{producto}', function (Producto $producto) {
     $fallbackImage = asset('images/default-hero-banner.png');
@@ -962,7 +1130,7 @@ Route::get('/productos/{producto}', function (Producto $producto) {
         $recommendedProductsQuery
             ->groupBy('categoria_id', 'zazu_company_id', 'name')
             ->orderByDesc('total_stock')
-            ->limit(3)
+            ->limit(4)
             ->get(),
         $fallbackImage,
     );
@@ -1026,7 +1194,15 @@ Route::get('/buscar', function (Request $request) {
     // En Zazu la Baby Tee se llama "Baby Ty": la búsqueda acepta el nombre con el que se vende.
     $searchTerm = preg_replace('/\bbaby\s*tees?\b/iu', 'baby ty', $search);
     $marca = trim((string) $request->query('marca', ''));
-    $categoria = StorefrontCategories::find($request->query('categoria')) ? (string) $request->query('categoria') : '';
+    // «Todas las marcas» (chips del catálogo móvil, Figma 02): Overshark, Girls y Bravos juntos.
+    $allBrands = mb_strtolower($marca) === 'todas';
+    $marca = $allBrands ? '' : $marca;
+    // «Con promoción»: solo prendas que entran en un combo que se aplica solo en el carrito.
+    $promo = $request->boolean('promo');
+    $promoNames = $promo ? collect(\App\Support\CartPricing::autoCombos())->flatMap(fn (array $combo) => $combo['pool'])->unique()->values()->all() : [];
+    // Bravos (poleras y pantalones) usa las categorías de la línea hombre aunque la sesión esté en mujer.
+    $categoryLine = mb_strtoupper($marca) === 'BRAVOS' ? 'hombre' : null;
+    $categoria = StorefrontCategories::find($request->query('categoria'), $categoryLine) ? (string) $request->query('categoria') : '';
     $orden = in_array($request->query('orden'), ['novedades', 'populares', 'precio-asc', 'precio-desc'], true) ? (string) $request->query('orden') : '';
     $line = session('storefront.line') === 'mujer' ? 'mujer' : 'hombre';
 
@@ -1035,9 +1211,10 @@ Route::get('/buscar', function (Request $request) {
         ->where('price', '>', 0)
         ->where('stock', '>', 0)->withColorPhoto()
         ->when($marca !== '', fn ($query) => $query->ofBrand($marca))
-        ->when($marca === '' && $line === 'mujer', fn ($query) => GirlsHome::onlyGirls($query))
+        ->when($marca === '' && ! $allBrands && $line === 'mujer', fn ($query) => GirlsHome::onlyGirls($query))
         // La línea Hombre es Overshark: sin Girls ni Bravos, que tienen su propia tienda. Una búsqueda concreta sí los encuentra.
-        ->when($marca === '' && $line === 'hombre' && $search === '', fn ($query) => GirlsHome::exceptGirls($query)->exceptBrand('BRAVOS'));
+        ->when($marca === '' && ! $allBrands && $line === 'hombre' && $search === '', fn ($query) => GirlsHome::exceptGirls($query)->exceptBrand('BRAVOS'))
+        ->when($promo, fn ($query) => $promoNames === [] ? $query->whereRaw('1 = 0') : $query->whereIn(\DB::raw('UPPER(TRIM(name))'), $promoNames));
 
     $sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
     $sizes = $available()->whereNotNull('talla')->distinct()->pluck('talla')
@@ -1069,10 +1246,10 @@ Route::get('/buscar', function (Request $request) {
         ->when($color !== '', fn ($query) => $query->whereRaw('UPPER(TRIM(color)) = ?', [$color]))
         ->when($min !== null, fn ($query) => $query->where('price', '>=', $min))
         ->when($max !== null, fn ($query) => $query->where('price', '<=', $max + 0.99))
-        ->when($withCategory && $categoria !== '', fn ($query) => StorefrontCategories::apply($query, $categoria));
+        ->when($withCategory && $categoria !== '', fn ($query) => StorefrontCategories::apply($query, $categoria, $categoryLine));
 
-    $categoryCounts = collect(StorefrontCategories::all())
-        ->map(fn (array $category, string $slug) => StorefrontCategories::apply($filtered(false), $slug)->distinct()->count('name'));
+    $categoryCounts = collect(StorefrontCategories::all($categoryLine))
+        ->map(fn (array $category, string $slug) => StorefrontCategories::apply($filtered(false), $slug, $categoryLine)->distinct()->count('name'));
 
     $products = $filtered(true)
         ->selectRaw('MIN(id) as id, zazu_company_id, MAX(empresa_nombre) as empresa_nombre, MAX(marca) as marca, name, SUM(stock) as total_stock, MIN(price) as min_price, MAX(imagen) as imagen, MIN(created_at) as first_seen_at')
@@ -1099,10 +1276,10 @@ Route::get('/buscar', function (Request $request) {
         });
     }
 
-    // La tienda de Bravos tiene su propio diseño (Figma "02 · Tienda Bravos · Todos").
+    // Las tres marcas usan la Tienda del prototipo «overshark-web-completa» (web/search.blade.php), cada una con su color.
     $bravosBrand = mb_strtoupper($marca) === 'BRAVOS' ? Brand::query()->active()->where('slug', 'bravos')->first() : null;
 
-    return view($bravosBrand ? 'web.search-bravos' : 'web.search', [
+    return view('web.search', [
         'bravosBrand' => $bravosBrand,
         'allCount' => $bravosBrand ? $filtered(false)->distinct()->count('name') : null,
         'products' => $products,
@@ -1110,7 +1287,9 @@ Route::get('/buscar', function (Request $request) {
         'marca' => $marca,
         'categoria' => $categoria,
         'orden' => $orden,
-        'filters' => array_filter(['q' => $search, 'marca' => $marca, 'categoria' => $categoria, 'talla' => $talla, 'color' => $color, 'min' => $min, 'max' => $max, 'orden' => $orden], fn ($value) => $value !== null && $value !== ''),
+        'allBrands' => $allBrands,
+        'promo' => $promo,
+        'filters' => array_filter(['q' => $search, 'marca' => $allBrands ? 'todas' : $marca, 'promo' => $promo ? 1 : null, 'categoria' => $categoria, 'talla' => $talla, 'color' => $color, 'min' => $min, 'max' => $max, 'orden' => $orden], fn ($value) => $value !== null && $value !== ''),
         'categoryCounts' => $categoryCounts,
         'sizes' => $sizes,
         'colors' => $colors,
