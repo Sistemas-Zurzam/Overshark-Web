@@ -34,7 +34,7 @@
         <a class="gl-nav__link" href="{{ $catalogUrl }}" @if (request()->routeIs('web.girls.products')) aria-current="page" @endif>Productos</a>
         <a class="gl-nav__link" href="{{ $onGirlsHome ? '' : route('web.home', ['linea' => 'mujer']) }}#nosotros">Nosotros</a>
     </nav>
-    <a class="gl-brand" href="{{ route('web.explore') }}" aria-label="Overshark Girls, cambiar de colección">
+    <a class="gl-brand" href="{{ route('web.home', ['linea' => 'mujer']) }}" aria-label="Overshark Girls, inicio">
         <img src="{{ asset('images/girls/logo-girls.png') }}" alt="" width="160" height="46">
     </a>
     <div class="gl-tools">

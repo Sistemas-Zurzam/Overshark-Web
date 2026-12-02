@@ -1330,7 +1330,7 @@ Route::get('/mujer/productos', function (Request $request) {
     ]);
 })->name('web.girls.products');
 
-Route::get('/explorar', fn () => view('web.explore'))->name('web.explore');
+Route::get('/explorar', fn () => redirect()->route('web.home', ['linea' => 'hombre']))->name('web.explore');
 
 Route::get('/', function (Request $request) {
     $storeLines = ['hombre', 'mujer'];
@@ -1342,7 +1342,8 @@ Route::get('/', function (Request $request) {
     $storeLine = session('storefront.line');
 
     if (! in_array($storeLine, $storeLines, true)) {
-        return view('web.explore');
+        $storeLine = 'hombre';
+        session(['storefront.line' => $storeLine]);
     }
 
     // "Los más vendidos": mismo orden que Tienda → populares (más stock movido primero), de la línea elegida.

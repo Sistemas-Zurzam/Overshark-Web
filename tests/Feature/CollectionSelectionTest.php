@@ -10,14 +10,13 @@ class CollectionSelectionTest extends TestCase
     use \Tests\Concerns\GivesProductsColorPhotos;
     use RefreshDatabase;
 
-    public function test_first_visit_shows_the_collection_selector(): void
+    public function test_first_visit_opens_the_mens_store(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('¿Qué quieres explorar?')
-            ->assertSee(route('web.home', ['linea' => 'hombre']), false)
-            ->assertSee(route('web.home', ['linea' => 'mujer']), false)
-            ->assertSee('Envíos a todo el Perú')
+            ->assertSessionHas('storefront.line', 'hombre')
+            ->assertSee('data-theme="os"', false)
+            ->assertDontSee('¿Qué quieres explorar?')
             ->assertDontSee('Compras en vivo')
             ->assertDontSee('Asesoría personalizada');
     }
@@ -77,20 +76,19 @@ class CollectionSelectionTest extends TestCase
             ->assertDontSee('Clásico Waffle');
     }
 
-    public function test_unknown_line_still_shows_the_selector(): void
+    public function test_unknown_line_opens_the_mens_store(): void
     {
         $this->get('/?linea=ninos')
             ->assertOk()
-            ->assertSee('¿Qué quieres explorar?')
-            ->assertSessionMissing('storefront.line');
+            ->assertDontSee('¿Qué quieres explorar?')
+            ->assertSessionHas('storefront.line', 'hombre');
     }
 
-    public function test_selector_stays_available_after_choosing(): void
+    public function test_old_selector_link_redirects_to_the_mens_store(): void
     {
         $this->withSession(['storefront.line' => 'hombre'])
             ->get(route('web.explore'))
-            ->assertOk()
-            ->assertSee('¿Qué quieres explorar?');
+            ->assertRedirect(route('web.home', ['linea' => 'hombre']));
     }
 
     public function test_outfit_builder_lists_outfit_combos_with_their_garments(): void
