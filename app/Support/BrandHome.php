@@ -139,7 +139,8 @@ class BrandHome
         return ProductCards::make(
             Producto::query()
                 ->selectRaw('MIN(id) as id, zazu_company_id, MAX(empresa_nombre) as empresa_nombre, MAX(marca) as marca, name, SUM(stock) as total_stock, MIN(price) as min_price, MAX(imagen) as imagen')
-                ->whereIn('name', $names)->where('price', '>', 0)
+                ->whereIn('name', $names)->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+                ->whereNotNull('color')->whereNotNull('talla')
                 ->groupBy('zazu_company_id', 'name')
                 ->get(),
             asset('images/default-hero-banner.png'),

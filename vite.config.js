@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/outfit-builder.js', 'resources/js/outfit-free.js','resources/js/bravos-outfit.js', 'resources/js/checkout.js', 'resources/js/combo-builder.js', 'resources/js/nosotros.js', 'resources/css/explore.css', 'resources/js/explore.js', 'resources/css/girls.css', 'resources/js/girls.js', 'resources/js/admin-datetime.js', 'resources/css/landing-hombre.css', 'resources/js/landing-hombre.js', 'resources/css/brand-home.css', 'resources/js/brand-home.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/outfit-builder.js', 'resources/js/outfit-free.js', 'resources/js/outfit-proto.js', 'resources/js/bravos-outfit.js', 'resources/js/checkout.js', 'resources/js/combo-builder.js', 'resources/js/nosotros.js', 'resources/css/explore.css', 'resources/js/explore.js', 'resources/css/girls.css', 'resources/js/girls.js', 'resources/js/admin-datetime.js', 'resources/css/landing-hombre.css', 'resources/js/landing-hombre.js', 'resources/css/brand-home.css', 'resources/js/brand-home.js'],
             refresh: true,
         }),
         tailwindcss(),

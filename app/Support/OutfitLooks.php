@@ -60,7 +60,8 @@ class OutfitLooks
     /** Colores (con su muestra) y tallas con stock (id de variante) de una prenda, con su precio y promoción. */
     private static function garment(string $name): ?array
     {
-        $variants = Producto::query()->where('name', $name)->inStore()->where('price', '>', 0)->where('stock', '>', 0)->get();
+        $variants = Producto::query()->where('name', $name)->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+            ->whereNotNull('color')->whereNotNull('talla')->get();
         if ($variants->isEmpty()) {
             return null;
         }
@@ -69,9 +70,13 @@ class OutfitLooks
             Producto::query()
                 ->selectRaw('MIN(id) as id, zazu_company_id, MAX(empresa_nombre) as empresa_nombre, MAX(marca) as marca, name, SUM(stock) as total_stock, MIN(price) as min_price, MAX(imagen) as imagen')
                 ->where('name', $name)->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+                ->whereNotNull('color')->whereNotNull('talla')
                 ->groupBy('zazu_company_id', 'name')->get(),
             asset('images/default-hero-banner.png'),
         )->sortByDesc('total_stock')->first();
+        if (! $card) {
+            return null;
+        }
         // Categoría de la línea a la que pertenece (Girls usa baby tees y tops; los pantalones son de la línea hombre).
         $line = GirlsHome::isGirls($name, null) ? 'mujer' : 'hombre';
         $slug = StorefrontCategories::slugFor($name, null, $line);

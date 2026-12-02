@@ -70,14 +70,38 @@ document.querySelectorAll('[data-os-rack]').forEach((rack) => {
 const rackDialog = document.querySelector('[data-rack-dialog]');
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const rackRequests = new Map();
+const rackProduct = (id) => {
+    if (!rackRequests.has(id)) {
+        rackRequests.set(id, fetch(`/productos/${id}/rapido`, { headers: { Accept: 'application/json' } })
+            .then((response) => {
+                if (!response.ok) throw new Error('Producto no disponible');
+                return response.json();
+            }).catch((error) => {
+                rackRequests.delete(id);
+                throw error;
+            }));
+    }
+    return rackRequests.get(id);
+};
+let rackOpening = 0;
 
 const openRackInfo = async (garment, trigger) => {
-    const response = await fetch(`/productos/${garment.id}/rapido`, { headers: { Accept: 'application/json' } });
-    if (!response.ok) {
-        window.location.href = `/productos/${garment.id}`;
+    const opening = ++rackOpening;
+    rackDialog.innerHTML = `<div class="rack-info-media"><img src="${esc(garment.photo)}" alt="" width="320" height="340"></div><div class="rack-info-body"><h2 id="rack-info-title">${esc(garment.name)}</h2><p role="status">Cargando colores y tallas…</p><button type="button" data-rack-close>Cerrar</button></div>`;
+    rackDialog.querySelector('[data-rack-close]').addEventListener('click', () => rackDialog.close());
+    if (!rackDialog.open) rackDialog.showModal();
+    let product;
+    try {
+        product = await rackProduct(garment.id);
+    } catch {
+        if (opening === rackOpening && rackDialog.open) {
+            rackDialog.querySelector('.rack-info-body').innerHTML = `<h2 id="rack-info-title">${esc(garment.name)}</h2><p role="alert">Esta prenda no está disponible por ahora.</p><button type="button" data-rack-close>Cerrar</button>`;
+            rackDialog.querySelector('[data-rack-close]').addEventListener('click', () => rackDialog.close());
+        }
         return;
     }
-    const product = await response.json();
+    if (opening !== rackOpening || !rackDialog.open) return;
     const discounted = product.regular && product.regular !== product.price;
     const preferred = product.colors.find((color) => color.name.toUpperCase().startsWith(garment.color)) ?? product.colors[0];
 
@@ -175,9 +199,13 @@ const openRackInfo = async (garment, trigger) => {
 };
 
 if (rackDialog) {
+    rackDialog.addEventListener('close', () => { rackOpening++; });
     rackDialog.addEventListener('click', (event) => { if (event.target === rackDialog) rackDialog.close(); });
     document.querySelectorAll('[data-rack-info]').forEach((piece) => {
         piece.addEventListener('click', () => openRackInfo(JSON.parse(piece.dataset.rackInfo), piece));
+        piece.addEventListener('pointerenter', (event) => {
+            if (event.pointerType === 'mouse') rackProduct(JSON.parse(piece.dataset.rackInfo).id).catch(() => {});
+        }, { once: true });
     });
 }
 
