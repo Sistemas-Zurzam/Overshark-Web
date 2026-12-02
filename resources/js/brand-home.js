@@ -171,12 +171,15 @@ const openRackInfo = async (garment, trigger) => {
             return;
         }
         const submit = form.querySelector('[type="submit"]');
+        const submitLabel = submit.textContent;
         submit.disabled = true;
+        submit.textContent = 'Agregando…';
         const body = new FormData();
         body.append('producto_id', product.id);
         body.append('color', form.elements['rack-color'].value);
         body.append('talla', size);
         body.append('qty', qty);
+        body.append('fast', '1');
         try {
             const added = await fetch(product.action, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf } });
             const data = await added.json();
@@ -187,9 +190,14 @@ const openRackInfo = async (garment, trigger) => {
             }
             rackDialog.close();
             window.osShop?.showToast(data.message);
-            window.osShop?.updateCart(data.cart);
+            if (data.cart) window.osShop?.updateCart(data.cart);
+            else window.osShop?.refreshCart();
+        } catch {
+            error.textContent = 'No pudimos conectar con la tienda. Inténtalo de nuevo.';
+            error.hidden = false;
         } finally {
             submit.disabled = false;
+            submit.textContent = submitLabel;
         }
     });
     rackDialog.querySelector('[data-rack-close]').addEventListener('click', () => rackDialog.close());

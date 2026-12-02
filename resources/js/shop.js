@@ -37,6 +37,12 @@ const updateCart = (cart) => {
 
 // La ficha del perchero de las portadas (resources/js/brand-home.js) usa el mismo aviso y la misma actualización.
 window.osShop = { showToast, updateCart };
+window.osShop.refreshCart = async () => {
+    try {
+        const response = await fetch('/carrito/resumen', { headers: { Accept: 'application/json' } });
+        if (response.ok) updateCart(await response.json());
+    } catch { /* El carrito ya se guardó; la página mostrará el total al volver a cargar. */ }
+};
 
 if (modal) {
     const form = modal.querySelector('[data-quick-form]');
@@ -139,12 +145,15 @@ if (modal) {
             return;
         }
         const submit = $('[data-quick-submit]');
+        const submitLabel = submit.textContent;
         submit.disabled = true;
+        submit.textContent = 'Agregando…';
         const body = new FormData();
         body.append('producto_id', state.product.id);
         body.append('color', state.color);
         body.append('talla', state.size);
         body.append('qty', $('[data-quick-qty]').value);
+        body.append('fast', '1');
         try {
             const response = await fetch(state.product.action, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf } });
             const data = await response.json();
@@ -162,9 +171,14 @@ if (modal) {
                 return;
             }
             showToast(data.message);
-            updateCart(data.cart);
+            if (data.cart) updateCart(data.cart);
+            else window.osShop.refreshCart();
+        } catch {
+            error.textContent = 'No pudimos conectar con la tienda. Inténtalo de nuevo.';
+            error.hidden = false;
         } finally {
             submit.disabled = false;
+            submit.textContent = submitLabel;
         }
     });
 }

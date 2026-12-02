@@ -173,6 +173,21 @@ class CartPricingTest extends TestCase
         $this->assertSame('L', session('cart.items')[$keys[0]]['talla']);
     }
 
+    public function test_fast_modal_add_confirms_the_item_before_loading_the_discounted_summary(): void
+    {
+        $this->nineClassics();
+        $navy = $this->variant('CLASICO', 'AZUL MARINO', 17);
+
+        $this->postJson(route('web.cart.store'), [
+            'producto_id' => $navy->id, 'color' => 'AZUL MARINO', 'talla' => 'M', 'qty' => 9, 'fast' => 1,
+        ])->assertOk()->assertJsonPath('cart', null);
+
+        $this->assertSame(9, session('cart.items')[(string) $navy->id]['qty']);
+        $this->getJson(route('web.cart.summary'))->assertOk()
+            ->assertJsonPath('count', 9)
+            ->assertJsonPath('total_label', 'S/ 99.00');
+    }
+
     public function test_the_admin_configures_tiers_and_cross_brand_offers_by_category(): void
     {
         $this->withoutMiddleware(\App\Http\Middleware\AuthenticateJwt::class)->actingAs(\App\Models\User::factory()->create());

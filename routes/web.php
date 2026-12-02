@@ -170,7 +170,7 @@ Route::post('/carrito', function (Request $request) {
         return response()->json([
             'message' => \App\Support\ProductName::title($variant->name).' agregado a tu pedido',
             'notice' => $notice,
-            'cart' => \App\Support\CartPricing::bar(),
+            'cart' => $request->boolean('fast') ? null : \App\Support\CartPricing::bar(),
         ]);
     }
 
@@ -191,6 +191,8 @@ Route::post('/carrito', function (Request $request) {
         ->with('cart_notice', $notice)
         ->with($hasSuggestions ? 'cart_suggest' : 'cart_open', $hasSuggestions ? $producto->id : true);
 })->name('web.cart.store');
+
+Route::get('/carrito/resumen', fn () => response()->json(\App\Support\CartPricing::bar()))->name('web.cart.summary');
 
 // Look de "Arma tu outfit" de Bravos: agrega cada prenda elegida (color y talla) a su precio individual.
 Route::post('/carrito/look', function (Request $request) {
