@@ -8,7 +8,8 @@
  *  - salida: cuando se quiere ir del sitio; la clienta elige color y talla, con la mejor oferta.
  * La etapa del carrito (cross-selling) se configura en Admin → Sugerencias.
  *
- * Apagado por defecto: para probarlo en local, OFFERS_PILOT=true en el .env.
+ * Desde el panel (Admin → Ventas → Ofertas del checkout) se cambian la prenda, el %, quién elige la talla y si está
+ * activa. Estos valores son solo los iniciales, hasta que se guarde esa pantalla. Apagado por defecto (OFFERS_PILOT).
  */
 return [
     'pilot' => [

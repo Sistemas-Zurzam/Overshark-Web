@@ -109,10 +109,8 @@ class CrmSaleTest extends TestCase
     public function test_three_distinct_checkout_sales_are_sent_to_livex(): void
     {
         $home = $this->buy();
-        $pickup = $this->buy(
-            ['delivery' => 'almacen', 'distrito_id' => null, 'address' => ''],
-            place: ['method' => Checkout::CASH_ON_DELIVERY],
-        );
+        // El recojo en almacén se paga completo en el checkout.
+        $pickup = $this->buy(['delivery' => 'almacen', 'distrito_id' => null, 'address' => '']);
 
         $shalom = DB::table('courier')->insertGetId([
             'ter_id' => '902', 'lugar_over' => 'WANCHAQ - AV. SOL',
@@ -131,7 +129,7 @@ class CrmSaleTest extends TestCase
             array_map(fn ($request) => $request['external_reference'], $requests),
         );
         $this->assertSame(['delivery', 'recojo', 'agencia'], array_map(fn ($request) => $request['delivery']['type'], $requests));
-        $this->assertEquals([95, 0, 30], array_map(fn ($request) => $request['payments'][0]['amount'] ?? 0, $requests));
+        $this->assertEquals([95, 80, 30], array_map(fn ($request) => $request['payments'][0]['amount'] ?? 0, $requests));
         $this->assertSame(['NV-00014', 'NV-00015', 'NV-00016'], array_map(fn ($order) => $order->refresh()->nota_venta, [$home, $pickup, $agency]));
         foreach ([$home, $pickup, $agency] as $order) {
             $this->assertSame(OrderTask::DONE, $order->tasks()->where('task', 'crm_venta')->value('status'));
@@ -211,11 +209,12 @@ class CrmSaleTest extends TestCase
 
     public function test_warehouse_pickup_without_deposit_goes_as_recojo_with_nothing_paid(): void
     {
-        $this->buy(['delivery' => 'almacen', 'distrito_id' => null, 'address' => ''], place: ['method' => Checkout::CASH_ON_DELIVERY]);
+        // El recojo en almacén se paga completo: va como «recojo», sin envío y con el pago del total.
+        $this->buy(['delivery' => 'almacen', 'distrito_id' => null, 'address' => '']);
 
         [$request] = $this->crmRequests();
         $this->assertSame(['type' => 'recojo'], $request['delivery']);
-        $this->assertArrayNotHasKey('payments', $request->data());
+        $this->assertEquals(80, $request['payments'][0]['amount']);
         $this->assertEquals(0, $request['shipping_cost']);
     }
 

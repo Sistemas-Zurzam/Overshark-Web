@@ -27,7 +27,7 @@
     $deliveries = [
         'domicilio' => ['Lima · Delivery', 'Entrega a domicilio'],
         'agencia' => ['Provincia · Shalom', 'Agencia de destino (también en Lima)'],
-        'almacen' => ['Recojo en almacén', $pickupAddress !== '' ? 'Con tu documento · '.$pickupAddress : 'Con tu documento'],
+        'almacen' => ['Recojo en almacén', ($pickupAddress !== '' ? $pickupAddress.' · ' : '').'Pagas el total ahora y recoges con tu documento'],
     ];
 @endphp
 
@@ -175,7 +175,7 @@
                     @error('agency')<span class="os-form__error">{{ $message }}</span>@enderror
                 </div>
             </section>
-            <p class="text-[13px] text-[#5f5c57]">Si eliges Provincia se piden departamento, provincia y agencia Shalom. Si eliges Recojo no se pide dirección.</p>
+            <p class="text-[13px] text-[#5f5c57]">Si eliges Provincia se piden departamento, provincia y agencia Shalom. Si eliges Recojo no se pide dirección y pagas el total del pedido en el siguiente paso.</p>
 
             <fieldset class="flex flex-col gap-3">
                 <legend class="mb-3 text-[20px] font-extrabold uppercase">Comprobante</legend>

@@ -107,14 +107,22 @@ class OrderEmailTest extends TestCase
 
     public function test_warehouse_pickup_without_payment_sends_a_received_email(): void
     {
-        $order = $this->buy(['delivery' => 'almacen', 'distrito_id' => null, 'address' => ''], ['method' => Checkout::CASH_ON_DELIVERY]);
+        // Pedido sin pago en línea (contraentrega sin adelanto en delivery): correo de «Recibimos tu pedido».
+        $order = $this->buy([], ['pay_now' => Checkout::PAY_COD, 'method' => Checkout::CASH_ON_DELIVERY]);
 
         $mail = new OrderPaidMail($order->refresh());
         $mail->assertSeeInHtml('¡Recibimos tu pedido!');
-        $mail->assertSeeInHtml('Recojo en almacén');
-        $mail->assertSeeInHtml('listo para recoger');
         $mail->assertDontSeeInHtml('Pagado en línea');
         Mail::assertSentCount(1);
+    }
+
+    public function test_a_paid_warehouse_pickup_email_says_it_will_be_ready_to_pick_up(): void
+    {
+        $order = $this->buy(['delivery' => 'almacen', 'distrito_id' => null, 'address' => '']);
+
+        $mail = new OrderPaidMail($order->refresh());
+        $mail->assertSeeInHtml('Recojo en almacén');
+        $mail->assertSeeInHtml('listo para recoger');
     }
 
     public function test_the_email_goes_through_the_queue_and_checkout_does_not_wait_for_it(): void

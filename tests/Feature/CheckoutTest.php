@@ -241,16 +241,31 @@ class CheckoutTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('web.checkout.payment'));
 
-        $this->get(route('web.checkout.payment'))->assertOk()->assertSee('Recojo en almacén')->assertSee('Jr. Gamarra 100, La Victoria')->assertSee('Pagas al recoger en el almacén')->assertSee('S/ 80.00');
-        $this->post(route('web.checkout.place'), ['method' => Checkout::CASH_ON_DELIVERY, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => '80.00']);
+        // El recojo en almacén se paga completo: sin adelanto ni contraentrega.
+        $this->get(route('web.checkout.payment'))->assertOk()
+            ->assertSee('Recojo en almacén')->assertSee('Jr. Gamarra 100, La Victoria')->assertSee('S/ 80.00')
+            ->assertSee('El recojo en almacén se paga completo antes de recoger')
+            ->assertDontSee('Pagas al recoger en el almacén')
+            ->assertDontSee('value="'.Checkout::PAY_COD.'"', false)
+            ->assertDontSee('value="'.Checkout::PAY_DEPOSIT.'"', false);
+
+        // Aunque se envíe contraentrega a mano, no se crea el pedido.
+        $this->post(route('web.checkout.place'), ['method' => Checkout::CASH_ON_DELIVERY, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => '80.00'])
+            ->assertSessionHasErrors('method');
+        $this->post(route('web.checkout.place'), ['pay_now' => Checkout::PAY_COD, 'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => '80.00'])
+            ->assertSessionHasErrors('method');
+        $this->assertSame(0, Order::query()->count());
+
+        // Con pago completo (tarjeta) sí.
+        $this->post(route('web.checkout.place'), ['pay_now' => Checkout::PAY_FULL, 'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => '80.00']);
 
         $order = Order::query()->sole();
         $this->assertSame('almacen', $order->entrega);
         $this->assertSame('0.00', (string) $order->envio);
         $this->assertSame('80.00', (string) $order->precio_total);
         $this->assertNull($order->direccion);
-        $this->assertSame('0.00', (string) $order->separo); // recojo en almacén: se paga todo al recoger
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('listo para recoger');
+        $this->assertNull($order->separo);
+        $this->assertNotSame(Checkout::STATUS_COD, $order->statusOrder->name);
     }
 
     public function test_an_order_page_is_only_visible_to_its_buyer(): void

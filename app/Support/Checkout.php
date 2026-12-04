@@ -199,9 +199,11 @@ class Checkout
                 }
 
                 $needed = collect($item['selections'] ?? [])->countBy('variant_id');
+                // El remate de pack deja el margen de unidades sin vender en pack (App\Support\PackOffers).
+                $reserve = $combo->source_key === PackOffers::SOURCE ? PackOffers::margin() : 0;
                 foreach ($needed as $variantId => $units) {
                     $variant = Producto::query()->inStore()->find($variantId);
-                    if (! $variant || (int) $variant->stock < $units * $qty) {
+                    if (! $variant || (int) $variant->stock < $units * $qty + $reserve) {
                         return ['lines' => $lines, 'error' => 'Una prenda del combo "'.$combo->name.'" ya no tiene stock suficiente.'];
                     }
                     $demand[(int) $variantId] = ($demand[(int) $variantId] ?? 0) + $units * $qty;
@@ -264,20 +266,21 @@ class Checkout
      * Opciones de «¿Cuánto pagas ahora?» para la entrega elegida, con el monto de cada una:
      *  - completo: todo ahora.
      *  - adelanto: el adelanto de Admin → Contenido (envío) ahora y el saldo al recibir (si es mayor a 0).
-     *  - contraentrega: nada ahora. En delivery solo si «Contraentrega sin adelanto» está activo; el recojo en almacén
-     *    siempre se paga al recoger. En agencia Shalom no (se separa con adelanto).
+     *  - contraentrega: nada ahora. Solo en delivery y si «Contraentrega sin adelanto» está activo. En agencia Shalom no
+     *    (se separa con adelanto).
+     * El recojo en almacén se paga completo en el checkout: no tiene adelanto ni contraentrega.
      *
      * @return array<string, array{amount: float, title: string, detail: string}>
      */
     public static function payNowOptions(?string $delivery, float $total): array
     {
-        $options = [self::PAY_FULL => ['amount' => $total, 'title' => 'Pago completo', 'detail' => 'Pagas todo ahora']];
+        $options = [self::PAY_FULL => ['amount' => $total, 'title' => 'Pago completo', 'detail' => $delivery === Shipping::PICKUP ? 'El recojo en almacén se paga completo antes de recoger' : 'Pagas todo ahora']];
         $deposit = self::depositAmount($delivery, $total);
         if ($deposit > 0 && $deposit < $total) {
             $options[self::PAY_DEPOSIT] = ['amount' => $deposit, 'title' => 'Adelanto', 'detail' => 'Saldo S/ '.number_format($total - $deposit, 2).' al recibir'];
         }
-        if ($delivery === Shipping::PICKUP || ($delivery === 'domicilio' && SiteContent::get('envio.cod_sin_adelanto'))) {
-            $options[self::PAY_COD] = ['amount' => 0.0, 'title' => 'Contraentrega', 'detail' => $delivery === Shipping::PICKUP ? 'Pagas al recoger en el almacén' : 'Solo Lima · pagas al recibir'];
+        if ($delivery === 'domicilio' && SiteContent::get('envio.cod_sin_adelanto')) {
+            $options[self::PAY_COD] = ['amount' => 0.0, 'title' => 'Contraentrega', 'detail' => 'Solo Lima · pagas al recibir'];
         }
 
         return $options;

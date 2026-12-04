@@ -233,6 +233,17 @@ Route::post('/carrito/oferta', function (Request $request) {
     return back()->with('status', 'Agregamos '.\App\Support\ProductName::title($variant->name).' con '.rtrim(rtrim(number_format($offer['percent'], 1), '0'), '.').' % menos.');
 })->name('web.cart.offer');
 
+// Remate de pack (App\Support\PackOffers): la clienta elige la talla; el sistema reparte las unidades entre colores.
+Route::post('/carrito/pack', function (Request $request) {
+    $validated = $request->validate(['talla' => ['required', 'string', 'max:10']]);
+
+    $error = \App\Support\PackOffers::add($validated['talla']);
+
+    return $error
+        ? back()->withErrors(['pack' => $error])
+        : back()->with('status', 'Agregamos el remate al carrito.');
+})->name('web.cart.pack');
+
 Route::get('/carrito/resumen', fn () => response()->json(\App\Support\CartPricing::bar()))->name('web.cart.summary');
 
 // Look de "Arma tu outfit" de Bravos: agrega cada prenda elegida (color y talla) a su precio individual.
@@ -527,6 +538,14 @@ Route::post('/checkout/pedido', function (Request $request) {
         $request->merge(['deposit_method' => $payNow === Checkout::PAY_DEPOSIT ? $request->input('method') : null, 'method' => Checkout::CASH_ON_DELIVERY]);
     }
     $codWithoutDeposit = $payNow === Checkout::PAY_COD;
+
+    // Contraentrega (con o sin adelanto) solo si la entrega la permite: el recojo en almacén se paga completo.
+    if ($request->input('method') === Checkout::CASH_ON_DELIVERY) {
+        $allowed = Checkout::payNowOptions(session('checkout.customer.delivery'), Checkout::summary()['total']);
+        if (! isset($allowed[Checkout::PAY_DEPOSIT]) && ! isset($allowed[Checkout::PAY_COD])) {
+            return back()->withErrors(['method' => 'Con recojo en almacén se paga el total del pedido ahora. Elige un medio de pago.']);
+        }
+    }
 
     $validated = $request->validate([
         'method' => ['required', 'in:'.$methods->pluck('id')->implode(',')],

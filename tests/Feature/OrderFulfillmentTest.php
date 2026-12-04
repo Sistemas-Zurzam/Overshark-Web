@@ -176,10 +176,10 @@ class OrderFulfillmentTest extends TestCase
     public function test_a_failing_task_is_recorded_and_can_be_retried_from_the_admin(): void
     {
         config(['services.payments.simulate' => true]);
-        $base = $this->checkout(['delivery' => 'almacen', 'distrito_id' => null, 'address' => '']);
-        $this->post(route('web.checkout.place'), array_merge($base, ['method' => Checkout::CASH_ON_DELIVERY, 'expected_total' => '80.00']));
+        $base = $this->checkout();
+        $this->post(route('web.checkout.place'), array_merge($base, ['pay_now' => Checkout::PAY_COD, 'method' => Checkout::CARD]));
         $order = Order::query()->sole();
-        // Contraentrega en almacén (sin separo): se procesa en el momento.
+        // Contraentrega sin adelanto (delivery en Lima): se procesa en el momento.
         $this->assertSame(OrderTask::DONE, $this->tasks($order)['crm_venta']);
 
         // Si el CRM no responde, la tarea guarda el error; al agotar los intentos queda "fallido".

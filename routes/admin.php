@@ -124,7 +124,9 @@ Route::middleware('jwt.auth')->group(function () {
     Route::delete('/integraciones/webhooks/{webhook}', [IntegrationController::class, 'destroyWebhook'])->name('integraciones.webhooks.destroy');
     Route::post('/integraciones/webhooks/{webhook}/probar', [IntegrationController::class, 'testWebhook'])->middleware('throttle:10,1')->name('integraciones.webhooks.test');
     // Ventas por marca (Overshark hombre, Girls, Bravos y Zazu distribución), prendas y servicio de envío.
-    Route::get('/ventas-por-marca', [\App\Http\Controllers\Admin\BrandSalesController::class, 'index'])->name('ventas-marcas.index');
+    Route::get('/ofertas-checkout', [\App\Http\Controllers\Admin\CheckoutOffersController::class, 'index'])->name('ofertas-checkout.index');
+    Route::put('/ofertas-checkout', [\App\Http\Controllers\Admin\CheckoutOffersController::class, 'update'])->name('ofertas-checkout.update');
+    Route::get('/ventas-por-marca',[\App\Http\Controllers\Admin\BrandSalesController::class, 'index'])->name('ventas-marcas.index');
     Route::get('/ventas-por-marca/exportar', [\App\Http\Controllers\Admin\BrandSalesController::class, 'export'])->name('ventas-marcas.export');
     Route::put('/ventas-por-marca/empresas', [\App\Http\Controllers\Admin\BrandSalesController::class, 'updateCompanies'])->name('ventas-marcas.companies');
     Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');

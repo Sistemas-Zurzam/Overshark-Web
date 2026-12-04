@@ -16,13 +16,13 @@ final class PilotOffers
 
     public static function enabled(): bool
     {
-        return (bool) config('offers.pilot.enabled');
+        return CheckoutOffers::enabled();
     }
 
     /** @return list<string> nombres en mayúsculas de las prendas que activan las ofertas */
     public static function triggers(): array
     {
-        return array_map(fn ($name) => mb_strtoupper(trim((string) $name)), (array) config('offers.pilot.trigger', []));
+        return CheckoutOffers::triggers();
     }
 
     public static function isTrigger(string $name): bool
@@ -48,18 +48,19 @@ final class PilotOffers
      */
     public static function offer(string $stage): ?array
     {
-        $config = config("offers.pilot.stages.$stage");
-        if (! self::enabled() || ! is_array($config) || ! self::cartHasTrigger()) {
+        $config = CheckoutOffers::stage($stage);
+        if (! self::enabled() || $config === null || ! self::cartHasTrigger()) {
             return null;
         }
 
-        $name = mb_strtoupper(trim((string) $config['product']));
+        $name = $config['product'];
         $lines = self::cartLines();
         if ($lines->contains(fn (array $item) => mb_strtoupper(trim((string) ($item['producto'] ?? ''))) === $name)) {
             return null;
         }
 
         $card = CartSuggestions::cards([$config['product']])->first();
+        $mode = $config['mode'];
         if (! $card) {
             return null;
         }
@@ -69,11 +70,11 @@ final class PilotOffers
             ->where('price', '>', 0)->where('stock', '>', 0)->whereNotNull('color')->whereNotNull('talla')->get();
         $topColor = (string) $rows->groupBy('color')->map(fn (Collection $group) => $group->sum('stock'))->sortDesc()->keys()->first();
         $topSize = $rows->where('color', $topColor)->sortByDesc('stock')->first()?->talla;
-        $percent = (float) $config['percent'];
+        $percent = $config['percent'];
 
         return [
             'stage' => $stage,
-            'mode' => (string) $config['mode'],
+            'mode' => $mode,
             'percent' => $percent,
             'card' => $card,
             'color' => $topColor,
