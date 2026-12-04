@@ -450,9 +450,8 @@
 }
 .bh .combo-form fieldset{background:#fff;border-color:var(--line)}
 .bh .combo-form legend{font:800 1rem/round(up, calc(1em * 1), var(--space-1)) var(--display);text-transform:uppercase;letter-spacing:.06em;padding-inline:var(--space-1)}
-.bh .slot-row{display:grid;grid-template-columns:5.5rem 1fr;gap:var(--space-2);align-items:start}
-.bh .combo-form.is-single .slot-row{grid-template-columns:1fr}
-.bh .combo-form.is-single .slot-photo,.bh .combo-form.is-single .slot-name{display:none}
+.bh .slot-row{display:grid;grid-template-columns:9rem 1fr;gap:var(--space-2);align-items:start}
+.bh .combo-form.is-single .slot-name{display:none}
 .bh .slot-photo{position:relative;aspect-ratio:4/5;background:#e7e6e2;overflow:hidden}
 .bh .slot-photo img{width:100%;height:100%;object-fit:cover;object-position:center 20%}
 .bh .slot-photo img.photo-hanging{object-fit:contain;padding:var(--space-1)}
@@ -953,3 +952,28 @@
 .bh .info-faq{width:100%}
 .bh .contact-faq{margin-top:var(--space-2)}
 .bh #faq{scroll-margin-top:calc(var(--header-h, 72px) + var(--space-2))}
+
+/* Celular: foto a la izquierda con nombre y elección; colores en 2 filas y tallas en una fila, a todo el ancho. */
+@media (max-width: 900px) {
+  .bh .combo-form .slot-row{grid-template-columns:8rem 1fr;column-gap:var(--space-2)}
+  .bh .combo-form .slot-body{display:contents}
+  .bh .combo-form .slot-photo{grid-column:1;grid-row:1 / span 2}
+  .bh .combo-form .slot-name{grid-column:2;grid-row:1;align-self:end}
+  .bh .combo-form .slot-choice{grid-column:2;grid-row:2;align-self:start}
+  .bh .combo-form .slot-model{grid-column:1 / -1;grid-row:3}
+  .bh .combo-form .slot-picks{grid-column:1 / -1;grid-row:4}
+  .bh .combo-form .slot-picks .rack-swatches{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1);justify-items:center}
+  .bh .combo-form .slot-picks .rack-size-list{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--space-1)}
+  .bh .combo-form .slot-picks .rack-size-list .os-combo-size{width:100%;min-width:0}
+}
+
+/* Celular: tarjetas de prenda más bajas; los colores van como muestras compactas (el nombre sale en el título de cada una). */
+@media (max-width: 699px) {
+  .bh .combo-show-card{grid-template-columns:6.5rem minmax(0,1fr)}
+  .bh .combo-show-copy{gap:var(--space-half);padding:var(--space-2)}
+  .bh .combo-show-copy h2{font-size:1.35rem}
+  .bh .combo-show-colors{gap:var(--space-half);display:flex;flex-wrap:wrap}
+  .bh .combo-show-colors li{gap:0}
+  .bh .combo-show-colorname{display:none}
+  .bh .combo-show-colors span{width:1.2rem;height:1.2rem;border-radius:var(--radius-circle)}
+}

@@ -141,7 +141,7 @@
                                         <p class="text-[13px] text-[#5f5c57]">{{ $title($item['color'] ?? '') }} · Talla {{ $item['talla'] ?? '-' }}</p>
                                     @endif
 
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
                                         @if ($isCombo)
                                             <span class="text-[14px] font-bold">{{ $qty }} {{ $qty === 1 ? 'combo' : 'combos' }}</span>
                                         @else
@@ -159,7 +159,7 @@
                                                 </form>
                                             </div>
                                         @endif
-                                        <div class="flex min-w-0 flex-1 flex-col items-end gap-0.5 whitespace-nowrap">
+                                        <div class="flex min-w-[6.5rem] flex-1 flex-col items-end gap-0.5 text-right">
                                             @if (! $isCombo && ! empty($item['regular_price']) && (float) $item['regular_price'] > $unit)
                                                 {{-- Promoción por horas (Admin → Promociones): precio regular tachado. --}}
                                                 <span class="text-[12px] font-extrabold uppercase text-[#b42318]">Oferta · <s class="font-medium text-[#5f5c57]">{{ $money((float) $item['regular_price']) }}</s></span>
