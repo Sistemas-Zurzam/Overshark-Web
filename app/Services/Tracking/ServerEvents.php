@@ -110,6 +110,8 @@ final class ServerEvents
                     'currency' => $event['currency'] ?? 'PEN',
                     'value' => $event['value'] ?? 0,
                     'content_type' => 'product',
+                    'content_ids' => array_values(array_map(fn (array $item) => (string) $item['id'], $items)),
+                    'quantity' => array_sum(array_map(fn (array $item) => (int) $item['quantity'], $items)),
                     'contents' => array_map(fn (array $item) => ['content_id' => $item['id'], 'content_name' => $item['name'], 'quantity' => $item['quantity'], 'price' => $item['price']], $items),
                 ],
             ]],

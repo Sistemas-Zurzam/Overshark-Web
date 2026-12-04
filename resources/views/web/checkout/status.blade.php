@@ -38,6 +38,11 @@
 @endphp
 
 @section('checkout')
+    @if ($thanks ?? false)
+        {{-- Gracias (/checkout/pedido/{numero}/gracias): la misma página de estado, con el saludo de compra. --}}
+        <p class="text-center text-[12px] font-extrabold uppercase tracking-[1.4px] text-[#127a4b]">Pedido {{ $order->displayNumber() }}</p>
+        <h1 class="text-center text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">¡Gracias por tu compra!</h1>
+    @endif
     <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div class="flex min-w-0 flex-col gap-5">
             @if ($awaitingPayment)

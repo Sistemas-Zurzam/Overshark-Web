@@ -239,7 +239,7 @@ class MercadoPagoCheckoutTest extends TestCase
         $this->get(route('web.checkout.done', $order).'?payment_id=123456789&status=approved&external_reference='.$order->id)
             ->assertRedirect(route('web.checkout.done', $order));
         $this->assertSame(Checkout::STATUS_AWAITING_QR, $this->orderStatus($order));
-        $this->get(route('web.checkout.done', $order))->assertOk()
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()
             ->assertSee('Pagar con Mercado Pago')
             ->assertSee('Aún no vemos tu pago aprobado');
 
@@ -247,7 +247,7 @@ class MercadoPagoCheckoutTest extends TestCase
         $this->get(route('web.checkout.done', $order).'?payment_id=123456789&status=approved')
             ->assertRedirect(route('web.checkout.done', $order));
         $this->assertSame(Checkout::STATUS_PAID, $this->orderStatus($order));
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
     }
 
     public function test_a_rejected_payment_can_be_retried_and_already_paid_finds_the_payment(): void
@@ -256,7 +256,7 @@ class MercadoPagoCheckoutTest extends TestCase
         $order = $this->placeOrder();
 
         $this->get(route('web.checkout.done', $order).'?payment_id=null&status=null')->assertRedirect(route('web.checkout.done', $order));
-        $this->get(route('web.checkout.done', $order))->assertSee('El pago no se completó en Mercado Pago');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertSee('El pago no se completó en Mercado Pago');
 
         // Reintentar abre otra preferencia del mismo pedido.
         $this->get(route('web.checkout.pay', $order))->assertRedirect('https://www.mercadopago.com.pe/checkout/v1/redirect?pref_id=pref-1');

@@ -121,7 +121,7 @@ class OrderFulfillmentTest extends TestCase
         $this->assertSame('15.00', (string) $order->pago_monto);
         $this->assertSame([], $this->tasks($order)); // nada sigue hasta que se pague
 
-        $this->get(route('web.checkout.done', $order))->assertOk()
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()
             ->assertSee('Falta tu pago')
             ->assertSee('S/ 15.00')
             ->assertSee('Continuar con el pago');
@@ -131,7 +131,7 @@ class OrderFulfillmentTest extends TestCase
         $this->assertSame(Checkout::STATUS_DEPOSIT_PAID, $order->statusName());
         $this->assertNull($order->pago_qr_expira);
         $this->assertSame(OrderTask::DONE, $this->tasks($order)['crm_venta']);
-        $this->get(route('web.checkout.done', $order))->assertSee('S/ 15.00 de adelanto');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertSee('S/ 15.00 de adelanto');
     }
 
     public function test_an_unpaid_card_order_expires_and_the_order_is_cancelled(): void
@@ -145,7 +145,7 @@ class OrderFulfillmentTest extends TestCase
         $this->artisan('pedidos:vencer-qr')->assertSuccessful();
 
         $this->assertSame(Checkout::STATUS_CANCELLED, $order->refresh()->statusName());
-        $this->get(route('web.checkout.done', $order))->assertSee('Pedido cancelado')->assertSee('el tiempo para pagar terminó');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertSee('Pedido cancelado')->assertSee('el tiempo para pagar terminó');
         $this->post(route('web.checkout.simulate-payment', $order), ['result' => 'approved']);
         $this->assertSame(Checkout::STATUS_CANCELLED, $order->refresh()->statusName());
     }

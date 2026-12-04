@@ -164,7 +164,7 @@ class CheckoutTest extends TestCase
         $this->post(route('web.checkout.reported', $order))->assertRedirect(route('web.checkout.done', $order));
         $this->assertSame(Checkout::STATUS_VERIFYING, $order->fresh()->statusOrder->name);
         $this->assertNull($order->fresh()->pago_qr_expira);
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Recibimos tu aviso de pago')->assertSee('987 654 321');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertSee('Recibimos tu aviso de pago')->assertSee('987 654 321');
 
         // El equipo confirma el pago en Admin → Pedidos: queda quién y cuándo, y la clienta ve su pedido confirmado.
         $this->withoutMiddleware(AuthenticateJwt::class)->actingAs(User::factory()->create(['name' => 'Rosa']));
@@ -174,7 +174,7 @@ class CheckoutTest extends TestCase
         $this->assertSame(Checkout::STATUS_PAID, $order->statusOrder->name);
         $this->assertSame('Rosa', $order->pago_confirmado_por);
         $this->assertSame('OP-123', $order->pago_referencia);
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
     }
 
     public function test_a_cancelled_order_is_not_reused_and_the_customer_can_confirm_again(): void
@@ -247,7 +247,7 @@ class CheckoutTest extends TestCase
         $order->refresh();
         $this->assertSame(Checkout::STATUS_DEPOSIT_PAID, $order->statusOrder->name);
         $this->assertSame('txn_'.$order->id.'_test', $order->pago_referencia);
-        $this->get(route('web.checkout.done', $order))->assertOk()
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()
             ->assertSee('Pedido confirmado')
             ->assertSee('S/ 15.00 de adelanto')
             ->assertSee('Adelanto S/ 15.00 pagado · saldo S/ 120.00 contra entrega');
@@ -385,7 +385,7 @@ class CheckoutTest extends TestCase
         $this->assertSame(Checkout::STATUS_PAID, $order->statusOrder->name);
         $this->assertSame('txn_'.$order->id.'_test', $order->pago_referencia);
         $this->assertNull($order->pago_qr_expira);
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
 
         // Con el pedido ya pagado, el formulario no se vuelve a abrir.
         $this->get(route('web.checkout.pay', $order))->assertRedirect(route('web.checkout.done', $order));
@@ -399,7 +399,7 @@ class CheckoutTest extends TestCase
         $this->post(route('web.checkout.place'), ['method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => '95.00']);
         $order = Order::query()->sole();
 
-        $this->get(route('web.checkout.done', $order))->assertOk()
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()
             ->assertSee('Falta tu pago')
             ->assertSee(route('web.checkout.pay', $order), false);
 
@@ -619,7 +619,7 @@ class CheckoutTest extends TestCase
         $this->assertNull($order->email);
         $this->assertTrue($order->acepta_whatsapp);
         $this->assertSame('987654321', $order->cliente->cel);
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido')->assertSee('Pagas S/ 95.00 al recibir');
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido')->assertSee('Pagas S/ 95.00 al recibir');
     }
 
     public function test_the_admin_can_turn_off_cash_on_delivery_without_deposit(): void

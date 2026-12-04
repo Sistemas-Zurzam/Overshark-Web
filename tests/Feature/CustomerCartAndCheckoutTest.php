@@ -122,7 +122,7 @@ class CustomerCartAndCheckoutTest extends TestCase
         $order = $this->buy();
 
         $this->assertNull($order->customer_account_id);
-        $this->get(route('web.checkout.done', $order))->assertOk();
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk();
     }
 
     public function test_a_signed_in_customer_buys_and_the_order_is_linked_to_their_account_from_the_server(): void
@@ -289,6 +289,6 @@ class CustomerCartAndCheckoutTest extends TestCase
         $this->actingAs($this->account(['email' => 'otra@example.com']), 'customer');
         $this->get(route('web.checkout.done', $order))->assertNotFound();
         $this->actingAs($owner, 'customer');
-        $this->get(route('web.checkout.done', $order))->assertOk();
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk();
     }
 }

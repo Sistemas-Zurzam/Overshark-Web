@@ -247,8 +247,8 @@ class IntegrationsTest extends TestCase
 
         $order = $this->order(Checkout::STATUS_PAID);
         $this->withSession(['checkout.orders' => [$order->id]]);
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('"Purchase"', false)->assertSee($order->displayNumber());
-        $this->get(route('web.checkout.done', $order))->assertOk()->assertDontSee('"Purchase"', false);
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertSee('"Purchase"', false)->assertSee($order->displayNumber());
+        $this->followingRedirects()->get(route('web.checkout.done', $order))->assertOk()->assertDontSee('"Purchase"', false);
 
         // Desactivados: la tienda no carga nada.
         $this->put(route('admin.integraciones.connections.update', 'pixels'), ['settings' => ['meta_pixel_id' => '1234567890123456']]);

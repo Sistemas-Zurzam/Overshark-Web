@@ -828,9 +828,9 @@ Route::get('/checkout/pedido/{order}', function (Request $request, Order $order,
                 : 'Aún no vemos tu pago aprobado en Mercado Pago. Si ya pagaste, espera unos segundos y actualiza; no pagues de nuevo.']);
     }
 
-    // Píxeles: la compra cuenta cuando el pedido queda confirmado (pagado, separo pagado o contraentrega).
+    // Pago confirmado (pagado, separo pagado o contraentrega): va a la página de gracias, donde se cuenta la compra.
     if (in_array($order->load('statusOrder')->statusName(), Checkout::PREPARATION_STATUSES, true)) {
-        PixelEvents::purchase($order);
+        return redirect()->route('web.checkout.thanks', $order);
     }
 
     return view('web.checkout.status', [
@@ -842,6 +842,28 @@ Route::get('/checkout/pedido/{order}', function (Request $request, Order $order,
         'cancelled' => $order->statusOrder?->name === Checkout::STATUS_CANCELLED,
     ]);
 })->name('web.checkout.done');
+
+// Gracias (/checkout/pedido/{numero}/gracias): solo con el pago confirmado. Aquí se cuenta la compra en los píxeles.
+Route::get('/checkout/pedido/{order}/gracias', function (Order $order) {
+    $ownsOrder = auth('customer')->check() && $order->customer_account_id === auth('customer')->id();
+    abort_unless($ownsOrder || in_array($order->id, session('checkout.orders', []), true), 404);
+
+    if (! in_array($order->load('statusOrder')->statusName(), Checkout::PREPARATION_STATUSES, true)) {
+        return redirect()->route('web.checkout.done', $order);
+    }
+
+    PixelEvents::purchase($order);
+
+    return view('web.checkout.status', [
+        'order' => $order,
+        'thanks' => true,
+        'paid' => $order->statusOrder?->name === Checkout::STATUS_PAID,
+        'depositPaid' => $order->statusOrder?->name === Checkout::STATUS_DEPOSIT_PAID,
+        'awaitingPayment' => false,
+        'verifying' => false,
+        'cancelled' => false,
+    ]);
+})->name('web.checkout.thanks');
 
 // Pago con tarjeta: formulario incrustado de Izipay (en modo simulación, botones de prueba). Solo mientras el pedido
 // espera el pago; con otro estado lleva al estado del pedido.

@@ -52,7 +52,7 @@
                 }
                 if (window.ttq) {
                     ttq.track(tiktok[name], {
-                        value: data.value, currency: data.currency, content_type: 'product',
+                        value: data.value, currency: data.currency, content_type: 'product', content_ids: ids, quantity: count,
                         contents: items.map(function (item) { return {content_id: item.id, content_name: item.name, price: item.price, quantity: item.quantity}; })
                     }, data.event_id ? {event_id: data.event_id} : {});
                 }
