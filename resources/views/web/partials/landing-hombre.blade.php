@@ -172,7 +172,7 @@
                 @foreach ($flashDeals->take(4) as $product)
                     @php($card = $lhCard($product))
                     <article class="lh-card rv" style="--d:{{ $loop->index * 0.08 }}s">
-                        <a class="lh-card__media" href="{{ route('web.products.show', $product->id) }}">
+                        <a class="lh-card__media" href="{{ route('web.products.show', $product->urlKey()) }}">
                             <span class="lh-card__badge">{{ $product->promo['label'] ?: '-'.$product->promo['percent'].'%' }}</span>
                             <img src="{{ $product->display_image }}" alt="{{ $card['name'] }}" loading="lazy">
                         </a>
@@ -281,7 +281,7 @@
                 @foreach ($bestSellers->take(4) as $product)
                     @php($card = $lhCard($product))
                     <article class="lh-card rv" style="--d:{{ $loop->index * 0.08 }}s">
-                        <a class="lh-card__media" href="{{ route('web.products.show', $product->id) }}">
+                        <a class="lh-card__media" href="{{ route('web.products.show', $product->urlKey()) }}">
                             <span class="lh-card__num">{{ sprintf('%02d', $loop->iteration) }}</span>
                             <img src="{{ $product->display_image }}" alt="{{ $card['name'] }}" loading="lazy">
                         </a>

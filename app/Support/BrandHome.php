@@ -65,7 +65,7 @@ class BrandHome
             return $product ? [
                 'name' => $item['nombre'] ?: ProductName::title($product->name),
                 'colors' => $item['colores'] ?? '',
-                'url' => route('web.products.show', $product->id),
+                'url' => route('web.products.show', $product->urlKey()),
                 'price' => (float) $product->min_price,
                 'sale' => $product->promo ? (float) $product->promo['price'] : null,
                 'tag' => $tag($product),

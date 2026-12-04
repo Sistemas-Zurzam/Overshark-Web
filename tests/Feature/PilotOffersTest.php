@@ -59,6 +59,59 @@ class PilotOffersTest extends TestCase
         $this->assertTrue(PilotOffers::cartHasTrigger());
     }
 
+    public function test_a_gift_is_free_and_only_the_size_is_chosen(): void
+    {
+        config(['offers.pilot.stages.salida' => ['product' => 'CLASICO', 'percent' => 30, 'mode' => 'choose', 'kind' => 'regalo']]);
+        $waffle = $this->seedCatalog();
+        $this->addWaffle($waffle);
+
+        $offer = PilotOffers::offer('salida');
+        $this->assertSame('regalo', $offer['kind']);
+        $this->assertSame(100.0, $offer['percent']);
+        $this->assertSame('size', $offer['mode']);
+
+        $this->post(route('web.cart.offer'), ['stage' => 'salida', 'color' => 'IGNORADO', 'talla' => $offer['sizes'][0]])
+            ->assertSessionHasNoErrors();
+
+        $summary = \App\Support\Checkout::summary();
+        // Solo se cobra el waffle: el regalo cuesta S/ 0 y así lo dice el carrito.
+        $this->assertEquals(45.9, $summary['net']);
+        $this->assertTrue(collect($summary['adjustments'])->contains(fn (array $adjustment) => str_starts_with($adjustment['label'], 'Regalo:')));
+    }
+
+    public function test_the_panel_color_is_used_while_it_has_stock(): void
+    {
+        config(['offers.pilot.stages.salida' => ['product' => 'CLASICO', 'percent' => 30, 'mode' => 'size', 'color' => 'ROJO']]);
+        $this->addWaffle($this->seedCatalog());
+
+        $this->assertSame('ROJO', PilotOffers::offer('salida')['color']);
+    }
+
+    public function test_the_panel_color_falls_back_to_the_top_stock_when_it_runs_out(): void
+    {
+        config(['offers.pilot.stages.salida' => ['product' => 'CLASICO', 'percent' => 30, 'mode' => 'size', 'color' => 'AZUL']]);
+        $this->addWaffle($this->seedCatalog());
+
+        $this->assertContains(PilotOffers::offer('salida')['color'], ['NEGRO', 'ROJO']);
+    }
+
+    public function test_a_chosen_combo_triggers_the_offers_only_when_it_is_in_the_cart(): void
+    {
+        config(['offers.pilot.trigger' => ['COMBO:14']]);
+
+        $this->withSession(['cart.items' => ['combo-14-x' => [
+            'kind' => 'combo', 'combo_id' => 14, 'producto' => '5 clásicos waffle', 'qty' => 1, 'price' => 99,
+            'selections' => [['variant_id' => 1, 'producto' => 'CLASICO', 'talla' => 'M', 'color' => 'NEGRO']],
+        ]]]);
+        $this->assertTrue(PilotOffers::cartHasTrigger());
+
+        $this->withSession(['cart.items' => ['combo-15-x' => [
+            'kind' => 'combo', 'combo_id' => 15, 'producto' => 'otro combo', 'qty' => 1, 'price' => 99,
+            'selections' => [['variant_id' => 1, 'producto' => 'CLASICO', 'talla' => 'M', 'color' => 'NEGRO']],
+        ]]]);
+        $this->assertFalse(PilotOffers::cartHasTrigger());
+    }
+
     public function test_no_offers_without_the_pilot_product_in_the_cart(): void
     {
         $this->seedCatalog();

@@ -179,7 +179,7 @@
                                 $slug = \App\Support\StorefrontCategories::slugFor($product->name);
                                 $deal = $product->promo;
                             @endphp
-                            <a class="card" href="{{ route('web.products.show', $product->id) }}">
+                            <a class="card" href="{{ route('web.products.show', $product->urlKey()) }}">
                                 <div class="card-img">
                                     <img src="{{ $product->display_image }}" alt="{{ $title($product->name) }}{{ $product->card_color ? ' · '.$title($product->card_color) : '' }}" loading="lazy">
                                     @if ($slug)<span class="card-stamp">{{ \App\Support\StorefrontCategories::label($slug) }}</span>@endif

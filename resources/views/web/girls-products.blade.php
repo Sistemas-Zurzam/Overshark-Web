@@ -60,7 +60,7 @@
                         @foreach ($products as $product)
                             @php $colors = collect($product->display_colors ?? [])->take(6); @endphp
                             <article class="gl-prod" data-gl-reveal>
-                                <a href="{{ route('web.products.show', $product->id) }}" class="gl-prod__media">
+                                <a href="{{ route('web.products.show', $product->urlKey()) }}" class="gl-prod__media">
                                     <img src="{{ $product->display_image }}" alt="{{ \App\Support\ProductName::title($product->name) }}" loading="lazy" decoding="async" data-gl-prod-image>
                                 </a>
                                 <div class="gl-prod__info">
@@ -79,7 +79,7 @@
                                         </div>
                                     @endif
                                 </div>
-                                <a class="gl-add" href="{{ route('web.products.show', $product->id) }}"><svg class="gl-i" aria-hidden="true"><use href="#gl-i-bag"/></svg>Elegir talla</a>
+                                <a class="gl-add" href="{{ route('web.products.show', $product->urlKey()) }}"><svg class="gl-i" aria-hidden="true"><use href="#gl-i-bag"/></svg>Elegir talla</a>
                             </article>
                         @endforeach
                     </div>

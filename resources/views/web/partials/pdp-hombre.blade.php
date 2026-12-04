@@ -178,7 +178,7 @@
                     <div class="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,170px)]">
                         @foreach ($complements as $complement)
                             <div class="flex flex-col overflow-hidden rounded-[10px] bg-white">
-                                <a href="{{ route('web.products.show', $complement->id) }}" class="block aspect-[170/164] bg-[#dcdcdc]"><img src="{{ $complement->display_image }}" alt="{{ $title($complement->name) }}" class="h-full w-full object-cover" loading="lazy"></a>
+                                <a href="{{ route('web.products.show', $complement->urlKey()) }}" class="block aspect-[170/164] bg-[#dcdcdc]"><img src="{{ $complement->display_image }}" alt="{{ $title($complement->name) }}" class="h-full w-full object-cover" loading="lazy"></a>
                                 <div class="flex flex-col gap-1.5 p-3">
                                     <p class="text-[10px] font-bold uppercase text-[#545966]">{{ \App\Support\CartPricing::brandLabel($complement) }}</p>
                                     <p class="text-[14px] font-bold">{{ $title($complement->name) }}</p>

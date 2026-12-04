@@ -8,7 +8,7 @@
     $mCategory = \App\Support\StorefrontCategories::slugFor($product->name);
     $mColor = $product->card_color ?? (collect($product->display_colors ?? [])->first()['name'] ?? null);
 @endphp
-<a href="{{ route('web.products.show', $product->id) }}" class="os-mcard os-focus">
+<a href="{{ route('web.products.show', $product->urlKey()) }}" class="os-mcard os-focus">
     <span class="os-mcard__photo">
         <img src="{{ $product->display_image }}" alt="" loading="lazy" decoding="async">
         @if ($product->promo)

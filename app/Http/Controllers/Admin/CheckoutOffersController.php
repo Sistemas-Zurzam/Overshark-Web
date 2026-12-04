@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin\Combo;
 use App\Models\Admin\Producto;
 use App\Models\PageContent;
 use App\Support\CheckoutOffers;
@@ -18,6 +19,9 @@ class CheckoutOffersController extends Controller
 {
     public function index(): View
     {
+        $products = Producto::query()->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+            ->distinct()->orderBy('name')->pluck('name');
+
         return view('admin.ofertas-checkout.index', [
             'settings' => CheckoutOffers::settings(),
             'modes' => CheckoutOffers::MODES,
@@ -27,13 +31,35 @@ class CheckoutOffersController extends Controller
                 'pago' => ['Antes de pagar', 'Aparece en la página de pago, justo antes del botón de pagar.'],
                 'salida' => ['Al salir del sitio', 'Aparece como ventana cuando la clienta se quiere ir (una vez por visita).'],
             ],
-            'products' => Producto::query()->inStore()->where('price', '>', 0)->where('stock', '>', 0)
-                ->distinct()->orderBy('name')->pluck('name'),
+            'colors' => Producto::query()->inStore()->whereNotNull('color')->distinct()->orderBy('color')->pluck('color'),
+            'products' => $products,
+            // Disparadores: prendas sueltas y combos concretos (el valor «COMBO:id» distingue cada combo aunque se llame igual).
+            'triggerOptions' => $products->map(fn (string $name) => [$name, $name])->values()
+                ->merge(Combo::query()->where('is_draft', false)->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Combo $combo) => ['COMBO:'.$combo->id, 'Combo: '.$combo->name.' (#'.$combo->id.')'])),
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
+        // Un disparador es una prenda del catálogo o un combo («COMBO:id»).
+        $triggerExists = fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+            $value = trim((string) $value);
+            if ($value === '') {
+                return;
+            }
+            if (str_starts_with(mb_strtoupper($value), 'COMBO:')) {
+                if (! Combo::query()->where('id', (int) substr($value, 6))->where('is_draft', false)->exists()) {
+                    $fail('No encontramos ese combo.');
+                }
+
+                return;
+            }
+            if (! Producto::query()->where('name', mb_strtoupper($value))->exists()) {
+                $fail('No encontramos «'.$value.'» en el catálogo.');
+            }
+        };
+
         $productExists = fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
             if (trim((string) $value) === '') {
                 return;
@@ -46,12 +72,15 @@ class CheckoutOffersController extends Controller
         $validated = $request->validate([
             'enabled' => ['nullable', 'boolean'],
             'trigger' => ['nullable', 'array', 'max:50'],
-            'trigger.*' => ['string', 'max:255', $productExists()],
+            'trigger.*' => ['string', 'max:255', $triggerExists()],
             'stages' => ['required', 'array'],
             'stages.*.enabled' => ['nullable', 'boolean'],
             'stages.*.products' => ['required', 'array', 'min:1', 'max:30'],
             'stages.*.products.*' => ['required', 'string', 'max:255', $productExists()],
-            'stages.*.percent' => ['required', 'numeric', 'min:1', 'max:'.CheckoutOffers::MAX_PERCENT],
+            'stages.*.color' => ['nullable', 'string', 'max:50'],
+            'stages.*.kind' => ['nullable', Rule::in(array_keys(CheckoutOffers::KINDS))],
+            // El descuento solo se pide si el tipo es descuento (un regalo no lo usa).
+            'stages.*.percent' => ['nullable', 'numeric', 'min:1', 'max:'.CheckoutOffers::MAX_PERCENT],
             'stages.*.mode' => ['required', Rule::in(array_keys(CheckoutOffers::MODES))],
             'pack.enabled' => ['nullable', 'boolean'],
             'pack.product' => ['nullable', 'string', 'max:255', $productExists()],
@@ -73,11 +102,18 @@ class CheckoutOffersController extends Controller
             if ($row === null) {
                 continue;
             }
+            if (($row['kind'] ?? 'descuento') === 'descuento' && (float) ($row['percent'] ?? 0) < 1) {
+                return back()->withInput()->withErrors(['stages.'.$stage.'.percent' => 'Pon el descuento (de 1 a '.CheckoutOffers::MAX_PERCENT.' %) o elige Regalo gratis.']);
+            }
+
             $stages[$stage] = [
                 'enabled' => (bool) ($row['enabled'] ?? false),
                 'products' => CheckoutOffers::names(implode(',', $row['products'])),
-                'percent' => (float) $row['percent'],
-                'mode' => (string) $row['mode'],
+                'kind' => (string) ($row['kind'] ?? 'descuento'),
+                'color' => ($color = mb_strtoupper(trim((string) ($row['color'] ?? '')))) !== '' ? $color : null,
+                // Regalo: 100 % y el color lo pone el sistema (solo se elige la talla).
+                'percent' => ($row['kind'] ?? 'descuento') === 'regalo' ? 100.0 : (float) ($row['percent'] ?? 0),
+                'mode' => ($row['kind'] ?? 'descuento') === 'regalo' ? 'size' : (string) $row['mode'],
             ];
         }
 

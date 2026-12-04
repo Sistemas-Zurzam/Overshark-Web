@@ -1154,7 +1154,10 @@ Route::get('/productos/{producto}/rapido', function (Producto $producto) {
     ]);
 })->name('web.products.quick');
 
-Route::get('/productos/{producto}', function (Producto $producto) {
+Route::get('/productos/{producto}', function (string $producto) {
+    // «866» o «866-waffle»: el número manda; el nombre solo está para leer la URL.
+    $producto = Producto::query()->findOrFail((int) strtok($producto, '-'));
+
     $fallbackImage = asset('images/default-hero-banner.png');
     $variants = Producto::query()
         ->where('name', $producto->name)
@@ -1259,7 +1262,7 @@ Route::get('/productos/{producto}', function (Producto $producto) {
         'paymentMethods' => MetodoPago::active(),
         'recommendedProducts' => $recommendedProducts,
     ]);
-})->name('web.products.show');
+})->where('producto', '[0-9]+(-[^/]*)?')->name('web.products.show');
 
 // Tienda: catálogo con filtros (categoría, talla, color y precio), orden y paginación de 12.
 Route::get('/buscar', function (Request $request) {

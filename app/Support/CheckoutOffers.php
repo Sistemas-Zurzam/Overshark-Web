@@ -25,6 +25,12 @@ final class CheckoutOffers
 
     public const MAX_PERCENT = 90;
 
+    /** Tipo de oferta: un descuento, o una prenda gratis (la clienta elige la talla; el color lo pone el sistema). */
+    public const KINDS = [
+        'descuento' => 'Descuento en %',
+        'regalo' => 'Regalo gratis',
+    ];
+
     /** @return array{enabled: bool, trigger: string, stages: array<string, array{enabled: bool, products: list<string>, percent: float, mode: string}>, pack: array{enabled: bool, product: string, qty: int, price: float, margin: int}} */
     public static function defaults(): array
     {
@@ -35,6 +41,9 @@ final class CheckoutOffers
                 'products' => self::names((string) ($config['product'] ?? '')),
                 'percent' => (float) ($config['percent'] ?? 10),
                 'mode' => (string) ($config['mode'] ?? 'choose'),
+                'kind' => (string) ($config['kind'] ?? 'descuento'),
+                // Color que pone el sistema (vacío = el de más stock).
+                'color' => ($config['color'] ?? null) ?: null,
             ];
         }
 
@@ -97,11 +106,16 @@ final class CheckoutOffers
             return null;
         }
 
+        $gift = ($config['kind'] ?? 'descuento') === 'regalo';
+
         return [
             // Orden de prioridad: se ofrece la primera que tenga stock y no esté ya en el carrito.
             'products' => $products,
-            'percent' => min(self::MAX_PERCENT, max(1, (float) $config['percent'])),
-            'mode' => array_key_exists($config['mode'], self::MODES) ? $config['mode'] : 'choose',
+            'kind' => $gift ? 'regalo' : 'descuento',
+            'color' => ($config['color'] ?? null) ? mb_strtoupper(trim((string) $config['color'])) : null,
+            // El regalo es 100 % de descuento; la talla la elige la clienta y el color lo pone el sistema.
+            'percent' => $gift ? 100.0 : min(self::MAX_PERCENT, max(1, (float) $config['percent'])),
+            'mode' => $gift ? 'size' : (array_key_exists($config['mode'], self::MODES) ? $config['mode'] : 'choose'),
         ];
     }
 

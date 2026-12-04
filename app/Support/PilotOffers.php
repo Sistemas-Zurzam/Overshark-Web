@@ -40,10 +40,13 @@ final class PilotOffers
     {
         $loose = self::cartLines()->contains(fn (array $item) => self::isTrigger((string) ($item['producto'] ?? '')) && empty($item['offer']));
 
+        // Un combo cuenta si es uno de los disparadores elegidos («COMBO:id») o si lleva una prenda disparadora.
+        $triggers = self::triggers();
         $inCombo = collect(session('cart.items', []))
             ->where('kind', 'combo')
-            ->contains(fn (array $item) => collect($item['selections'] ?? [])
-                ->contains(fn (array $selection) => self::isTrigger((string) ($selection['producto'] ?? ''))));
+            ->contains(fn (array $item) => in_array('COMBO:'.($item['combo_id'] ?? 0), $triggers, true)
+                || collect($item['selections'] ?? [])
+                    ->contains(fn (array $selection) => self::isTrigger((string) ($selection['producto'] ?? ''))));
 
         return $loose || $inCombo;
     }
@@ -77,13 +80,18 @@ final class PilotOffers
         // Color con más stock y, dentro de él, la talla con más stock: lo que más hay es lo que más conviene mover.
         $rows = Producto::query()->where('name', $card['name'])->inStore()
             ->where('price', '>', 0)->where('stock', '>', 0)->whereNotNull('color')->whereNotNull('talla')->get();
-        $topColor = (string) $rows->groupBy('color')->map(fn (Collection $group) => $group->sum('stock'))->sortDesc()->keys()->first();
+        // Color fijado en el panel si aún tiene stock; si no, el color con más stock.
+        $fixedColor = $config['color'] ?? null;
+        $topColor = $fixedColor !== null && $rows->contains('color', $fixedColor)
+            ? $fixedColor
+            : (string) $rows->groupBy('color')->map(fn (Collection $group) => $group->sum('stock'))->sortDesc()->keys()->first();
         $topSize = $rows->where('color', $topColor)->sortByDesc('stock')->first()?->talla;
         $percent = $config['percent'];
 
         return [
             'stage' => $stage,
             'mode' => $mode,
+            'kind' => $config['kind'],
             'percent' => $percent,
             'card' => $card,
             'color' => $topColor,

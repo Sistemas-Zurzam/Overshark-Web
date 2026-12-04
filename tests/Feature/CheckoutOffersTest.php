@@ -61,7 +61,7 @@ class CheckoutOffersTest extends TestCase
         $settings = CheckoutOffers::settings();
         $this->assertTrue($settings['enabled']);
         $this->assertSame(['WAFFLE', 'BOXY FIT'], CheckoutOffers::triggers());
-        $this->assertSame(['products' => ['SLIM FIT'], 'percent' => 20.0, 'mode' => 'size'], CheckoutOffers::stage('pago'));
+        $this->assertSame(['products' => ['SLIM FIT'], 'kind' => 'descuento', 'color' => null, 'percent' => 20.0, 'mode' => 'size'], CheckoutOffers::stage('pago'));
     }
 
     public function test_an_inactive_stage_is_not_offered(): void
@@ -112,6 +112,30 @@ class CheckoutOffersTest extends TestCase
             ->assertSee('Al agregar el producto')
             ->assertSee('Antes de pagar')
             ->assertSee('Al salir del sitio');
+    }
+
+    public function test_the_panel_accepts_a_combo_as_trigger(): void
+    {
+        foreach (['CUELLO CHINO', 'SLIM FIT', 'CLASICO'] as $name) {
+            $this->product($name);
+        }
+        $combo = \App\Models\Admin\Combo::query()->create(['name' => '5 clásicos waffle', 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+
+        $payload = $this->payload();
+        $payload['trigger'] = ['COMBO:'.$combo->id];
+        $this->admin()->put(route('admin.ofertas-checkout.update'), $payload)->assertSessionHasNoErrors();
+
+        $this->assertSame(['COMBO:'.$combo->id], CheckoutOffers::triggers());
+    }
+
+    public function test_the_panel_rejects_a_combo_that_does_not_exist(): void
+    {
+        foreach (['CUELLO CHINO', 'SLIM FIT', 'CLASICO'] as $name) {
+            $this->product($name);
+        }
+
+        $this->admin()->put(route('admin.ofertas-checkout.update'), $this->payload(['trigger' => ['COMBO:999']]))
+            ->assertSessionHasErrors('trigger.0');
     }
 
     public function test_the_pilot_stays_off_until_the_panel_turns_it_on(): void

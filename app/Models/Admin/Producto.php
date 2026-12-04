@@ -192,6 +192,14 @@ class Producto extends Model
         return $this->belongsToMany(Combo::class, 'combo_producto')->withPivot('cantidad');
     }
 
+    /** Clave de la página del producto: «866-waffle» (el número sigue siendo lo que se busca; el nombre solo lo hace legible). */
+    public function urlKey(): string
+    {
+        $slug = \Illuminate\Support\Str::slug((string) $this->name);
+
+        return $slug === '' ? (string) $this->id : $this->id.'-'.$slug;
+    }
+
     public function imageUrl(): ?string
     {
         if (! $this->imagen) {

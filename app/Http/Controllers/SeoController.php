@@ -84,7 +84,7 @@ class SeoController extends Controller
             ->orderBy('id')
             ->get()
             ->map(fn ($product) => [
-                'loc' => route('web.products.show', $product->id),
+                'loc' => route('web.products.show', $product->urlKey()),
                 'lastmod' => $product->last_update ? substr((string) $product->last_update, 0, 10) : null,
                 'priority' => '0.8',
             ]);

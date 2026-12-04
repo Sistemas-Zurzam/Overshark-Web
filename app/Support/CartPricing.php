@@ -162,16 +162,18 @@ final class CartPricing
         }
 
         // 2b. Ofertas especiales del piloto (antes de pagar, al salir…): valen mientras el carrito lleve la prenda que las activa.
-        if (PilotOffers::enabled() && collect($units)->contains(fn (array $unit) => PilotOffers::isTrigger($unit['name']))) {
+        if (PilotOffers::enabled() && PilotOffers::cartHasTrigger()) {
             foreach ($units as $i => $unit) {
                 if (($unit['offer'] ?? null) === null || $unit['by'] !== null) {
                     continue;
                 }
-                $special = round($unit['price'] * (1 - min(90, $unit['offer']) / 100), 2);
+                $special = round($unit['price'] * (1 - min(100, $unit['offer']) / 100), 2);
                 if ($special < $unit['price']) {
                     $units[$i]['net'] = $special;
                     $units[$i]['by'] = 'pilot';
-                    $adjustments[] = ['type' => 'oferta', 'label' => 'Oferta especial: '.ProductName::title($unit['name']).' ('.rtrim(rtrim(number_format($unit['offer'], 1), '0'), '.').' % menos)', 'amount' => round($unit['price'] - $special, 2)];
+                    $adjustments[] = ['type' => 'oferta', 'label' => $unit['offer'] >= 100
+                        ? 'Regalo: '.ProductName::title($unit['name']).' (gratis)'
+                        : 'Oferta especial: '.ProductName::title($unit['name']).' ('.rtrim(rtrim(number_format($unit['offer'], 1), '0'), '.').' % menos)', 'amount' => round($unit['price'] - $special, 2)];
                 }
             }
         }

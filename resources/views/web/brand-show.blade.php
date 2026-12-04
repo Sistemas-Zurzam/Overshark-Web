@@ -91,13 +91,13 @@
                                 $oldPrice = (float) $product->min_price > 0 ? ((float) $product->min_price / 0.8) : 0;
                             @endphp
                             <article class="group rounded-2xl bg-panel p-4 shadow-xl shadow-black/30 transition hover:-translate-y-1">
-                                <a href="{{ route('web.products.show', $product->id) }}" class="relative block aspect-[4/5] overflow-hidden rounded-xl bg-frame">
+                                <a href="{{ route('web.products.show', $product->urlKey()) }}" class="relative block aspect-[4/5] overflow-hidden rounded-xl bg-frame">
                                     <img data-product-card-image src="{{ $product->display_image }}" alt="{{ $product->name }}" class="h-full w-full object-contain object-center transition duration-500 group-hover:scale-105">
                                     <span class="absolute left-0 top-0 rounded-br-lg px-3 py-1.5 text-base font-medium text-white" style="background-color: var(--brand-primary);">{{ $brandPage->name }}</span>
                                 </a>
                                 <div class="p-5">
                                     <p class="text-[11px] font-black uppercase tracking-[0.16em]" style="color: var(--brand-primary);">{{ $product->marca ?: $brandPage->name }}</p>
-                                    <a href="{{ route('web.products.show', $product->id) }}" class="mt-1 line-clamp-2 min-h-10 text-base font-bold text-white transition hover:opacity-70">{{ $product->name }}</a>
+                                    <a href="{{ route('web.products.show', $product->urlKey()) }}" class="mt-1 line-clamp-2 min-h-10 text-base font-bold text-white transition hover:opacity-70">{{ $product->name }}</a>
                                     <div class="mt-2 flex items-baseline gap-2">
                                         @if ($product->promo)
                                             <p class="text-xl font-black">S/ {{ number_format($product->promo['price'], 2) }}</p>

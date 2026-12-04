@@ -39,11 +39,11 @@
                 @include('admin.ofertas-checkout._multiselect', [
                     'name' => 'trigger',
                     'selected' => old('trigger', \App\Support\CheckoutOffers::names($settings['trigger'])),
-                    'options' => $products,
-                    'label' => 'Prendas que activan las ofertas',
+                    'options' => $triggerOptions,
+                    'label' => 'Prendas o combos que activan las ofertas',
                     'placeholder' => 'Escribe para buscar una prenda…',
                 ])
-                <span class="mt-1.5 block text-xs text-admin-text-secondary">Las ofertas solo salen mientras el carrito lleve una de estas prendas (también dentro de un combo).</span>
+                <span class="mt-1.5 block text-xs text-admin-text-secondary">Las ofertas solo salen mientras el carrito lleve una de estas prendas (también dentro de un combo) o uno de estos combos.</span>
             </div>
         </section>
 
@@ -67,7 +67,7 @@
                     </label>
                 </div>
 
-                <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.6fr_1.4fr]">
+                <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.9fr_0.6fr_1.4fr]">
                     <div>
                         @include('admin.ofertas-checkout._multiselect', [
                             'name' => "stages[$stage][products]",
@@ -78,6 +78,15 @@
                         ])
                         <span class="mt-1.5 block text-xs text-admin-text-secondary">Se ofrece la primera que tenga stock y no esté ya en el carrito.</span>
                     </div>
+                    <label>
+                        <span class="{{ $label }}">Tipo de oferta</span>
+                        <select name="stages[{{ $stage }}][kind]" class="{{ $field }}">
+                            @foreach (\App\Support\CheckoutOffers::KINDS as $value => $text)
+                                <option value="{{ $value }}" @selected($old("stages.$stage.kind", $row['kind'] ?? 'descuento') === $value)>{{ $text }}</option>
+                            @endforeach
+                        </select>
+                        <span class="mt-1 block text-[11px] text-admin-text-secondary">Regalo: prenda gratis; la clienta elige la talla y el descuento no se usa.</span>
+                    </label>
                     <label>
                         <span class="{{ $label }}">Descuento (%)</span>
                         <input type="number" name="stages[{{ $stage }}][percent]" step="0.5" min="1" max="{{ $maxPercent }}" value="{{ $old("stages.$stage.percent", $row['percent']) }}" class="{{ $field }}">
@@ -91,6 +100,16 @@
                         </select>
                     </label>
                 </div>
+                <label class="mt-4 block">
+                    <span class="{{ $label }}">Color que pone el sistema (si elige el sistema)</span>
+                    <select name="stages[{{ $stage }}][color]" class="{{ $field }}">
+                        <option value="">Automático: el color con más stock</option>
+                        @foreach ($colors as $color)
+                            <option value="{{ $color }}" @selected($old("stages.$stage.color", $row['color'] ?? '') === $color)>{{ $color }}</option>
+                        @endforeach
+                    </select>
+                    <span class="mt-1 block text-xs text-admin-text-secondary">Se usa si ese color tiene stock; si se agota, se usa el de más stock.</span>
+                </label>
             </section>
         @endforeach
 
@@ -134,7 +153,7 @@
     </form>
 
     <script>
-        // Selector de varias prendas: se escribe para filtrar, se elige de la lista y cada elegida queda como ficha que se quita.
+        // Selector de varias opciones: se escribe para filtrar, se elige de la lista y cada elegida queda como ficha que se quita.
         document.querySelectorAll('[data-multiselect]').forEach((root) => {
             const name = root.dataset.name;
             const options = JSON.parse(root.dataset.options || '[]');
@@ -144,14 +163,15 @@
             let items = JSON.parse(root.dataset.selected || '[]');
 
             const norm = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
-            const available = () => options.filter((option) => !items.includes(option));
+            const labelOf = (value) => options.find((option) => option.v === value)?.l ?? value;
+            const available = () => options.filter((option) => !items.includes(option.v));
 
             function renderChips() {
                 chips.replaceChildren();
                 items.forEach((item, index) => {
                     const chip = document.createElement('span');
                     chip.className = 'inline-flex items-center gap-1.5 bg-admin-text px-2.5 py-1 text-xs font-bold text-white';
-                    chip.textContent = item;
+                    chip.textContent = labelOf(item);
                     const hidden = document.createElement('input');
                     hidden.type = 'hidden';
                     hidden.name = name + '[]';
@@ -160,7 +180,7 @@
                     const remove = document.createElement('button');
                     remove.type = 'button';
                     remove.className = 'ml-0.5 text-white/70 hover:text-white';
-                    remove.setAttribute('aria-label', 'Quitar ' + item);
+                    remove.setAttribute('aria-label', 'Quitar ' + labelOf(item));
                     remove.textContent = '×';
                     remove.addEventListener('mousedown', (event) => event.preventDefault());
                     remove.addEventListener('click', () => { items.splice(index, 1); renderChips(); input.focus(); });
@@ -169,8 +189,9 @@
                 });
             }
 
+            // Una opción de la lista se guarda con su valor; lo escrito a mano se guarda en mayúsculas.
             function add(value) {
-                const clean = norm(value);
+                const clean = options.some((option) => option.v === value) ? value : value.trim().toUpperCase();
                 if (clean && !items.includes(clean)) {
                     items.push(clean);
                     renderChips();
@@ -181,13 +202,13 @@
 
             function showList() {
                 const query = norm(input.value);
-                const matches = available().filter((option) => norm(option).includes(query)).slice(0, 12);
+                const matches = available().filter((option) => norm(option.l).includes(query)).slice(0, 12);
                 list.replaceChildren();
                 matches.forEach((option) => {
                     const row = document.createElement('li');
                     row.className = 'cursor-pointer px-3.5 py-2 text-sm text-admin-text hover:bg-admin-subtle';
-                    row.textContent = option;
-                    row.addEventListener('mousedown', (event) => { event.preventDefault(); add(option); });
+                    row.textContent = option.l;
+                    row.addEventListener('mousedown', (event) => { event.preventDefault(); add(option.v); });
                     list.appendChild(row);
                 });
                 if (matches.length === 0 && query !== '') {
@@ -208,8 +229,8 @@
                 if (event.key === 'Enter') {
                     event.preventDefault();
                     if (norm(input.value) === '') return;
-                    const first = available().find((option) => norm(option).includes(norm(input.value)));
-                    add(first ?? input.value);
+                    const first = available().find((option) => norm(option.l).includes(norm(input.value)));
+                    add(first ? first.v : input.value);
                 } else if (event.key === 'Backspace' && input.value === '' && items.length) {
                     items.pop();
                     renderChips();

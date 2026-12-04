@@ -36,7 +36,7 @@ class MetaCatalogFeed
                         .self::tag('g:item_group_id', Str::slug($product->name.'-'.$product->zazu_company_id))
                         .self::tag('g:title', $title)
                         .self::tag('g:description', Str::limit(trim(strip_tags((string) ($product->descripcion ?: $title))), 4900))
-                        .self::tag('g:link', route('web.products.show', $product->id))
+                        .self::tag('g:link', route('web.products.show', $product->urlKey()))
                         .self::tag('g:image_link', str_starts_with($image, 'http') ? $image : url($image))
                         .self::tag('g:availability', 'in stock')
                         .self::tag('g:condition', 'new')

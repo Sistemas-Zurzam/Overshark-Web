@@ -13,7 +13,7 @@
     $comboHint = \App\Support\CartPricing::comboHintFor((string) $product->name);
 @endphp
 <div class="group" data-card>
-    <a href="{{ route('web.products.show', $product->id) }}" class="os-focus block" tabindex="-1" aria-hidden="true">
+    <a href="{{ route('web.products.show', $product->urlKey()) }}" class="os-focus block" tabindex="-1" aria-hidden="true">
         <div class="relative {{ $photoClass ?? 'aspect-[3/4]' }} overflow-hidden bg-white">
             <img src="{{ $product->display_image }}" alt="" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" data-card-image>
             @if ($comboHint)
@@ -31,7 +31,7 @@
         @if ($category)
             <p class="text-[11px] font-bold uppercase tracking-[1px] text-[#666]">{{ \App\Support\StorefrontCategories::label($category) }}</p>
         @endif
-        <a href="{{ route('web.products.show', $product->id) }}" class="os-focus flex items-center justify-between gap-2">
+        <a href="{{ route('web.products.show', $product->urlKey()) }}" class="os-focus flex items-center justify-between gap-2">
             <h3 class="min-w-0 truncate text-[15px] font-bold" data-card-title="{{ $title($product->name) }}">{{ $title($product->name) }}@if ($color) · {{ $title($color) }}@endif</h3>
             <img src="{{ asset('images/home-hombre/icon-carrito.svg') }}" alt="" width="18" height="18" class="shrink-0">
         </a>
