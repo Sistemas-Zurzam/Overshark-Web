@@ -37,6 +37,12 @@ use Illuminate\Support\Str;
 
 // Google: sitemap y los enlaces de la tienda anterior (/shop/camisero-jersey-…) que aún muestra, con redirección 301.
 Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'sitemap'])->name('web.sitemap');
+// Catálogo para Meta (Commerce Manager → URL programada); el token de la dirección se ve en Admin → Integraciones.
+Route::get('/feeds/meta/{token}.xml', function (string $token) {
+    abort_unless(hash_equals(\App\Services\Tracking\MetaCatalogFeed::token(), $token), 404);
+
+    return response(\App\Services\Tracking\MetaCatalogFeed::xml(), 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+})->where('token', '[a-f0-9]{32}')->name('web.meta-feed');
 Route::get('/shop/{slug?}', [\App\Http\Controllers\SeoController::class, 'legacyShop'])->where('slug', '.*')->name('web.legacy-shop');
 
 // Checkout (Figma "04 · Compra compartida"): Carrito → Datos y entrega → Pago → Estado del pedido.
@@ -160,6 +166,9 @@ Route::post('/carrito', function (Request $request) {
         ? "Solo quedaban {$after} unidades disponibles: agregamos {$added} a tu carrito."
         : null;
 
+    request()->attributes->set('pixel.brand', Producto::query()->whereKey($variant->id)->ofBrand('BRAVOS')->exists()
+        ? 'bravos'
+        : (GirlsHome::isGirls($variant->name, $variant->marca) ? 'girls' : 'overshark'));
     PixelEvents::flash('AddToCart', [
         'value' => (float) $variant->price * $added,
         'items' => [['id' => $variant->id, 'name' => $variant->name, 'price' => (float) $variant->price, 'quantity' => $added]],
@@ -191,6 +200,38 @@ Route::post('/carrito', function (Request $request) {
         ->with('cart_notice', $notice)
         ->with($hasSuggestions ? 'cart_suggest' : 'cart_open', $hasSuggestions ? $producto->id : true);
 })->name('web.cart.store');
+
+// Oferta especial del piloto (App\Support\PilotOffers): el servidor decide la prenda y el descuento; la clienta solo
+// elige lo que la etapa le permite (nada, la talla, o color y talla).
+Route::post('/carrito/oferta', function (Request $request) {
+    $validated = $request->validate([
+        'stage' => ['required', 'in:'.implode(',', \App\Support\PilotOffers::STAGES)],
+        'color' => ['required', 'string', 'max:255'],
+        'talla' => ['required', 'string', 'max:255'],
+    ]);
+
+    $offer = \App\Support\PilotOffers::offer($validated['stage']);
+    if (! $offer) {
+        return back()->withErrors(['cart' => 'Esa oferta ya no está disponible.']);
+    }
+
+    // Si la etapa fija el color o la talla, vale lo que decidió el sistema, no lo que llegue del formulario.
+    $color = $offer['mode'] === 'choose' ? $validated['color'] : $offer['color'];
+    $size = $offer['mode'] === 'auto' ? (string) $offer['size'] : $validated['talla'];
+
+    $variant = Producto::query()
+        ->where('name', $offer['card']['name'])
+        ->where('color', $color)->where('talla', $size)
+        ->inStore()->where('price', '>', 0)->where('stock', '>', 0)
+        ->first();
+    if (! $variant) {
+        return back()->withErrors(['cart' => 'Esa talla se acaba de agotar. Elige otra opción.']);
+    }
+
+    SessionCart::addOffer($variant, $validated['stage'], $offer['percent']);
+
+    return back()->with('status', 'Agregamos '.\App\Support\ProductName::title($variant->name).' con '.rtrim(rtrim(number_format($offer['percent'], 1), '0'), '.').' % menos.');
+})->name('web.cart.offer');
 
 Route::get('/carrito/resumen', fn () => response()->json(\App\Support\CartPricing::bar()))->name('web.cart.summary');
 
@@ -935,7 +976,19 @@ Route::get('/checkout/courier-agencies', function (Request $request) {
 
 // Combos de la colección actual (Overshark u Overshark Girls), o de una marca con ?marca=.
 Route::get('/combos', function (Request $request) {
-    $brand = trim((string) $request->query('marca')) ?: (session('storefront.line') === 'mujer' ? 'Girls' : 'Overshark');
+    // La marca de la URL manda sobre la última marca visitada; acepta el nombre o el slug («girls», «mujer», «overshark-girls»).
+    $requested = mb_strtolower(trim((string) $request->query('marca')));
+    $brand = match (true) {
+        $requested === '' => session('storefront.line') === 'mujer' ? 'Girls' : 'Overshark',
+        in_array($requested, ['girls', 'mujer', 'overshark-girls', 'overshark girls'], true) => 'Girls',
+        in_array($requested, ['overshark', 'hombre'], true) => 'Overshark',
+        str_contains($requested, 'bravo') => 'Bravos',
+        default => Brand::active()->where(fn ($query) => $query->whereRaw('LOWER(slug) = ?', [$requested])->orWhereRaw('LOWER(name) = ?', [$requested]))->value('name') ?? 'Overshark',
+    };
+    // Hombre y Girls comparten el tema por línea: con una marca explícita, la página usa la suya.
+    if (in_array($brand, ['Girls', 'Overshark'], true)) {
+        session(['storefront.line' => $brand === 'Girls' ? 'mujer' : 'hombre']);
+    }
 
     return view('web.combos', [
         'combos' => \App\Support\ComboCatalog::forStore($brand),
@@ -1164,6 +1217,8 @@ Route::get('/productos/{producto}', function (Producto $producto) {
         'now' => round((float) $rows->map(fn (Producto $variant) => Promotions::priceFor($variant))->min(), 2),
     ]));
 
+    // El píxel de la ficha es el de la marca del producto, no el de la línea que la clienta traía en la sesión.
+    request()->attributes->set('pixel.brand', $bravosBrand ? 'bravos' : (GirlsHome::isGirls($producto->name, $producto->marca) ? 'girls' : 'overshark'));
     PixelEvents::now('ViewContent', [
         'value' => (float) $variants->min('price'),
         'items' => [['id' => $producto->id, 'name' => $producto->name, 'price' => (float) $variants->min('price'), 'quantity' => 1]],
@@ -1236,14 +1291,7 @@ Route::get('/buscar', function (Request $request) {
     $max = $max === $priceCeil ? null : $max;
 
     $filtered = fn (bool $withCategory) => $available()
-        ->when($search !== '', function ($query) use ($searchTerm): void {
-            $query->where(function ($searchQuery) use ($searchTerm): void {
-                $searchQuery->where('name', 'like', "%{$searchTerm}%")
-                    ->orWhere('default_code', 'like', "%{$searchTerm}%")
-                    ->orWhere('color', 'like', "%{$searchTerm}%")
-                    ->orWhere('talla', 'like', "%{$searchTerm}%");
-            });
-        })
+        ->when($search !== '', fn ($query) => \App\Support\ProductSearch::apply($query, $searchTerm))
         ->when($talla !== '', fn ($query) => $query->whereRaw('UPPER(TRIM(talla)) = ?', [$talla]))
         ->when($color !== '', fn ($query) => $query->whereRaw('UPPER(TRIM(color)) = ?', [$color]))
         ->when($min !== null, fn ($query) => $query->where('price', '>=', $min))
@@ -1314,13 +1362,7 @@ Route::get('/mujer/productos', function (Request $request) {
                 ->selectRaw('MIN(id) as id, zazu_company_id, MAX(empresa_nombre) as empresa_nombre, MAX(marca) as marca, name, SUM(stock) as total_stock, MIN(price) as min_price, MAX(imagen) as imagen')
                 ->where('price', '>', 0)
                 ->where('stock', '>', 0)->withColorPhoto()
-                ->when($search !== '', function ($query) use ($searchTerm): void {
-                    $query->where(function ($searchQuery) use ($searchTerm): void {
-                        $searchQuery->where('name', 'like', "%{$searchTerm}%")
-                            ->orWhere('default_code', 'like', "%{$searchTerm}%")
-                            ->orWhere('color', 'like', "%{$searchTerm}%");
-                    });
-                })
+                ->when($search !== '', fn ($query) => \App\Support\ProductSearch::apply($query, $searchTerm))
                 ->groupBy('zazu_company_id', 'name')
                 ->orderByDesc('total_stock')
                 ->limit(48)

@@ -35,7 +35,8 @@
         'BRAVOS' => ['card' => 'border-[#ffdb00]/60 bg-[#f6f6f4] text-[#050505]', 'logo' => 'bravos', 'logoClass' => 'h-7 w-[88px]', 'button' => 'border-2 border-[#050505] bg-[#ffdb00] text-[#050505]'],
         'GIRLS' => ['card' => 'rounded-[12px] border-[#f07fa6]/60 bg-[#fff1f7] text-[#2a0a1e]', 'logo' => 'girls', 'logoClass' => 'h-7 w-[95px]', 'button' => 'bg-[#f07fa6] text-[#2a0a1e]'],
     ];
-    $money = fn (float $amount) => 'S/ '.rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
+    // S/ 99 si es entero y S/ 116.60 si no (nunca «116.6»).
+    $money = fn (float $amount) => \App\Support\SiteContent::money($amount);
     $grouped = $sorted->groupBy('kind');
     // El combo más conveniente de cada tipo (menor precio por prenda) lleva una etiqueta.
     $best = $combos->groupBy('kind')->map(fn ($items) => $items->sortBy('unit_price')->first()['id'] ?? null);

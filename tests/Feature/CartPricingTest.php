@@ -61,6 +61,28 @@ class CartPricingTest extends TestCase
         $this->assertEqualsWithDelta($pricing['net'], array_sum($pricing['line_totals']), 0.001);
     }
 
+    public function test_a_fixed_composition_combo_beats_a_single_garment_combo_when_the_mix_saves_more(): void
+    {
+        $bravos = fn (string $name, array $items, float $price) => Combo::query()->create([
+            'name' => $name, 'brand' => 'Bravos', 'price' => $price, 'status' => true, 'auto_apply' => true, 'items' => $items,
+        ]);
+        $bravos('3 poleras neru', [['zazu' => 'POLERA NERU', 'cantidad' => 3]], 99);
+        $bravos('2 neru + 2 boxy', [['zazu' => 'POLERA NERU', 'cantidad' => 2], ['zazu' => 'POLERA BOXYFIT', 'cantidad' => 2]], 119.6);
+        $neru = $this->variant('POLERA NERU', 'NEGRO', 40);
+        $boxy = $this->variant('POLERA BOXYFIT', 'VINO', 40);
+
+        // QA DEV-06: 3 Neru + 2 Boxy. Lo mejor es el combo mixto (119.60) y 1 Neru suelta a 40 = 159.60, no 179.
+        $pricing = CartPricing::price($this->line($neru, 3) + $this->line($boxy, 2));
+
+        $this->assertSame(159.6, $pricing['net']);
+        $this->assertEqualsWithDelta($pricing['net'], array_sum($pricing['line_totals']), 0.001);
+
+        // Con solo 3 Neru sigue ganando el combo de una prenda; con las 4 del mixto, el mixto; y sin todas, ninguno.
+        $this->assertSame(99.0, CartPricing::price($this->line($neru, 3))['net']);
+        $this->assertSame(119.6, CartPricing::price($this->line($neru, 2) + $this->line($boxy, 2))['net']);
+        $this->assertSame(120.0, CartPricing::price($this->line($neru, 2) + $this->line($boxy, 1))['net']);
+    }
+
     public function test_the_cart_says_how_many_pieces_are_missing_and_respects_the_admin_switch(): void
     {
         $this->nineClassics();

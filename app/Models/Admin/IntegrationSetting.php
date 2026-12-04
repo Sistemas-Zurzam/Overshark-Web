@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** Conexión de salida configurada en Admin → Integraciones (crm, zazu, pixels). Las credenciales van cifradas. */
 class IntegrationSetting extends Model
 {
-    public const PROVIDERS = ['crm', 'zazu', 'pixels'];
+    public const PROVIDERS = ['crm', 'zazu', 'whatsapp', 'pixels'];
 
     protected $fillable = ['provider', 'enabled', 'settings'];
 

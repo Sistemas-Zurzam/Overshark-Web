@@ -58,8 +58,11 @@ final class CartPricing
 
             $variant = $variants->get($item['variant_id'] ?? 0);
             $name = mb_strtoupper(trim((string) ($variant->name ?? $item['producto'] ?? '')));
+            $offerPercent = isset($item['offer']['percent']) ? (float) $item['offer']['percent'] : null;
             for ($i = 0; $i < $qty; $i++) {
                 $units[] = [
+                    // Oferta especial del piloto: solo la primera unidad de la línea (App\Support\PilotOffers).
+                    'offer' => $i === 0 ? $offerPercent : null,
                     'key' => (string) $key,
                     'product_id' => (int) ($item['producto_id'] ?? $item['variant_id'] ?? 0),
                     'name' => $name,
@@ -82,11 +85,23 @@ final class CartPricing
         while (true) {
             $best = null;
             foreach ($combos as $combo) {
-                $free = self::freeIndexes($units, fn (array $unit) => in_array($unit['name'], $combo['pool'], true));
-                if (count($free) < $combo['size']) {
-                    continue;
+                if (! empty($combo['composition'])) {
+                    // Combo de composición fija (2 Neru + 2 Boxy Fit): hacen falta todas sus prendas, las más caras de cada una.
+                    $taken = [];
+                    foreach ($combo['composition'] as $name => $quantity) {
+                        $free = self::freeIndexes($units, fn (array $unit) => $unit['name'] === $name);
+                        if (count($free) < $quantity) {
+                            continue 2;
+                        }
+                        array_push($taken, ...array_slice($free, 0, $quantity));
+                    }
+                } else {
+                    $free = self::freeIndexes($units, fn (array $unit) => in_array($unit['name'], $combo['pool'], true));
+                    if (count($free) < $combo['size']) {
+                        continue;
+                    }
+                    $taken = array_slice($free, 0, $combo['size']);
                 }
-                $taken = array_slice($free, 0, $combo['size']);
                 $sum = array_sum(array_map(fn (int $i) => $units[$i]['price'], $taken));
                 $saving = $sum - $combo['price'];
                 if ($saving > 0.009 && (! $best || $saving > $best['saving'])) {
@@ -143,6 +158,21 @@ final class CartPricing
             if ($saving > 0.009) {
                 $ruleUse[$rule->id] = count($taken);
                 $adjustments[] = ['type' => 'oferta', 'label' => self::offerLabel($rule), 'amount' => round($saving, 2)];
+            }
+        }
+
+        // 2b. Ofertas especiales del piloto (antes de pagar, al salir…): valen mientras el carrito lleve la prenda que las activa.
+        if (PilotOffers::enabled() && collect($units)->contains(fn (array $unit) => PilotOffers::isTrigger($unit['name']))) {
+            foreach ($units as $i => $unit) {
+                if (($unit['offer'] ?? null) === null || $unit['by'] !== null) {
+                    continue;
+                }
+                $special = round($unit['price'] * (1 - min(90, $unit['offer']) / 100), 2);
+                if ($special < $unit['price']) {
+                    $units[$i]['net'] = $special;
+                    $units[$i]['by'] = 'pilot';
+                    $adjustments[] = ['type' => 'oferta', 'label' => 'Oferta especial: '.ProductName::title($unit['name']).' ('.rtrim(rtrim(number_format($unit['offer'], 1), '0'), '.').' % menos)', 'amount' => round($unit['price'] - $special, 2)];
+                }
             }
         }
 
@@ -315,6 +345,16 @@ final class CartPricing
             ->map(function (Combo $combo) {
                 $names = $combo->displayItems()->pluck('zazu')->map(fn ($name) => mb_strtoupper(trim((string) $name)))->filter()->unique()->values();
                 $size = $combo->selection_mode === 'choice' ? (int) $combo->selection_limit : ($names->count() === 1 ? $combo->units() : 0);
+                // Composición fija de varias prendas («2 Neru + 2 Boxy Fit»): se aplica cuando el carrito tiene todas.
+                $composition = null;
+                if ($size < 2 && $combo->selection_mode !== 'choice' && $names->count() > 1 && $combo->displayItems()->every(fn (array $item) => empty($item['grupo']))) {
+                    $composition = $combo->displayItems()
+                        ->groupBy(fn (array $item) => mb_strtoupper(trim((string) ($item['zazu'] ?? ''))))
+                        ->map(fn ($rows) => (int) $rows->sum('cantidad'))
+                        ->filter(fn (int $quantity) => $quantity > 0)
+                        ->all();
+                    $size = array_sum($composition);
+                }
                 if ($names->isEmpty() || $size < 2) {
                     return null;
                 }
@@ -328,6 +368,7 @@ final class CartPricing
                 return [
                     'id' => $combo->id,
                     'pool' => $names->all(),
+                    'composition' => $composition,
                     'size' => $size,
                     'price' => (float) $combo->price,
                     'label' => mb_convert_case($name, MB_CASE_TITLE).' × '.SiteContent::money((float) $combo->price),
@@ -358,7 +399,7 @@ final class CartPricing
             request()->attributes->set('cart-pricing.auto-combos', $combos);
         }
         $name = mb_strtoupper(trim($productName));
-        $combo = collect($combos)->first(fn (array $combo) => in_array($name, $combo['pool'], true));
+        $combo = collect($combos)->first(fn (array $combo) => empty($combo['composition']) && in_array($name, $combo['pool'], true));
 
         return $combo ? $combo['size'].' por '.SiteContent::money($combo['price']) : null;
     }
@@ -403,6 +444,9 @@ final class CartPricing
     {
         $nudges = [];
         foreach ($combos as $combo) {
+            if (! empty($combo['composition'])) {
+                continue; // el aviso «Llevas N de M» es para combos de una sola prenda o de «elegir N».
+            }
             // Cuentan las prendas del combo aunque ya estén en otro combo más chico (8 en «4 × S/ 50» → «Llevas 8 de 10»);
             // no las que ya pagan este mismo combo ni las que tienen una oferta cruzada.
             $pool = array_values(array_filter($units, fn (array $unit) => in_array($unit['name'], $combo['pool'], true)

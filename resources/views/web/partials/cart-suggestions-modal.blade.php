@@ -25,6 +25,9 @@
         @endif
 
         <div class="px-5 py-5 sm:px-6">
+            @if ($pilotOffer = \App\Support\PilotOffers::offer('agregar'))
+                <div class="mb-5">@include('web.partials.pilot-offer', ['offer' => $pilotOffer])</div>
+            @endif
             <h2 id="suggest-title" class="text-[18px] font-extrabold">{{ $suggestionTitle ?? 'Completa tu look' }}</h2>
             <div class="mt-4 grid grid-cols-2 gap-4 {{ [2 => 'sm:grid-cols-2', 3 => 'sm:grid-cols-3'][$suggestions->count()] ?? 'sm:grid-cols-4' }}">
                 @foreach ($suggestions as $card)

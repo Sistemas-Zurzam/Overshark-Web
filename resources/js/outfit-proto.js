@@ -27,7 +27,7 @@ if (section) {
     const PIN_Y = { Polos: 30, Camisas: 30, Poleras: 30, 'Baby tees': 30, Tops: 30, Jeans: 62, Pantalones: 62 };
     const KIND = { Polos: 'del polo', Camisas: 'de la camisa', Poleras: 'de la polera', 'Baby tees': 'del baby tee', Tops: 'del top', Jeans: 'del jean', Pantalones: 'del pantalón' };
     let active = Math.min(length - 1, length >= 8 ? 3 : 0);
-    let focused = false; let paused = false; let hovered = false; let visible = false;
+    let focused = false; let paused = false; let hovered = false; let visible = false; let selecting = false;
     let timer; let panelTimer; let rowTimer; let touchStart; let ignoreClick = false;
     let openRow = 0;
     let picks = [];
@@ -153,6 +153,8 @@ if (section) {
         if (event.target.closest('.outfit-row-head')) { openAt(openRow === index ? -1 : index); return; }
         const swatch = event.target.closest('[data-swatch]');
         if (swatch) {
+            selecting = true;
+            restart();
             clearTimeout(rowTimer);
             picks[index].color = swatch.dataset.swatch;
             if (!colorOf(index)?.sizes[picks[index].size]) picks[index].size = '';
@@ -161,6 +163,8 @@ if (section) {
         }
         const size = event.target.closest('.outfit-size');
         if (size && !size.disabled) {
+            selecting = true;
+            restart();
             picks[index].size = size.value;
             error.classList.add('hidden');
             const nextMissing = [...looks[active].items.keys()].find(needsSize);
@@ -192,7 +196,7 @@ if (section) {
 
     function restart() {
         clearTimeout(timer);
-        const running = visible && !document.hidden && !hovered && !focused && !paused && !motion.matches && !section.contains(document.activeElement);
+        const running = visible && !document.hidden && !hovered && !focused && !paused && !selecting && !motion.matches && !section.contains(document.activeElement);
         stage.toggleAttribute('data-playing', running);
         if (running) {
             const remaining = 3200 - Number(progress.getAnimations()[0]?.currentTime || 0);
@@ -204,6 +208,7 @@ if (section) {
         const nextIndex = (index + length) % length;
         if (focused || nextIndex === active) return;
         clearTimeout(rowTimer);
+        selecting = false;
         active = nextIndex;
         progress.getAnimations().forEach((animation) => { animation.currentTime = 0; });
         stage.classList.remove('is-moving');

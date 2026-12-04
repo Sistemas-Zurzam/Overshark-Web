@@ -14,6 +14,7 @@
         'crm' => ['title' => 'CRM Livex', 'text' => 'Cada pedido pagado se registra como venta en el CRM (nota de venta, Zazu y boleta).', 'toggle' => 'Enviar los pedidos pagados al CRM', 'env' => config('services.crm.send_sales')],
         'zazu' => ['title' => 'Zazu', 'text' => 'Trae de Zazu los productos activos con su stock y precio (cada 5 minutos) y las agencias Shalom (cada 6 horas).', 'toggle' => 'Sincronizar inventario y agencias automáticamente', 'env' => true],
         'pixels' => ['title' => 'Píxeles de anuncios', 'text' => 'Meta, Google Analytics 4 y TikTok en la tienda: visitas, producto visto, agregar al carrito, inicio de pago y compra.', 'toggle' => 'Cargar los píxeles en la tienda', 'env' => false],
+        'whatsapp' => ['title' => 'WhatsApp', 'text' => 'Confirma el pedido por WhatsApp solo a quien no dejó correo (con correo, la confirmación va por correo y no se escribe por WhatsApp).', 'toggle' => 'Enviar la confirmación por WhatsApp', 'env' => false],
     ];
     $envValue = fn (string $provider, string $key) => match ($provider) {
         'crm' => config('services.crm.'.$key),
@@ -49,7 +50,7 @@
             @php
                 $info = $connectionInfo[$provider];
             @endphp
-            <section class="{{ $card }}">
+            <section class="{{ $card }} {{ $provider === 'pixels' ? 'xl:col-span-3' : '' }}">
                 <div class="border-b border-admin-border p-5">
                     <h3 class="text-lg font-extrabold text-admin-text">{{ $info['title'] }}</h3>
                     <p class="mt-1 text-sm text-slate-600">{{ $info['text'] }}</p>
@@ -81,6 +82,18 @@
                                 @endif
                             @endif
                         </div>
+                    @elseif ($provider === 'whatsapp')
+                        <div class="mt-3 border-t border-admin-border pt-3 text-sm text-slate-700">
+                            <p>Crea en Meta (WhatsApp Manager → Plantillas) una plantilla de categoría <strong>Utilidad</strong> con 3 variables y espera a que la aprueben:</p>
+                            <p class="mt-1 border border-admin-border bg-admin-canvas p-2 text-xs">@verbatim Hola {{1}}, tu pedido {{2}} en Overshark está confirmado. Total: {{3}}. Gracias por tu compra. @endverbatim</p>
+                            <p class="mt-1 text-xs text-slate-500">Cada mensaje enviado se cobra a tu cuenta de Meta (≈ US$0.03). Solo se envía a pedidos sin correo; el resultado se ve en el pedido.</p>
+                        </div>
+                    @elseif ($provider === 'pixels')
+                        <div class="mt-3 border-t border-admin-border pt-3 text-sm text-slate-700">
+                            <p>Con el token de Meta o TikTok guardado, las compras, el carrito y las visitas a producto también se envían desde el servidor (no dependen de bloqueadores de anuncios) y no se cuentan doble.</p>
+                            <p class="mt-2 font-bold">Catálogo para Meta (Commerce Manager → Catálogo → Fuente de datos → URL programada):</p>
+                            <input type="text" readonly value="{{ \App\Services\Tracking\MetaCatalogFeed::url() }}" onclick="this.select()" class="{{ $input }} mt-1">
+                        </div>
                     @elseif ($provider === 'crm')
                         <div class="mt-3 border-t border-admin-border pt-3 text-sm text-slate-700">
                             <p>Se envía cuando el pago se confirma (tarjeta, Mercado Pago o el separo de la contraentrega). Un pedido contraentrega sin separo (recojo en almacén) se envía al confirmarse.</p>
@@ -94,13 +107,25 @@
                         </div>
                     @endif
                 </div>
-                <form method="POST" action="{{ route('admin.integraciones.connections.update', $provider) }}" class="grid gap-4 p-5">
+                <form method="POST" action="{{ route('admin.integraciones.connections.update', $provider) }}" class="grid gap-4 p-5 {{ $provider === 'pixels' ? 'lg:grid-cols-3' : '' }}">
                     @csrf @method('PUT')
                     @foreach ($fields[$provider] as [$key, $text, $secret])
                         @php
                             $saved = $connection->value($key);
                             $env = $envValue($provider, $key);
+                            $perBrand = count(\App\Support\Integrations::PIXEL_FIELDS);
+                            $brandRow = array_values(\App\Support\Integrations::PIXEL_BRANDS)[intdiv($loop->index, $perBrand)] ?? null;
                         @endphp
+                        @if ($provider === 'pixels' && $loop->index % $perBrand === 0)
+                            <div class="grid content-start gap-4 border border-admin-border p-4">
+                            <div class="border-b border-admin-border pb-3">
+                                <h4 class="text-lg font-extrabold text-admin-text">{{ $brandRow[1] }}</h4>
+                                <p class="text-xs text-slate-500">
+                                    @if ($loop->first) Se usa en la tienda Overshark (hombre) y en las marcas que no tengan su propio píxel.
+                                    @else Se usa en las páginas de {{ $brandRow[1] }}. Lo que dejes vacío usa el de Overshark. @endif
+                                </p>
+                            </div>
+                        @endif
                         <label class="block">
                             <span class="{{ $label }}">{{ $text }}
                                 @if ($secret && $saved) <span class="font-medium text-emerald-700">· guardada</span>
@@ -114,13 +139,16 @@
                                 <span class="mt-1 block text-xs text-slate-500">La API, no la página web: https://zazu.com.pe (producción) o https://api-dev.zazu.com.pe (pruebas).</span>
                             @endif
                         </label>
+                        @if ($provider === 'pixels' && $loop->index % $perBrand === $perBrand - 1)
+                            </div>
+                        @endif
                     @endforeach
-                    <label class="flex items-start gap-3 border border-admin-border bg-admin-canvas p-3 text-sm">
+                    <label class="{{ $provider === 'pixels' ? 'lg:col-span-3' : '' }} flex items-start gap-3 border border-admin-border bg-admin-canvas p-3 text-sm">
                         <input type="hidden" name="enabled" value="0">
                         <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $connection->exists ? $connection->enabled : $info['env'])) class="mt-0.5 size-4">
                         <strong class="text-admin-text">{{ $info['toggle'] }}</strong>
                     </label>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="{{ $provider === 'pixels' ? 'lg:col-span-3' : '' }} flex flex-wrap items-center gap-2">
                         <button type="submit" class="{{ $primary }}">Guardar</button>
                         @if (in_array($provider, ['crm', 'zazu'], true))
                             <button type="submit" form="test-{{ $provider }}" class="{{ $secondary }}">Probar conexión</button>

@@ -110,7 +110,7 @@ class CartSuggestions
      *
      * @param  array<int, string>  $names
      */
-    private static function cards(array $names): Collection
+    public static function cards(array $names): Collection
     {
         if ($names === []) {
             return collect();

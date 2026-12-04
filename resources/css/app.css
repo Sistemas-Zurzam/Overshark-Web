@@ -2684,6 +2684,8 @@ body:has(.os-orderbar:not([hidden])) .os-wa { bottom: 92px; }
 
 /* Checkout (Figma «07 · Datos y entrega» y «08 · Pago»): campos sobre gris azulado, opciones con radio y chips. */
 .os-form__field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+/* Tailwind 4 pone sus utilidades en una capa: sin esto, .hidden no oculta un campo que ya tiene display propio. */
+.os-form__field.hidden, .os-form__option.hidden, .os-form__chip.hidden { display: none; }
 .os-form__label { color: #171515; font-size: 14px; font-weight: 700; }
 .os-form__input {
     width: 100%;
@@ -2727,7 +2729,9 @@ body:has(.os-orderbar:not([hidden])) .os-wa { bottom: 92px; }
 }
 .os-form__radio:checked { border: 6px solid #171515; }
 .os-form__radio:focus-visible { outline: 2px solid #cc1f16; outline-offset: 2px; }
-.os-form__check { width: 20px; height: 20px; flex-shrink: 0; border: 1.5px solid #171515; border-radius: 0; background: #f3f1ec; accent-color: #171515; }
+.os-form__check { appearance: none; display: inline-grid; width: 20px; height: 20px; flex-shrink: 0; place-content: center; border: 1.5px solid #171515; border-radius: 0; background: #ffffff; cursor: pointer; }
+.os-form__check:checked { background: #171515 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.os-form__check:focus-visible { outline: 2px solid #cc1f16; outline-offset: 2px; }
 .os-form__chip { display: inline-flex; height: 40px; cursor: pointer; }
 .os-form__chip span { display: inline-flex; align-items: center; padding: 0 16px; background: #f3f1ec; color: #171515; font-size: 13px; font-weight: 700; }
 .os-form__chip input:checked + span { background: #171515; color: #ffffff; }

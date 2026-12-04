@@ -35,8 +35,14 @@ class IntegrationController extends Controller
     public const FIELDS = [
         'crm' => [['base_url', 'URL del CRM', false], ['api_key', 'Clave API (permiso sales.write)', true]],
         'zazu' => [['base_url', 'URL de Zazu', false], ['token', 'Token del servidor o API keys de Zazu', true], ['companies', 'Empresas que vende la tienda (separadas por coma)', false]],
-        'pixels' => [['meta_pixel_id', 'ID del Meta Pixel', false], ['ga4_id', 'ID de Google Analytics 4 (G-…)', false], ['tiktok_pixel_id', 'ID del TikTok Pixel', false]],
+        'whatsapp' => [['phone_number_id', 'ID del número de teléfono (WhatsApp Business → API Setup)', false], ['access_token', 'Token de acceso permanente (usuario del sistema de Meta)', true], ['template', 'Nombre de la plantilla aprobada (p. ej. pedido_confirmado)', false], ['language', 'Idioma de la plantilla (es, es_PE…)', false]],
     ];
+
+    /** Campos de cada conexión; los de píxeles se repiten por marca (Overshark, Girls, Bravos). */
+    public static function fields(): array
+    {
+        return self::FIELDS + ['pixels' => Integrations::pixelFields()];
+    }
 
     public function index(): View
     {
@@ -48,7 +54,7 @@ class IntegrationController extends Controller
             'crmFailed' => OrderTask::query()->where('task', 'crm_venta')->where('status', OrderTask::FAILED)->count(),
             'crmPending' => OrderTask::query()->where('task', 'crm_venta')->where('status', OrderTask::PENDING)->count(),
             'connections' => collect(IntegrationSetting::PROVIDERS)->mapWithKeys(fn (string $provider) => [$provider => IntegrationSetting::for($provider)]),
-            'fields' => self::FIELDS,
+            'fields' => self::fields(),
             'apiKeys' => ApiKey::query()->latest('id')->get(),
             'abilities' => ApiKey::ABILITIES,
             'webhooks' => WebhookEndpoint::query()->latest('id')->get(),
@@ -59,26 +65,38 @@ class IntegrationController extends Controller
 
     public function updateConnection(Request $request, string $provider): RedirectResponse
     {
-        abort_unless(isset(self::FIELDS[$provider]), 404);
+        $allFields = self::fields();
+        abort_unless(isset($allFields[$provider]), 404);
 
-        $rules = collect(self::FIELDS[$provider])->mapWithKeys(fn (array $field) => ["settings.{$field[0]}" => ['nullable', 'string', 'max:2000']])->all();
+        $rules = collect($allFields[$provider])->mapWithKeys(fn (array $field) => ["settings.{$field[0]}" => ['nullable', 'string', 'max:2000']])->all();
         if ($provider === 'pixels') {
-            foreach (Integrations::PIXEL_PATTERNS as $key => $pattern) {
-                $rules["settings.$key"] = ['nullable', 'string', 'regex:'.$pattern];
+            foreach (Integrations::PIXEL_BRANDS as [$prefix]) {
+                foreach (Integrations::PIXEL_PATTERNS as $key => $pattern) {
+                    $rules["settings.$prefix$key"] = ['nullable', 'string', 'regex:'.$pattern];
+                }
+                // Los códigos de prueba no llevan espacios ni símbolos (p. ej. TEST12345).
+                foreach (['meta_test_event_code', 'tiktok_test_event_code'] as $testKey) {
+                    $rules["settings.$prefix$testKey"] = ['nullable', 'string', 'regex:/^[A-Za-z0-9_-]{3,40}$/'];
+                }
             }
         } else {
             $rules['settings.base_url'] = ['nullable', 'url:http,https', 'max:255'];
         }
-        $validated = $request->validate($rules + ['enabled' => ['nullable', 'boolean']], [
-            'settings.meta_pixel_id.regex' => 'El ID del Meta Pixel son solo números (p. ej. 1234567890123456).',
-            'settings.ga4_id.regex' => 'El ID de Google Analytics 4 empieza con G- (p. ej. G-ABC123XYZ).',
-            'settings.tiktok_pixel_id.regex' => 'El ID del TikTok Pixel son letras mayúsculas y números (p. ej. CABC123DEF456GHI).',
-            'settings.base_url.url' => 'Escribe la URL completa, con https://.',
-        ]);
+        $messages = ['settings.base_url.url' => 'Escribe la URL completa, con https://.'];
+        foreach (Integrations::PIXEL_BRANDS as [$prefix, $brandName]) {
+            $messages += [
+                "settings.{$prefix}meta_pixel_id.regex" => "{$brandName}: el ID del Meta Pixel son solo números (p. ej. 1234567890123456).",
+                "settings.{$prefix}ga4_id.regex" => "{$brandName}: el ID de Google Analytics 4 empieza con G- (p. ej. G-ABC123XYZ).",
+                "settings.{$prefix}tiktok_pixel_id.regex" => "{$brandName}: el ID del TikTok Pixel son letras mayúsculas y números (p. ej. CABC123DEF456GHI).",
+                "settings.{$prefix}meta_test_event_code.regex" => "{$brandName}: el código de prueba de Meta solo lleva letras y números.",
+                "settings.{$prefix}tiktok_test_event_code.regex" => "{$brandName}: el código de prueba de TikTok solo lleva letras y números.",
+            ];
+        }
+        $validated = $request->validate($rules + ['enabled' => ['nullable', 'boolean']], $messages);
 
         $setting = IntegrationSetting::for($provider);
         $settings = $setting->settings ?? [];
-        foreach (self::FIELDS[$provider] as [$key, , $secret]) {
+        foreach ($allFields[$provider] as [$key, , $secret]) {
             $value = trim((string) data_get($validated, "settings.$key", ''));
             // Un secreto vacío conserva el guardado; los demás campos se pueden vaciar (vuelven al .env).
             if ($value !== '' || ! $secret) {
@@ -198,6 +216,6 @@ class IntegrationController extends Controller
 
     private function label(string $provider): string
     {
-        return ['crm' => 'CRM Livex', 'zazu' => 'Zazu', 'pixels' => 'Píxeles de anuncios'][$provider];
+        return ['crm' => 'CRM Livex', 'zazu' => 'Zazu', 'pixels' => 'Píxeles de anuncios', 'whatsapp' => 'WhatsApp'][$provider];
     }
 }

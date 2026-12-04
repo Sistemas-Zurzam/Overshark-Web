@@ -3,6 +3,7 @@ import './ocean-particles';
 import './line-transition';
 import './product-page';
 import './cart-suggestions';
+import './pilot-offers';
 import './account';
 import './legal-modal';
 import './promo-countdown';
@@ -1522,10 +1523,10 @@ document.querySelectorAll('form[data-compress-images]').forEach((form) => {
 // ajusta al tipo elegido (largo máximo, teclado y caracteres válidos). El servidor valida lo mismo
 // (App\Support\DocumentNumber).
 const DOC_FORMATS = {
-    DNI: { max: 8, invalid: /\D/g, mode: 'numeric', hint: '8 dígitos' },
-    CE: { max: 12, invalid: /[^0-9a-z]/gi, mode: 'text', hint: '9 a 12 caracteres' },
-    RUC: { max: 11, invalid: /\D/g, mode: 'numeric', hint: '11 dígitos' },
-    Pasaporte: { max: 12, invalid: /[^0-9a-z]/gi, mode: 'text', hint: '6 a 12 caracteres' },
+    DNI: { max: 8, pattern: '\\d{8}', invalid: /\D/g, mode: 'numeric', hint: '8 dígitos' },
+    CE: { max: 12, pattern: '[0-9A-Za-z]{9,12}', invalid: /[^0-9a-z]/gi, mode: 'text', hint: '9 a 12 caracteres' },
+    RUC: { max: 11, pattern: '\\d{11}', invalid: /\D/g, mode: 'numeric', hint: '11 dígitos' },
+    Pasaporte: { max: 12, pattern: '[0-9A-Za-z]{6,12}', invalid: /[^0-9a-z]/gi, mode: 'text', hint: '6 a 12 caracteres' },
 };
 
 document.querySelectorAll('[data-doc-number]').forEach((input) => {
@@ -1535,6 +1536,8 @@ document.querySelectorAll('[data-doc-number]').forEach((input) => {
     const apply = () => {
         const format = DOC_FORMATS[select.value] ?? DOC_FORMATS.DNI;
         input.maxLength = format.max;
+        input.pattern = format.pattern;
+        input.title = format.hint;
         input.inputMode = format.mode;
         input.placeholder = format.hint;
         input.value = input.value.replace(format.invalid, '').slice(0, format.max).toUpperCase();

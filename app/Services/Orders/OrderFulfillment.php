@@ -25,11 +25,13 @@ class OrderFulfillment
     public const TASKS = [
         'crm_venta' => RegisterCrmSale::class,
         'correo' => SendOrderEmail::class,
+        'whatsapp' => \App\Services\Orders\Tasks\SendOrderWhatsApp::class,
     ];
 
     public const LABELS = [
         'crm_venta' => 'Venta en el CRM (nota de venta, Zazu, ERP y boleta)',
         'correo' => 'Correo de confirmación a la clienta',
+        'whatsapp' => 'WhatsApp de confirmación (solo si la clienta no dejó correo)',
     ];
 
     /** Tareas que se corren en el momento de confirmar el pedido (el resto sale por la cola). */

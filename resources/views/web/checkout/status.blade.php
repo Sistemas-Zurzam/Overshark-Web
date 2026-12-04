@@ -70,7 +70,7 @@
                 <section class="flex flex-col items-start gap-4 bg-[#171515] p-6 text-white sm:p-10">
                     <p class="bg-[#127a4b] px-3 py-1.5 text-[12px] font-extrabold uppercase">✓ Pedido confirmado</p>
                     <h1 class="text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">¡Gracias, {{ $firstName }}! Ya estamos preparando tu pedido</h1>
-                    <p class="text-[15px] text-[#dedbd3]">Pedido {{ $order->displayNumber() }} · Te enviamos el detalle por WhatsApp{{ $order->email ? ' y correo' : '' }}.</p>
+                    <p class="text-[15px] text-[#dedbd3]">Pedido {{ $order->displayNumber() }} · Te enviamos el detalle {{ $order->email ? 'por correo' : 'por WhatsApp' }}.</p>
                 </section>
                 <div class="grid gap-6 sm:grid-cols-3">
                     <div class="flex flex-col gap-1.5 bg-[#f3f1ec] p-5">

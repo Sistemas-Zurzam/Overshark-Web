@@ -49,6 +49,33 @@ class SessionCart
     }
 
     /**
+     * Agrega UNA unidad de una variante como oferta especial (App\Support\PilotOffers): el precio guardado es el regular
+     * y el descuento lo aplica CartPricing mientras el carrito siga llevando la prenda que activa la oferta.
+     */
+    public static function addOffer(Producto $variant, string $stage, float $percent): void
+    {
+        if ((int) $variant->stock <= 0 || (float) $variant->price <= 0) {
+            return;
+        }
+
+        $items = session('cart.items', []);
+        $items[(string) $variant->id] = [
+            'producto_id' => $variant->id,
+            'variant_id' => $variant->id,
+            'producto' => $variant->name,
+            'qty' => 1,
+            'price' => (float) $variant->price,
+            'regular_price' => null,
+            'color' => $variant->color,
+            'talla' => $variant->talla,
+            'image' => self::imageFor($variant, $variant),
+            'offer' => ['stage' => $stage, 'percent' => $percent],
+        ];
+
+        session(['cart.items' => $items]);
+    }
+
+    /**
      * Unidades de la variante que ya están en el carrito.
      */
     public static function quantityOf(int $variantId): int
@@ -56,7 +83,7 @@ class SessionCart
         return (int) (session('cart.items', [])[(string) $variantId]['qty'] ?? 0);
     }
 
-    private static function imageFor(Producto $variant, Producto $product): string
+    public static function imageFor(Producto $variant, Producto $product): string
     {
         $galleryImages = ProductoColorImage::query()
             ->where('product_name', $variant->name)

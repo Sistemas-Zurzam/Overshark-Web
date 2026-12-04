@@ -8,9 +8,10 @@
         ->orderBy('name')
         ->get();
     $cartItems = collect(session('cart.items', []));
-    $cartCount = $cartItems->sum('qty');
     // Total con combos automáticos, ofertas y escalones (App\Support\CartPricing): el mismo que se cobra.
     $cartPricing = $cartItems->isNotEmpty() ? \App\Support\CartPricing::price($cartItems->all()) : null;
+    // Prendas (un combo de 4 cuenta 4): el mismo criterio que /carrito y «Ver mi pedido (N)».
+    $cartCount = (int) ($cartPricing['units'] ?? 0);
     $cartTotal = (float) ($cartPricing['net'] ?? 0);
     // Lo mismo que muestra /carrito debajo de las prendas: «Llevas 1 de 2», ofertas cruzadas y la meta de envío.
     $cartCrossSell = $cartPricing ? \App\Support\CartPricing::crossSell($cartPricing, 3) : [];
@@ -124,7 +125,7 @@
                         <img src="{{ asset('images/nav/mobile/cuenta.svg') }}" alt="" width="20" height="20">
                         @if ($customerAccount)<span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#2fb37f] ring-2 ring-white" aria-hidden="true"></span>@endif
                     </a>
-                    <button type="button" data-cart-open class="os-mnav__btn os-mnav__btn--bag os-focus" aria-label="Carrito de compras, {{ $cartCount }} {{ $cartCount === 1 ? 'producto' : 'productos' }}, total S/{{ number_format($cartTotal, 2) }}">
+                    <button type="button" data-cart-open class="os-mnav__btn os-mnav__btn--bag os-focus" aria-label="Carrito de compras, {{ $cartCount }} {{ $cartCount === 1 ? 'prenda' : 'prendas' }}, total S/{{ number_format($cartTotal, 2) }}">
                         <img src="{{ asset('images/nav/mobile/bolsa.svg') }}" alt="" width="24" height="24">
                         @if ($cartCount > 0)
                             <span class="os-mnav__count" aria-hidden="true">{{ $cartCount }}</span>
@@ -195,7 +196,7 @@
                     @endif
                     {{-- Total del pedido junto a la bolsa (Figma «Nav Principal»): se actualiza al agregar con la hoja rápida. --}}
                     <a href="{{ route('web.cart.index') }}" class="os-focus os-nav-total" data-nav-total aria-label="Ver mi pedido, total S/{{ number_format($cartTotal, 2) }}">S/{{ number_format($cartTotal, 2) }}</a>
-                    <button type="button" data-cart-open class="os-focus os-nav-icon relative" aria-label="Carrito de compras, {{ $cartCount }} {{ $cartCount === 1 ? 'producto' : 'productos' }}, total S/{{ number_format($cartTotal, 2) }}">
+                    <button type="button" data-cart-open class="os-focus os-nav-icon relative" aria-label="Carrito de compras, {{ $cartCount }} {{ $cartCount === 1 ? 'prenda' : 'prendas' }}, total S/{{ number_format($cartTotal, 2) }}">
                         <img src="{{ asset('images/nav/bolsa.svg') }}" alt="" width="22" height="22">
                         @if ($cartCount > 0)
                             <span class="os-nav-count" aria-hidden="true">{{ $cartCount }}</span>
@@ -335,7 +336,7 @@
                         </div>
                         @if ($isCombo)
                             <p class="mt-1 text-[11px] font-extrabold uppercase tracking-[1.5px] text-[var(--hh-accent)]">Combo</p>
-                            @foreach (collect($item['selections'] ?? [])->take(3) as $selection)
+                            @foreach (collect($item['selections'] ?? []) as $selection)
                                 <p class="mt-0.5 truncate text-[13px] font-medium text-[#545966]">{{ $nice($selection['producto'] ?? 'Producto') }} · {{ $selection['talla'] ?? '-' }} · {{ $nice($selection['color'] ?? '-') }}</p>
                             @endforeach
                         @else
@@ -478,6 +479,11 @@
 
     @if ($suggestAdded && $suggestions->isNotEmpty())
         @include('web.partials.cart-suggestions-modal', ['added' => $suggestAdded, 'suggestions' => $suggestions, 'suggestionTitle' => $suggestionTitle ?? null])
+    @endif
+
+    {{-- Oferta al salir del sitio (piloto, config/offers.php): solo existe si el carrito lleva la prenda piloto. --}}
+    @if ($exitOffer = \App\Support\PilotOffers::offer('salida'))
+        @include('web.partials.pilot-exit-offer', ['offer' => $exitOffer])
     @endif
 
     {{-- Una página puede traer su propio footer (p. ej. la home de Overshark Girls). --}}

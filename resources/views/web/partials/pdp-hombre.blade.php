@@ -39,6 +39,8 @@
             ->selectRaw('MIN(id) as id, zazu_company_id, MAX(empresa_nombre) as empresa_nombre, MAX(marca) as marca, name, SUM(stock) as total_stock, MIN(price) as min_price, MAX(imagen) as imagen')
             ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->withColorPhoto()
             ->where('name', '!=', $producto->name)
+            // Mezcla Overshark y Bravos, pero nunca prendas de Girls en la ficha de un polo de hombre.
+            ->tap(fn ($query) => \App\Support\GirlsHome::exceptGirls($query))
             ->groupBy('zazu_company_id', 'name')->orderByDesc('total_stock')->limit(40)->get()
             ->filter(fn ($product) => in_array(\App\Support\StorefrontCategories::slugFor($product->name, null, 'hombre'), $wanted, true))
             ->take(2)->values(),

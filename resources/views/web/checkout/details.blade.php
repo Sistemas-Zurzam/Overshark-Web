@@ -64,7 +64,7 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <label class="os-form__field">
                     <span class="os-form__label">Celular (WhatsApp)</span>
-                    <input type="tel" name="phone" value="{{ $value('phone') }}" required autocomplete="tel-national" inputmode="numeric" maxlength="9" placeholder="9XX XXX XXX" @class(['os-form__input', 'is-invalid' => $hasError('phone')]) data-digits-only data-remember>
+                    <input type="tel" name="phone" value="{{ $value('phone') }}" required autocomplete="tel-national" inputmode="numeric" minlength="9" maxlength="9" pattern="9\d{8}" title="Celular de 9 dígitos que empieza con 9" placeholder="9XX XXX XXX" @class(['os-form__input', 'is-invalid' => $hasError('phone')]) data-digits-only data-remember>
                     @error('phone')<span class="os-form__error">{{ $message }}</span>@enderror
                 </label>
                 <div class="os-form__field">
@@ -187,11 +187,11 @@
                 <p class="text-[13px] text-[#5f5c57]">Con factura se piden RUC (11 dígitos) y razón social.</p>
                 <div @class(['grid gap-4 sm:grid-cols-2', 'hidden' => $invoice !== 'factura']) data-ck-company>
                     <label class="os-form__field"><span class="os-form__label">RUC</span>
-                        <input type="text" name="ruc" value="{{ $value('ruc') }}" inputmode="numeric" maxlength="11" placeholder="20XXXXXXXXX" @class(['os-form__input', 'is-invalid' => $hasError('ruc')])>
+                        <input type="text" name="ruc" value="{{ $value('ruc') }}" inputmode="numeric" minlength="11" maxlength="11" pattern="(10|20)\d{9}" title="RUC de 11 dígitos que empieza con 10 o 20" data-digits-only data-ck-ruc @required($invoice === 'factura') placeholder="20XXXXXXXXX" @class(['os-form__input', 'is-invalid' => $hasError('ruc')])>
                         @error('ruc')<span class="os-form__error">{{ $message }}</span>@enderror
                     </label>
                     <label class="os-form__field"><span class="os-form__label">Razón social</span>
-                        <input type="text" name="razon_social" value="{{ $value('razon_social') }}" placeholder="Nombre de la empresa" @class(['os-form__input', 'is-invalid' => $hasError('razon_social')])>
+                        <input type="text" name="razon_social" value="{{ $value('razon_social') }}" data-ck-razon @required($invoice === 'factura') placeholder="Nombre de la empresa" @class(['os-form__input', 'is-invalid' => $hasError('razon_social')])>
                         @error('razon_social')<span class="os-form__error">{{ $message }}</span>@enderror
                     </label>
                 </div>

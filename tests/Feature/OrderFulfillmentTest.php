@@ -100,7 +100,8 @@ class OrderFulfillmentTest extends TestCase
         Http::assertNothingSent();
 
         // Sin CRM configurado, la venta en el CRM se simula con su nota de venta.
-        $this->assertSame($this->allTasks(OrderTask::DONE), $this->tasks($order));
+        // WhatsApp se omite: estos pedidos llevan correo.
+        $this->assertSame(array_merge($this->allTasks(OrderTask::DONE), ['whatsapp' => OrderTask::SKIPPED]), $this->tasks($order));
         $this->assertSame('NV-SIM-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT), $order->refresh()->nota_venta);
 
         $this->withoutMiddleware(AuthenticateJwt::class)->actingAs(User::factory()->create());
@@ -164,12 +165,12 @@ class OrderFulfillmentTest extends TestCase
 
         // Al confirmarse el pago (lo hace el sistema de pago, no el panel) arranca la venta en el CRM, aún sin configurar.
         \App\Services\Orders\OrderPayments::confirm($order);
-        $this->assertSame(['correo' => OrderTask::DONE, 'crm_venta' => OrderTask::SKIPPED], $this->tasks($order));
+        $this->assertSame(['correo' => OrderTask::DONE, 'crm_venta' => OrderTask::SKIPPED, 'whatsapp' => OrderTask::SKIPPED], $this->tasks($order));
         $this->assertStringContainsString('CRM_SEND_SALES', $order->tasks()->where('task', 'crm_venta')->value('message'));
 
         // Volver a confirmar no duplica las tareas.
         \App\Services\Orders\OrderPayments::confirm($order->refresh());
-        $this->assertSame(2, $order->tasks()->count());
+        $this->assertSame(3, $order->tasks()->count());
     }
 
     public function test_a_failing_task_is_recorded_and_can_be_retried_from_the_admin(): void

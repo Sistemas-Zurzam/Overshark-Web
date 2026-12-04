@@ -9,8 +9,14 @@ import deliveryCoverage from '../data/delivery-coverage.json';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const title = productTitle;
+// Los nombres del ubigeo vienen sin tildes: solo se corrige lo que se muestra (el valor que se envía no cambia).
+const ACCENTED = {
+    ANCASH: 'Áncash', APURIMAC: 'Apurímac', HUANUCO: 'Huánuco', JUNIN: 'Junín', 'SAN MARTIN': 'San Martín',
+};
+const label = (name) => ACCENTED[String(name).trim().toUpperCase()] ?? title(name);
+
 const options = (items, placeholder, selected) => `<option value="">${placeholder}</option>${items
-    .map((item) => `<option value="${item.id}"${String(item.id) === String(selected) ? ' selected' : ''}>${esc(title(item.name))}</option>`).join('')}`;
+    .map((item) => `<option value="${item.id}"${String(item.id) === String(selected) ? ' selected' : ''}>${esc(label(item.name))}</option>`).join('')}`;
 
 const details = document.querySelector('[data-checkout-details]');
 
@@ -352,7 +358,10 @@ if (details) {
     }));
 
     details.querySelectorAll('[data-ck-invoice]').forEach((radio) => radio.addEventListener('change', () => {
-        $('[data-ck-company]').classList.toggle('hidden', radio.value !== 'factura' || !radio.checked);
+        const isInvoice = radio.value === 'factura' && radio.checked;
+        $('[data-ck-company]').classList.toggle('hidden', !isInvoice);
+        $('[data-ck-ruc]').required = isInvoice;
+        $('[data-ck-razon]').required = isInvoice;
     }));
 
     details.addEventListener('submit', (event) => {

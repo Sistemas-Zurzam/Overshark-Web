@@ -92,29 +92,126 @@ class Integrations
         return $zazu === null || $zazu->enabled;
     }
 
+    /** Marcas con píxeles propios: clave => [prefijo de los campos guardados, nombre]. Overshark conserva los campos sin prefijo. */
+    public const PIXEL_BRANDS = ['overshark' => ['', 'Overshark'], 'girls' => ['girls_', 'Overshark Girls'], 'bravos' => ['bravos_', 'Bravos']];
+
+    /** Campos de un píxel por marca: [clave base, etiqueta, ¿secreto?]. */
+    public const PIXEL_FIELDS = [
+        ['meta_pixel_id', 'ID del Meta Pixel', false],
+        ['meta_capi_token', 'Meta · token de la API de Conversiones (envía los eventos desde el servidor)', true],
+        ['meta_test_event_code', 'Meta · código de prueba (vacío en producción)', false],
+        ['ga4_id', 'ID de Google Analytics 4 (G-…)', false],
+        ['tiktok_pixel_id', 'ID del TikTok Pixel', false],
+        ['tiktok_events_token', 'TikTok · token de la Events API (envía los eventos desde el servidor)', true],
+        ['tiktok_test_event_code', 'TikTok · código de prueba (vacío en producción)', false],
+    ];
+
+    /** Todos los campos de píxeles guardados, de todas las marcas: [clave guardada, etiqueta, ¿secreto?]. */
+    public static function pixelFields(): array
+    {
+        $fields = [];
+        foreach (self::PIXEL_BRANDS as [$prefix]) {
+            foreach (self::PIXEL_FIELDS as [$key, $label, $secret]) {
+                $fields[] = [$prefix.$key, $label, $secret];
+            }
+        }
+
+        return $fields;
+    }
+
+    /** Marca de la página que se muestra: Bravos, Girls (línea mujer) u Overshark. Una ruta puede fijarla con el atributo pixel.brand. */
+    public static function currentBrand(): string
+    {
+        $request = request();
+        if ($forced = $request->attributes->get('pixel.brand')) {
+            return $forced;
+        }
+        if ($request->is('marcas/bravos*') || mb_strtolower((string) $request->query('marca')) === 'bravos') {
+            return 'bravos';
+        }
+
+        return session('storefront.line') === 'mujer' ? 'girls' : 'overshark';
+    }
+
     /**
-     * IDs de los píxeles activos que se cargan en la tienda.
+     * IDs de los píxeles activos de la marca (por defecto la de la página). Una marca sin ID propio para una plataforma
+     * usa el de Overshark, para no dejar de medir mientras se configura.
      *
      * @return array{meta: ?string, ga4: ?string, tiktok: ?string}
      */
-    public static function pixels(): array
+    public static function pixels(?string $brand = null): array
     {
+        $brand ??= self::currentBrand();
         // Una consulta por solicitud (se guarda en la solicitud, no en el proceso: un cambio del panel aplica enseguida).
         $request = request();
-        if ($request->attributes->has('integrations.pixels')) {
-            return $request->attributes->get('integrations.pixels');
+        $cacheKey = 'integrations.pixels.'.$brand;
+        if ($request->attributes->has($cacheKey)) {
+            return $request->attributes->get($cacheKey);
         }
 
+        $row = self::pixelRow($request);
+        $pixels = [];
+        foreach (['meta' => 'meta_pixel_id', 'ga4' => 'ga4_id', 'tiktok' => 'tiktok_pixel_id'] as $platform => $key) {
+            $pixels[$platform] = self::pixelId($row, self::pixelOwner($row, $brand, $key), $key);
+        }
+        $request->attributes->set($cacheKey, $pixels);
+
+        return $pixels;
+    }
+
+    /**
+     * Plataformas a las que se envían los eventos desde el servidor (API de Conversiones de Meta y Events API de
+     * TikTok): solo las que tienen guardados el ID del píxel y el token de acceso, con los píxeles activos.
+     *
+     * @return array<string, array{pixel: string, token: string, test: ?string}>
+     */
+    public static function serverTargets(?string $brand = null): array
+    {
+        $brand ??= self::currentBrand();
+        $row = self::pixelRow(request());
+        $targets = [];
+        foreach (['meta' => ['meta_pixel_id', 'meta_capi_token', 'meta_test_event_code'], 'tiktok' => ['tiktok_pixel_id', 'tiktok_events_token', 'tiktok_test_event_code']] as $platform => [$idKey, $tokenKey, $testKey]) {
+            // ID, token y código de prueba salen juntos de la misma marca: la de la página o, si no tiene ID, Overshark.
+            $owner = self::pixelOwner($row, $brand, $idKey);
+            $prefix = self::PIXEL_BRANDS[$owner][0];
+            $id = self::pixelId($row, $owner, $idKey);
+            $token = trim((string) $row?->value($prefix.$tokenKey));
+            if ($id && $token !== '') {
+                $targets[$platform] = ['pixel' => $id, 'token' => $token, 'test' => trim((string) $row?->value($prefix.$testKey)) ?: null];
+            }
+        }
+
+        return $targets;
+    }
+
+    private static function pixelRow($request): ?IntegrationSetting
+    {
+        if ($request->attributes->has('integrations.pixel-row')) {
+            return $request->attributes->get('integrations.pixel-row');
+        }
         try {
             $row = IntegrationSetting::query()->where('provider', 'pixels')->where('enabled', true)->first();
         } catch (\Throwable) {
             $row = null;
         }
-        $id = fn (string $key) => ($value = trim((string) $row?->value($key))) !== '' && preg_match(self::PIXEL_PATTERNS[$key], $value) ? $value : null;
-        $pixels = ['meta' => $id('meta_pixel_id'), 'ga4' => $id('ga4_id'), 'tiktok' => $id('tiktok_pixel_id')];
-        $request->attributes->set('integrations.pixels', $pixels);
+        $request->attributes->set('integrations.pixel-row', $row);
 
-        return $pixels;
+        return $row;
+    }
+
+    /** Marca cuyo ID se usa para esa plataforma: la propia si tiene uno válido, si no Overshark. */
+    private static function pixelOwner(?IntegrationSetting $row, string $brand, string $key): string
+    {
+        $brand = isset(self::PIXEL_BRANDS[$brand]) ? $brand : 'overshark';
+
+        return $brand !== 'overshark' && self::pixelId($row, $brand, $key) === null ? 'overshark' : $brand;
+    }
+
+    private static function pixelId(?IntegrationSetting $row, string $brand, string $key): ?string
+    {
+        $value = trim((string) $row?->value(self::PIXEL_BRANDS[$brand][0].$key));
+
+        return $value !== '' && preg_match(self::PIXEL_PATTERNS[$key], $value) ? $value : null;
     }
 
     /**

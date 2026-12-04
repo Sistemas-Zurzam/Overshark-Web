@@ -33,6 +33,10 @@
 @endphp
 
 @section('checkout')
+    {{-- Oferta justo antes de pagar (piloto): el color ya viene elegido, la clienta solo elige su talla. --}}
+    @if ($pilotOffer = \App\Support\PilotOffers::offer('pago'))
+        <div class="mb-6 max-w-[640px]">@include('web.partials.pilot-offer', ['offer' => $pilotOffer])</div>
+    @endif
     <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
         <form method="POST" action="{{ route('web.checkout.place') }}" class="flex min-w-0 flex-col gap-5" novalidate
             data-checkout-payment data-total="{{ number_format($total, 2, '.', '') }}">

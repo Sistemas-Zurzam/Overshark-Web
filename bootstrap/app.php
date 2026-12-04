@@ -35,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Encabezados de seguridad en toda la web, el panel incluido.
         $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
 
+        // Cookies de Meta y TikTok (las crean sus píxeles, no Laravel): se leen tal cual para enviar sus eventos desde el servidor.
+        $middleware->encryptCookies(except: ['_fbp', '_fbc', '_ttp']);
+
         // www.overshark.com.pe → overshark.com.pe (301), antes de abrir sesión: Google ve una sola dirección.
         $middleware->web(prepend: [\App\Http\Middleware\CanonicalHost::class]);
 

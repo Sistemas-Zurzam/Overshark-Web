@@ -43,7 +43,7 @@
                     fbq('track', name, {
                         value: data.value, currency: data.currency, content_type: 'product', content_ids: ids, num_items: count,
                         contents: items.map(function (item) { return {id: item.id, quantity: item.quantity, item_price: item.price}; })
-                    }, data.order_id ? {eventID: name + '-' + data.order_id} : {});
+                    }, data.event_id ? {eventID: data.event_id} : {});
                 }
                 if (window.gtag) {
                     var params = {currency: data.currency, value: data.value, items: items.map(function (item) { return {item_id: item.id, item_name: item.name, price: item.price, quantity: item.quantity}; })};
@@ -54,7 +54,7 @@
                     ttq.track(tiktok[name], {
                         value: data.value, currency: data.currency, content_type: 'product',
                         contents: items.map(function (item) { return {content_id: item.id, content_name: item.name, price: item.price, quantity: item.quantity}; })
-                    }, data.order_id ? {event_id: name + '-' + data.order_id} : {});
+                    }, data.event_id ? {event_id: data.event_id} : {});
                 }
             });
         })(@json($pixelEvents));
