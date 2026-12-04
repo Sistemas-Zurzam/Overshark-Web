@@ -25,14 +25,14 @@ final class CheckoutOffers
 
     public const MAX_PERCENT = 90;
 
-    /** @return array{enabled: bool, trigger: string, stages: array<string, array{enabled: bool, product: string, percent: float, mode: string}>, pack: array{enabled: bool, product: string, qty: int, price: float, margin: int}} */
+    /** @return array{enabled: bool, trigger: string, stages: array<string, array{enabled: bool, products: list<string>, percent: float, mode: string}>, pack: array{enabled: bool, product: string, qty: int, price: float, margin: int}} */
     public static function defaults(): array
     {
         $stages = [];
         foreach ((array) config('offers.pilot.stages', []) as $stage => $config) {
             $stages[$stage] = [
                 'enabled' => true,
-                'product' => (string) ($config['product'] ?? ''),
+                'products' => self::names((string) ($config['product'] ?? '')),
                 'percent' => (float) ($config['percent'] ?? 10),
                 'mode' => (string) ($config['mode'] ?? 'choose'),
             ];
@@ -65,7 +65,12 @@ final class CheckoutOffers
         }
         foreach ($defaults['stages'] as $stage => $base) {
             if (isset($saved['stages'][$stage]) && is_array($saved['stages'][$stage])) {
-                $settings['stages'][$stage] = array_merge($base, array_intersect_key($saved['stages'][$stage], $base));
+                $row = $saved['stages'][$stage];
+                // Etapas guardadas con una sola prenda («product») pasan a la lista «products».
+                if (! isset($row['products']) && isset($row['product'])) {
+                    $row['products'] = self::names((string) $row['product']);
+                }
+                $settings['stages'][$stage] = array_merge($base, array_intersect_key($row, $base));
             }
         }
 
@@ -87,12 +92,14 @@ final class CheckoutOffers
     public static function stage(string $stage): ?array
     {
         $config = self::settings()['stages'][$stage] ?? null;
-        if (! is_array($config) || ! $config['enabled'] || trim((string) $config['product']) === '') {
+        $products = is_array($config) ? self::names(implode(',', (array) ($config['products'] ?? []))) : [];
+        if (! is_array($config) || ! $config['enabled'] || $products === []) {
             return null;
         }
 
         return [
-            'product' => mb_strtoupper(trim((string) $config['product'])),
+            // Orden de prioridad: se ofrece la primera que tenga stock y no esté ya en el carrito.
+            'products' => $products,
             'percent' => min(self::MAX_PERCENT, max(1, (float) $config['percent'])),
             'mode' => array_key_exists($config['mode'], self::MODES) ? $config['mode'] : 'choose',
         ];
@@ -112,7 +119,7 @@ final class CheckoutOffers
         ];
     }
 
-    /** @return list<string> */
+    /** Nombres en mayúsculas sin repetir, desde una lista o un texto separado por comas. @return list<string> */
     public static function names(string $text): array
     {
         return collect(explode(',', $text))

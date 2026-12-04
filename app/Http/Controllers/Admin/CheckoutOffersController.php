@@ -45,10 +45,12 @@ class CheckoutOffersController extends Controller
 
         $validated = $request->validate([
             'enabled' => ['nullable', 'boolean'],
-            'trigger' => ['nullable', 'string', 'max:500'],
+            'trigger' => ['nullable', 'array', 'max:50'],
+            'trigger.*' => ['string', 'max:255', $productExists()],
             'stages' => ['required', 'array'],
             'stages.*.enabled' => ['nullable', 'boolean'],
-            'stages.*.product' => ['required', 'string', 'max:255', $productExists()],
+            'stages.*.products' => ['required', 'array', 'min:1', 'max:30'],
+            'stages.*.products.*' => ['required', 'string', 'max:255', $productExists()],
             'stages.*.percent' => ['required', 'numeric', 'min:1', 'max:'.CheckoutOffers::MAX_PERCENT],
             'stages.*.mode' => ['required', Rule::in(array_keys(CheckoutOffers::MODES))],
             'pack.enabled' => ['nullable', 'boolean'],
@@ -60,7 +62,7 @@ class CheckoutOffersController extends Controller
             'stages.*.percent.max' => 'El descuento máximo es '.CheckoutOffers::MAX_PERCENT.' %.',
         ]);
 
-        $trigger = implode(', ', CheckoutOffers::names((string) ($validated['trigger'] ?? '')));
+        $trigger = implode(', ', CheckoutOffers::names(implode(',', $validated['trigger'] ?? [])));
         if ((bool) ($validated['enabled'] ?? false) && $trigger === '') {
             return back()->withInput()->withErrors(['trigger' => 'Indica al menos una prenda que active las ofertas.']);
         }
@@ -73,7 +75,7 @@ class CheckoutOffersController extends Controller
             }
             $stages[$stage] = [
                 'enabled' => (bool) ($row['enabled'] ?? false),
-                'product' => mb_strtoupper(trim((string) $row['product'])),
+                'products' => CheckoutOffers::names(implode(',', $row['products'])),
                 'percent' => (float) $row['percent'],
                 'mode' => (string) $row['mode'],
             ];

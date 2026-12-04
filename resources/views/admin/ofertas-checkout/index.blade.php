@@ -35,11 +35,16 @@
                 Ofertas del checkout activas en la tienda
             </label>
 
-            <label class="mt-5 block">
-                <span class="{{ $label }}">Prendas que activan las ofertas</span>
-                <input type="text" name="trigger" value="{{ $old('trigger', $settings['trigger']) }}" class="{{ $field }}" placeholder="WAFFLE, BOXY FIT">
-                <span class="mt-1.5 block text-xs text-admin-text-secondary">Nombres de producto separados por coma, tal como aparecen en el catálogo. Las ofertas solo salen mientras el carrito lleve una de estas prendas.</span>
-            </label>
+            <div class="mt-5">
+                @include('admin.ofertas-checkout._multiselect', [
+                    'name' => 'trigger',
+                    'selected' => old('trigger', \App\Support\CheckoutOffers::names($settings['trigger'])),
+                    'options' => $products,
+                    'label' => 'Prendas que activan las ofertas',
+                    'placeholder' => 'Escribe para buscar una prenda…',
+                ])
+                <span class="mt-1.5 block text-xs text-admin-text-secondary">Las ofertas solo salen mientras el carrito lleve una de estas prendas (también dentro de un combo).</span>
+            </div>
         </section>
 
         <datalist id="productos-catalogo">
@@ -63,10 +68,16 @@
                 </div>
 
                 <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.6fr_1.4fr]">
-                    <label>
-                        <span class="{{ $label }}">Prenda que se ofrece</span>
-                        <input type="text" name="stages[{{ $stage }}][product]" list="productos-catalogo" value="{{ $old("stages.$stage.product", $row['product']) }}" class="{{ $field }}" placeholder="SLIM FIT">
-                    </label>
+                    <div>
+                        @include('admin.ofertas-checkout._multiselect', [
+                            'name' => "stages[$stage][products]",
+                            'selected' => old("stages.$stage.products", $row['products']),
+                            'options' => $products,
+                            'label' => 'Prendas que se ofrecen (en orden de prioridad)',
+                            'placeholder' => 'Escribe para buscar una prenda…',
+                        ])
+                        <span class="mt-1.5 block text-xs text-admin-text-secondary">Se ofrece la primera que tenga stock y no esté ya en el carrito.</span>
+                    </div>
                     <label>
                         <span class="{{ $label }}">Descuento (%)</span>
                         <input type="number" name="stages[{{ $stage }}][percent]" step="0.5" min="1" max="{{ $maxPercent }}" value="{{ $old("stages.$stage.percent", $row['percent']) }}" class="{{ $field }}">
@@ -121,4 +132,93 @@
             <button type="submit" class="bg-admin-text px-6 py-3 text-xs font-extrabold uppercase tracking-[1px] text-white">Guardar ofertas</button>
         </div>
     </form>
+
+    <script>
+        // Selector de varias prendas: se escribe para filtrar, se elige de la lista y cada elegida queda como ficha que se quita.
+        document.querySelectorAll('[data-multiselect]').forEach((root) => {
+            const name = root.dataset.name;
+            const options = JSON.parse(root.dataset.options || '[]');
+            const chips = root.querySelector('[data-chips]');
+            const input = root.querySelector('[data-input]');
+            const list = root.querySelector('[data-list]');
+            let items = JSON.parse(root.dataset.selected || '[]');
+
+            const norm = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+            const available = () => options.filter((option) => !items.includes(option));
+
+            function renderChips() {
+                chips.replaceChildren();
+                items.forEach((item, index) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1.5 bg-admin-text px-2.5 py-1 text-xs font-bold text-white';
+                    chip.textContent = item;
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = name + '[]';
+                    hidden.value = item;
+                    chip.appendChild(hidden);
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'ml-0.5 text-white/70 hover:text-white';
+                    remove.setAttribute('aria-label', 'Quitar ' + item);
+                    remove.textContent = '×';
+                    remove.addEventListener('mousedown', (event) => event.preventDefault());
+                    remove.addEventListener('click', () => { items.splice(index, 1); renderChips(); input.focus(); });
+                    chip.appendChild(remove);
+                    chips.appendChild(chip);
+                });
+            }
+
+            function add(value) {
+                const clean = norm(value);
+                if (clean && !items.includes(clean)) {
+                    items.push(clean);
+                    renderChips();
+                }
+                input.value = '';
+                hideList();
+            }
+
+            function showList() {
+                const query = norm(input.value);
+                const matches = available().filter((option) => norm(option).includes(query)).slice(0, 12);
+                list.replaceChildren();
+                matches.forEach((option) => {
+                    const row = document.createElement('li');
+                    row.className = 'cursor-pointer px-3.5 py-2 text-sm text-admin-text hover:bg-admin-subtle';
+                    row.textContent = option;
+                    row.addEventListener('mousedown', (event) => { event.preventDefault(); add(option); });
+                    list.appendChild(row);
+                });
+                if (matches.length === 0 && query !== '') {
+                    const row = document.createElement('li');
+                    row.className = 'px-3.5 py-2 text-sm text-admin-text-secondary';
+                    row.textContent = 'Sin coincidencias: Enter para agregar «' + query + '»';
+                    list.appendChild(row);
+                }
+                list.hidden = list.childElementCount === 0;
+            }
+
+            function hideList() { list.hidden = true; }
+
+            input.addEventListener('input', showList);
+            input.addEventListener('focus', showList);
+            input.addEventListener('blur', hideList);
+            input.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    if (norm(input.value) === '') return;
+                    const first = available().find((option) => norm(option).includes(norm(input.value)));
+                    add(first ?? input.value);
+                } else if (event.key === 'Backspace' && input.value === '' && items.length) {
+                    items.pop();
+                    renderChips();
+                } else if (event.key === 'Escape') {
+                    hideList();
+                }
+            });
+
+            renderChips();
+        });
+    </script>
 @endsection

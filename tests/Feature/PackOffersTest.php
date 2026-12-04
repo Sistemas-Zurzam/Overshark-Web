@@ -22,6 +22,7 @@ class PackOffersTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         config(['offers.pilot.enabled' => false]);
+        $this->variant('NEGRO', 'M', 1, 'WAFFLE');
     }
 
     private function variant(string $color, string $size, int $stock, string $name = 'POLO CLASICO'): Producto
@@ -41,7 +42,7 @@ class PackOffersTest extends TestCase
     /** Las tres etapas de la oferta por porcentaje (el panel las pide siempre), apagadas. */
     private function stages(): array
     {
-        $stage = ['enabled' => null, 'product' => 'POLO CLASICO', 'percent' => 10, 'mode' => 'choose'];
+        $stage = ['enabled' => null, 'products' => ['POLO CLASICO'], 'percent' => 10, 'mode' => 'choose'];
 
         return ['agregar' => $stage, 'pago' => $stage, 'salida' => $stage];
     }
@@ -141,7 +142,7 @@ class PackOffersTest extends TestCase
         $this->variant('POLO CLASICO', 'M', 9);
 
         $this->admin()->put(route('admin.ofertas-checkout.update'), [
-            'trigger' => 'WAFFLE',
+            'trigger' => ['WAFFLE'],
             'stages' => $this->stages(),
             'pack' => ['enabled' => '1', 'product' => 'POLO CLASICO', 'qty' => 3, 'price' => 20, 'margin' => 2],
         ])->assertSessionHasNoErrors();
@@ -149,7 +150,7 @@ class PackOffersTest extends TestCase
         $this->assertSame(true, Combo::query()->where('source_key', PackOffers::SOURCE)->value('status'));
 
         $this->admin()->put(route('admin.ofertas-checkout.update'), [
-            'trigger' => 'WAFFLE',
+            'trigger' => ['WAFFLE'],
             'stages' => $this->stages(),
             'pack' => ['qty' => 3, 'price' => 20, 'margin' => 2],
         ])->assertSessionHasNoErrors();
@@ -161,7 +162,7 @@ class PackOffersTest extends TestCase
     {
         $this->variant('POLO CLASICO', 'M', 9);
         $this->admin()->put(route('admin.ofertas-checkout.update'), [
-            'trigger' => 'WAFFLE',
+            'trigger' => ['WAFFLE'],
             'stages' => $this->stages(),
             'pack' => ['enabled' => '1', 'product' => '', 'qty' => 3, 'price' => 20, 'margin' => 2],
         ])->assertSessionHasErrors('pack.product');

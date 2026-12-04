@@ -21,6 +21,9 @@ class CheckoutOffersTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         config(['offers.pilot.enabled' => false]);
+        // Las prendas que activan la oferta se eligen del catálogo.
+        $this->product('WAFFLE');
+        $this->product('BOXY FIT');
     }
 
     private function admin(): static
@@ -37,11 +40,11 @@ class CheckoutOffersTest extends TestCase
     {
         return array_replace_recursive([
             'enabled' => '1',
-            'trigger' => 'waffle, boxy fit',
+            'trigger' => ['waffle', 'boxy fit'],
             'stages' => [
-                'agregar' => ['enabled' => '1', 'product' => 'CUELLO CHINO', 'percent' => 15, 'mode' => 'auto'],
-                'pago' => ['enabled' => '1', 'product' => 'SLIM FIT', 'percent' => 20, 'mode' => 'size'],
-                'salida' => ['enabled' => '1', 'product' => 'CLASICO', 'percent' => 30, 'mode' => 'choose'],
+                'agregar' => ['enabled' => '1', 'products' => ['CUELLO CHINO'], 'percent' => 15, 'mode' => 'auto'],
+                'pago' => ['enabled' => '1', 'products' => ['SLIM FIT'], 'percent' => 20, 'mode' => 'size'],
+                'salida' => ['enabled' => '1', 'products' => ['CLASICO'], 'percent' => 30, 'mode' => 'choose'],
             ],
         ], $overrides);
     }
@@ -58,7 +61,7 @@ class CheckoutOffersTest extends TestCase
         $settings = CheckoutOffers::settings();
         $this->assertTrue($settings['enabled']);
         $this->assertSame(['WAFFLE', 'BOXY FIT'], CheckoutOffers::triggers());
-        $this->assertSame(['product' => 'SLIM FIT', 'percent' => 20.0, 'mode' => 'size'], CheckoutOffers::stage('pago'));
+        $this->assertSame(['products' => ['SLIM FIT'], 'percent' => 20.0, 'mode' => 'size'], CheckoutOffers::stage('pago'));
     }
 
     public function test_an_inactive_stage_is_not_offered(): void
@@ -75,7 +78,7 @@ class CheckoutOffersTest extends TestCase
     public function test_the_offered_product_must_exist_in_the_catalog(): void
     {
         $this->admin()->put(route('admin.ofertas-checkout.update'), $this->payload())
-            ->assertSessionHasErrors('stages.agregar.product');
+            ->assertSessionHasErrors('stages.agregar.products.0');
 
         $this->assertNull(PageContent::query()->where('slug', CheckoutOffers::SLUG)->first());
     }
@@ -96,7 +99,7 @@ class CheckoutOffersTest extends TestCase
             $this->product($name);
         }
 
-        $this->admin()->put(route('admin.ofertas-checkout.update'), $this->payload(['trigger' => '']))
+        $this->admin()->put(route('admin.ofertas-checkout.update'), array_merge($this->payload(), ['trigger' => []]))
             ->assertSessionHasErrors('trigger');
     }
 

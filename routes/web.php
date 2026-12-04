@@ -90,13 +90,15 @@ Route::post('/combos/{combo}/carrito', function (Request $request, Combo $combo,
         }
     }
 
+    // La miniatura del carrito es la foto de la primera prenda elegida (el banner del combo sale oscuro en el carrito).
+    $firstVariant = $selectedVariants->first();
     $comboItem = [
         'kind' => 'combo',
         'combo_id' => $combo->id,
         'producto' => $combo->name,
         'qty' => 1,
         'price' => (float) $combo->price,
-        'image' => $combo->imageUrl(),
+        'image' => $firstVariant ? \App\Support\SessionCart::imageFor($firstVariant, $firstVariant) : $combo->imageUrl(),
         'selections' => $selectedVariants->map(fn (Producto $variant): array => [
             'variant_id' => $variant->id,
             'producto' => $variant->name,

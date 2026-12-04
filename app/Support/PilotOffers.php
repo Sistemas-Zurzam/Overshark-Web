@@ -35,9 +35,17 @@ final class PilotOffers
         return collect(session('cart.items', []))->filter(fn (array $item) => ($item['kind'] ?? null) !== 'combo');
     }
 
+    /** La prenda que activa las ofertas está en el carrito, suelta o dentro de un combo (p. ej. «5 clásicos waffle»). */
     public static function cartHasTrigger(): bool
     {
-        return self::cartLines()->contains(fn (array $item) => self::isTrigger((string) ($item['producto'] ?? '')) && empty($item['offer']));
+        $loose = self::cartLines()->contains(fn (array $item) => self::isTrigger((string) ($item['producto'] ?? '')) && empty($item['offer']));
+
+        $inCombo = collect(session('cart.items', []))
+            ->where('kind', 'combo')
+            ->contains(fn (array $item) => collect($item['selections'] ?? [])
+                ->contains(fn (array $selection) => self::isTrigger((string) ($selection['producto'] ?? ''))));
+
+        return $loose || $inCombo;
     }
 
     /**
@@ -53,13 +61,14 @@ final class PilotOffers
             return null;
         }
 
-        $name = $config['product'];
-        $lines = self::cartLines();
-        if ($lines->contains(fn (array $item) => mb_strtoupper(trim((string) ($item['producto'] ?? ''))) === $name)) {
+        // Primera prenda de la lista (en su orden) que no esté ya en el carrito y tenga stock.
+        $inCart = self::cartLines()->map(fn (array $item) => mb_strtoupper(trim((string) ($item['producto'] ?? ''))))->all();
+        $candidates = array_values(array_diff($config['products'], $inCart));
+        if ($candidates === []) {
             return null;
         }
 
-        $card = CartSuggestions::cards([$config['product']])->first();
+        $card = CartSuggestions::cards($candidates)->first();
         $mode = $config['mode'];
         if (! $card) {
             return null;

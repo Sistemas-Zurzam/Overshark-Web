@@ -49,6 +49,16 @@ class PilotOffersTest extends TestCase
         $this->post(route('web.cart.store'), ['producto_id' => $waffle->id, 'color' => 'BEIGE', 'talla' => 'M', 'qty' => 1]);
     }
 
+    public function test_a_combo_with_the_trigger_product_counts_as_in_the_cart(): void
+    {
+        $this->withSession(['cart.items' => ['combo-1' => [
+            'kind' => 'combo', 'combo_id' => 1, 'producto' => '5 clásicos waffle', 'qty' => 1, 'price' => 99,
+            'selections' => [['variant_id' => 1, 'producto' => 'WAFFLE', 'talla' => 'S', 'color' => 'NEGRO']],
+        ]]]);
+
+        $this->assertTrue(PilotOffers::cartHasTrigger());
+    }
+
     public function test_no_offers_without_the_pilot_product_in_the_cart(): void
     {
         $this->seedCatalog();
