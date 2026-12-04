@@ -177,6 +177,27 @@ class CheckoutTest extends TestCase
         $this->get(route('web.checkout.done', $order))->assertOk()->assertSee('Ya estamos preparando tu pedido');
     }
 
+    public function test_a_cancelled_order_is_not_reused_and_the_customer_can_confirm_again(): void
+    {
+        $yape = MetodoPago::query()->create(['name' => 'Plin', 'numero' => '999888777', 'status' => true]);
+        $this->addToCart();
+        $this->post(route('web.checkout.personal.store'), $this->customer());
+        $this->get(route('web.checkout.payment'));
+        $token = session('checkout.token');
+        $pay = ['pay_now' => 'adelanto', 'method' => (string) $yape->id, 'terms' => 1, 'expected_total' => '95.00'];
+
+        $this->post(route('web.checkout.place'), $pay + ['token' => $token]);
+        $order = Order::query()->sole();
+        $order->update(['status_order_id' => \App\Models\Admin\StatusOrder::query()->firstOrCreate(['name' => Checkout::STATUS_CANCELLED])->id]);
+
+        // El mismo token no vuelve al pedido cancelado: se cambia el token y pide confirmar otra vez.
+        $this->post(route('web.checkout.place'), $pay + ['token' => $token])->assertRedirect(route('web.checkout.payment'));
+        $this->assertNotSame($token, session('checkout.token'));
+
+        $this->post(route('web.checkout.place'), $pay + ['token' => session('checkout.token')]);
+        $this->assertSame(2, Order::query()->count());
+    }
+
     public function test_the_team_can_reject_a_reported_payment_and_unreported_qr_orders_expire(): void
     {
         $yape = MetodoPago::query()->create(['name' => 'Plin', 'numero' => '999888777', 'status' => true]);

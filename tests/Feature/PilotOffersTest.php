@@ -136,7 +136,7 @@ class PilotOffersTest extends TestCase
         $this->addWaffle($waffle);
 
         $this->withSession(['checkout.customer' => ['name' => 'Ana', 'phone' => '987654321', 'delivery' => 'recojo']])
-            ->get(route('web.checkout.payment'))->assertOk()->assertSee('Antes de pagar', false)->assertSee('Elige tu talla', false);
+            ->get(route('web.checkout.personal'))->assertOk()->assertSee('Antes de pagar', false)->assertSee('Elige tu talla', false);
 
         // Aunque el formulario mande otro color, vale el que fijó el sistema.
         $this->post(route('web.cart.offer'), ['stage' => 'pago', 'color' => 'ROJO', 'talla' => 'S'])->assertSessionHasNoErrors();

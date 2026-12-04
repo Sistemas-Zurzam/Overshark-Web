@@ -22,6 +22,8 @@
     $suggestAdded = session('cart_suggest') ? \App\Models\Admin\Producto::query()->find(session('cart_suggest')) : null;
     $suggestions = $suggestAdded ? \App\Support\CartSuggestions::forProduct($suggestAdded) : collect();
     $cartOpen = session('cart_open') || ($suggestAdded && $suggestions->isEmpty());
+    // Campaña activa: la tienda no se ve (ni menú, ni sugerencias, ni pie); solo la oferta de salida.
+    $campaignBar = \App\Support\CampaignRemate::active();
     $otherLine = $storeLine === 'mujer' ? 'hombre' : 'mujer';
     $selectedLine = in_array(session('storefront.line'), ['hombre', 'mujer'], true) ? session('storefront.line') : null;
     $homeUrl = route('web.home');
@@ -101,7 +103,9 @@
     <a href="#contenido" class="sr-only z-[80] rounded-md bg-white px-4 py-2 font-bold text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Saltar al contenido</a>
 
     <header class="@yield('header-class', 'os-header fixed inset-x-0 top-0 z-50 text-white')">
-        @hasSection('header-bar')
+        @if ($campaignBar)
+            @include('web.partials.campaign-header')
+        @elseif ($__env->hasSection('header-bar'))
             @yield('header-bar')
         @else
         {{-- Celular (Figma "02 · MOBILE" → "Nav Mobile"): barra blanca de 56 px (menú y búsqueda · logo de la marca · cuenta y bolsa)
@@ -288,7 +292,7 @@
         </nav>
     </header>
 
-    <main id="contenido" class="@yield('main-class', 'pt-[var(--header-h)]')" tabindex="-1">@yield('content')</main>
+    <main id="contenido" class="@yield('main-class', $campaignBar ? 'pt-[89px]' : 'pt-[var(--header-h)]')" tabindex="-1">@yield('content')</main>
 
     {{-- Carrito lateral: mismo sistema visual que las páginas nuevas (.os-hh); en la línea mujer usa la paleta Girls. --}}
     <div data-cart-overlay class="fixed inset-0 z-[60] hidden bg-[#171515]/55" aria-hidden="true"></div>
@@ -413,7 +417,7 @@
 
                     {{-- Combina con tu pedido: ofertas cruzadas y prendas de las 3 marcas --}}
                     @if ($cartCrossSell !== [])
-                        <p class="mt-1 text-[15px] font-extrabold uppercase">Combina con tu pedido</p>
+                        <p class="mt-1 text-[15px] font-extrabold uppercase">Oferta exclusiva por tu compra</p>
                         @foreach ($cartCrossSell as $card)
                             <div class="flex items-center justify-between gap-3 rounded-[10px] border border-[#d9e3ed] bg-white px-2.5 py-2.5">
                                 <button type="button" class="os-focus flex min-w-0 items-center gap-3 text-left" data-quick-add="{{ $card['product']->id }}" data-quick-reload>
@@ -477,17 +481,24 @@
         @endif
     </aside>
 
-    @if ($suggestAdded && $suggestions->isNotEmpty())
+    @if ($suggestAdded && $suggestions->isNotEmpty() && ! $campaignBar)
         @include('web.partials.cart-suggestions-modal', ['added' => $suggestAdded, 'suggestions' => $suggestions, 'suggestionTitle' => $suggestionTitle ?? null])
     @endif
 
     {{-- Oferta al salir del sitio (piloto, config/offers.php): solo existe si el carrito lleva la prenda piloto. --}}
-    @if ($exitOffer = \App\Support\PilotOffers::offer('salida'))
-        @include('web.partials.pilot-exit-offer', ['offer' => $exitOffer])
+    {{-- En la campaña la oferta de salida aparece también con el carrito vacío (la flecha la abre); la prenda exige el combo. --}}
+    @if ($exitOffer = \App\Support\PilotOffers::offer('salida', ! $campaignBar))
+        @include('web.partials.pilot-exit-offer', ['offer' => $exitOffer, 'exitHref' => $campaignBar ? route('web.campaign.exit') : null])
+    @endif
+    {{-- En la campaña, «atrás» del navegador va a la tienda sin oferta (resources/js/pilot-offers.js). --}}
+    @if ($campaignBar)
+        <span data-campaign-back="{{ route('web.campaign.exit') }}" hidden></span>
     @endif
 
     {{-- Una página puede traer su propio footer (p. ej. la home de Overshark Girls). --}}
-    @hasSection('footer')
+    @if ($campaignBar)
+        {{-- En la campaña no hay pie de la tienda. --}}
+    @elseif ($__env->hasSection('footer'))
         @yield('footer')
     @else
     {{-- Pie (diseño Figma "Footer" · Overshark / Overshark Girls): fondo blanco, solo cambia el logo y el gris de los íconos. --}}

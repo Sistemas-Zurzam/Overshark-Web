@@ -32,6 +32,14 @@
 @endphp
 
 @section('checkout')
+    {{-- Oferta especial antes de pagar (piloto): va en esta página, y el pago solo muestra el remate. --}}
+    @if (! \App\Support\CampaignRemate::active() && ($pilotOffer = \App\Support\PilotOffers::offer('pago')))
+        <div class="mb-6 max-w-[640px]">@include('web.partials.pilot-offer', ['offer' => $pilotOffer])</div>
+    @endif
+    {{-- Remate de la campaña por la que llegó la clienta (App\Support\CampaignRemate): solo aparece con ese enlace. Va fuera del formulario de datos. --}}
+    @if ($campaignRemate = \App\Support\CampaignRemate::offer())
+        <div class="mb-6 max-w-[640px]">@include('web.partials.campaign-remate', ['items' => $campaignRemate])</div>
+    @endif
     <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
         <form method="POST" action="{{ route('web.checkout.personal.store') }}" class="os-form flex min-w-0 flex-col gap-5" novalidate
             data-checkout-details data-remember-checkout data-ubigeo='@json($ubigeo)' data-distrito="{{ $distritoId }}" data-agencies-url="{{ route('web.checkout.courier-agencies') }}" data-google-maps-key="{{ config('services.google_maps.key') }}">

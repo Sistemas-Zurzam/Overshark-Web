@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Admin\Order;
 use App\Models\Admin\Producto;
 use Illuminate\Support\Collection;
 
@@ -51,17 +52,45 @@ final class PilotOffers
         return $loose || $inCombo;
     }
 
+    /** Color de la prenda con menos unidades vendidas en 60 días (pedidos no cancelados); empate, el de más stock. */
+    private static function leastRotatedColor(string $name, Collection $rows): string
+    {
+        $sold = [];
+        Order::query()->where('created_at', '>=', now()->subDays(60))
+            ->whereHas('statusOrder', fn ($query) => $query->where('name', '!=', Checkout::STATUS_CANCELLED))
+            ->pluck('productos_json')
+            ->each(function ($lines) use (&$sold, $name) {
+                foreach ((array) $lines as $line) {
+                    if (mb_strtoupper(trim((string) ($line['producto'] ?? ''))) !== $name || empty($line['color'])) {
+                        continue;
+                    }
+                    $color = mb_strtoupper(trim((string) $line['color']));
+                    $sold[$color] = ($sold[$color] ?? 0) + (int) ($line['cantidad'] ?? 1);
+                }
+            });
+
+        return (string) $rows->groupBy('color')
+            ->map(fn (Collection $group, $color) => ['color' => (string) $color, 'sold' => $sold[(string) $color] ?? 0, 'stock' => $group->sum('stock')])
+            ->sortBy([['sold', 'asc'], ['stock', 'desc']])
+            ->first()['color'];
+    }
+
     /**
      * La oferta de una etapa para el carrito actual, o null si no corresponde (piloto apagado, el carrito no lleva la
      * prenda piloto, la prenda ofrecida ya está en el carrito o sin stock).
      *
      * @return array{stage: string, mode: string, percent: float, card: array, color: string, size: ?string, sizes: list<string>, price: float, offer_price: float}|null
      */
-    public static function offer(string $stage): ?array
+    public static function offer(string $stage, bool $requireTrigger = true): ?array
     {
         $config = CheckoutOffers::stage($stage);
-        if (! self::enabled() || $config === null || ! self::cartHasTrigger()) {
+        if (! self::enabled() || $config === null || ($requireTrigger && ! self::cartHasTrigger())) {
             return null;
+        }
+
+        // En la campaña (sin disparador) la salida es siempre una prenda gratis: regalo al 100 %, la talla la elige la clienta.
+        if (! $requireTrigger && $stage === 'salida') {
+            $config = ['products' => $config['products'], 'kind' => 'regalo', 'color' => $config['color'], 'percent' => 100.0, 'mode' => 'size'];
         }
 
         // Primera prenda de la lista (en su orden) que no esté ya en el carrito y tenga stock.
@@ -82,15 +111,26 @@ final class PilotOffers
             ->where('price', '>', 0)->where('stock', '>', 0)->whereNotNull('color')->whereNotNull('talla')->get();
         // Color fijado en el panel si aún tiene stock; si no, el color con más stock.
         $fixedColor = $config['color'] ?? null;
-        $topColor = $fixedColor !== null && $rows->contains('color', $fixedColor)
-            ? $fixedColor
-            : (string) $rows->groupBy('color')->map(fn (Collection $group) => $group->sum('stock'))->sortDesc()->keys()->first();
+        if ($fixedColor !== null && $rows->contains('color', $fixedColor)) {
+            $topColor = $fixedColor;
+        } elseif ($config['mode'] === 'size') {
+            // Regalo (la clienta solo elige la talla): el color que menos se ha vendido; empate, el de más stock.
+            $topColor = self::leastRotatedColor($card['name'], $rows);
+        } else {
+            $topColor = (string) $rows->groupBy('color')->map(fn (Collection $group) => $group->sum('stock'))->sortDesc()->keys()->first();
+        }
         $topSize = $rows->where('color', $topColor)->sortByDesc('stock')->first()?->talla;
         $percent = $config['percent'];
+
+        // Foto de cada color (la galería del color); si un color no tiene foto propia, se queda la de la tarjeta.
+        $images = \App\Models\Admin\ProductoColorImage::query()->where('product_name', $card['name'])->get()
+            ->mapWithKeys(fn ($gallery) => [mb_strtoupper(trim((string) $gallery->color)) => $gallery->imageUrls()[0] ?? null])
+            ->filter()->all();
 
         return [
             'stage' => $stage,
             'mode' => $mode,
+            'images' => $images,
             'kind' => $config['kind'],
             'percent' => $percent,
             'card' => $card,

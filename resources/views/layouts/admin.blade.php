@@ -10,6 +10,7 @@
         ['admin.pedidos.index', 'Pedidos', 'bag'],
         ['admin.ventas-marcas.index', 'Ventas por marca', 'dashboard'],
         ['admin.ofertas-checkout.index', 'Ofertas del checkout', 'dashboard'],
+        ['admin.campanas.index', 'Enlaces de campaña', 'dashboard'],
         ['admin.clientes.index', 'Clientes', 'users'],
         ['admin.reclamos.index', 'Reclamos', 'book'],
         ['admin.messages.index', 'Mensajes', 'mail'],

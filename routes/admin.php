@@ -124,6 +124,12 @@ Route::middleware('jwt.auth')->group(function () {
     Route::delete('/integraciones/webhooks/{webhook}', [IntegrationController::class, 'destroyWebhook'])->name('integraciones.webhooks.destroy');
     Route::post('/integraciones/webhooks/{webhook}/probar', [IntegrationController::class, 'testWebhook'])->middleware('throttle:10,1')->name('integraciones.webhooks.test');
     // Ventas por marca (Overshark hombre, Girls, Bravos y Zazu distribución), prendas y servicio de envío.
+    Route::get('/enlaces-campana', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'index'])->name('campanas.index');
+    Route::post('/enlaces-campana', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'store'])->name('campanas.store');
+    Route::patch('/enlaces-campana/{link}', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'update'])->name('campanas.update');
+    Route::patch('/enlaces-campana/{link}/remate',[\App\Http\Controllers\Admin\CampaignLinkController::class, 'remate'])->name('campanas.remate');
+    Route::patch('/enlaces-campana/{link}/estado',[\App\Http\Controllers\Admin\CampaignLinkController::class, 'toggle'])->name('campanas.toggle');
+    Route::delete('/enlaces-campana/{link}', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'destroy'])->name('campanas.destroy');
     Route::get('/ofertas-checkout', [\App\Http\Controllers\Admin\CheckoutOffersController::class, 'index'])->name('ofertas-checkout.index');
     Route::put('/ofertas-checkout', [\App\Http\Controllers\Admin\CheckoutOffersController::class, 'update'])->name('ofertas-checkout.update');
     Route::get('/ventas-por-marca',[\App\Http\Controllers\Admin\BrandSalesController::class, 'index'])->name('ventas-marcas.index');

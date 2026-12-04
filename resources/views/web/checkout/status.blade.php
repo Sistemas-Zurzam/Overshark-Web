@@ -61,7 +61,7 @@
                     <h1 class="text-[28px] font-extrabold uppercase md:text-[36px]">Pedido cancelado</h1>
                     <p class="text-[15px] text-[#5f5c57]">El pedido {{ $order->displayNumber() }} se canceló{{ $order->pago_qr_expira ? ' porque el tiempo para pagar terminó' : '' }}. Si ya te cobraron, escríbenos y lo resolvemos.</p>
                     <div class="flex flex-wrap gap-3">
-                        <a href="{{ route('web.home') }}" class="{{ $btnPrimary }}">Volver a la tienda</a>
+                        <a href="{{ \App\Support\CampaignRemate::active() ? route('web.campaign.exit') : route('web.home') }}" class="{{ $btnPrimary }}">Volver a la tienda</a>
                         @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Escribir por WhatsApp</a>@endif
                     </div>
                 </section>
@@ -112,7 +112,7 @@
                     </div>
                 @endif
                 <div class="flex flex-wrap gap-3">
-                    <a href="{{ route('web.home') }}" class="{{ $btnPrimary }}">Seguir comprando</a>
+                    <a href="{{ \App\Support\CampaignRemate::active() ? route('web.campaign.exit') : route('web.home') }}" class="{{ $btnPrimary }}">Seguir comprando</a>
                     @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Seguir mi pedido por WhatsApp</a>@endif
                 </div>
             @else

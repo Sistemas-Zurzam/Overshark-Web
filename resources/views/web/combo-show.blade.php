@@ -19,6 +19,14 @@
     @vite('resources/js/combo-builder.js')
 @endpush
 
+{{-- Landing de campaña (/c/{slug}): sin menú ni pie, con «Seguir comprando» y «Todos los combos», y sin indexar. --}}
+@if ($campaign ?? false)
+    @push('head')
+        <meta name="robots" content="noindex, nofollow">
+    @endpush
+    {{-- La cabecera, el pie y la oferta de salida de la campaña los pone el layout (App\Support\CampaignRemate::active). --}}
+@endif
+
 @php
     $title = fn ($text) => \App\Support\ProductName::title((string) $text);
     $girls = str_contains(mb_strtolower((string) $combo->brand), 'girl');

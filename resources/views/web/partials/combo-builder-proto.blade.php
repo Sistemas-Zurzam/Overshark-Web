@@ -40,11 +40,16 @@
 
 <div class="bh bh-shop bh-combo" data-theme="{{ $theme }}">
     <div class="wrap section">
-        <a class="text-link" href="{{ $comboList }}">← Todos los combos</a>
+        @unless ($campaign ?? false)
+            <a class="text-link" href="{{ $comboList }}">← Todos los combos</a>
+        @endunless
         <header class="catalog-head combo-head">
             <div>
                 <p class="eyebrow catalog-eyebrow">{{ $brandName }}</p>
-                <h1 class="catalog-title">{{ $combo->name }}</h1>
+                <h1 class="catalog-title">{{ ($campaignLink ?? null)?->headline ?: $combo->name }}</h1>
+                @if (($campaignLink ?? null)?->intro)
+                    <p class="mt-2 max-w-[560px] text-[15px] text-[#5f5c57]">{{ $campaignLink->intro }}</p>
+                @endif
             </div>
             <p class="combo-head-price"><strong>{{ $money($comboPrice) }}</strong>
                 <span>{{ $units }} prendas · sale a {{ $money($comboPrice / $units) }} c/u</span>

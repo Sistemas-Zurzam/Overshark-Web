@@ -6,5 +6,9 @@
             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
         @include('web.partials.pilot-offer', ['offer' => $offer])
+        {{-- En la landing de campaña, «Salir» lleva a la tienda (no hay otra salida desde ahí). --}}
+        @if (! empty($exitHref))
+            <a href="{{ $exitHref }}" class="os-focus mt-4 block text-center text-[13px] font-extrabold uppercase tracking-[1.2px] text-[#171515] underline-offset-4 hover:underline">No, gracias. Salir</a>
+        @endif
     </div>
 </div>

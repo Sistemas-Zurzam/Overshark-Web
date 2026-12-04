@@ -20,7 +20,7 @@
     $selectedMethod = old('method', $onlineMethods->firstWhere('available', true)['id'] ?? null);
     $methodInfo = fn (array $method) => match ($method['kind']) {
         'card' => ['Tarjeta de crédito o débito', 'Se paga en la pasarela segura de Izipay'],
-        'mercadopago' => [$method['name'], 'Tarjeta o Yape en la pasarela de Mercado Pago'],
+        'mercadopago' => [$method['name'], 'Tarjeta en la pasarela de Mercado Pago'],
         default => [$method['name'], $method['qr'] ? 'Escaneas o guardas el QR y pagas desde tu app' : 'Te mostramos la cuenta y la referencia del pedido'],
     };
     // Texto del botón según el medio (resources/js/checkout.js lo actualiza al cambiar de opción).
@@ -33,12 +33,8 @@
 @endphp
 
 @section('checkout')
-    {{-- Oferta justo antes de pagar (piloto): el color ya viene elegido, la clienta solo elige su talla. --}}
-    @if ($pilotOffer = \App\Support\PilotOffers::offer('pago'))
-        <div class="mb-6 max-w-[640px]">@include('web.partials.pilot-offer', ['offer' => $pilotOffer])</div>
-    @endif
     {{-- Remate de pack (Ofertas del checkout): la clienta solo elige la talla. --}}
-    @if ($packOffer = \App\Support\PackOffers::offer())
+    @if (! \App\Support\CampaignRemate::active() && ($packOffer = \App\Support\PackOffers::offer()))
         <div class="mb-6 max-w-[640px]">@include('web.partials.pack-offer', ['pack' => $packOffer])</div>
     @endif
     <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">

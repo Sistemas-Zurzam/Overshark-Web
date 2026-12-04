@@ -211,6 +211,40 @@ if (details) {
         $('[data-ck-agency-field]').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
+    // Con el punto de la ubicación, Google dice departamento, provincia, distrito y calle: se llenan los campos.
+    const fillAddressFromPoint = async (point) => {
+        const { Geocoder } = await window.google.maps.importLibrary('geocoding');
+        const { results = [] } = await new Geocoder().geocode({ location: point, region: 'PE' });
+        const parts = results[0]?.address_components ?? [];
+        if (!parts.length) return;
+        const pick = (...types) => parts.find((c) => types.some((type) => c.types.includes(type)))?.long_name ?? '';
+        const norm = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^provincia de |^departamento de /, '').trim();
+        const match = (list, name) => {
+            if (!name) return null;
+            return list.find((item) => norm(item.name) === norm(name))
+                ?? list.find((item) => norm(name).includes(norm(item.name)) || norm(item.name).includes(norm(name)));
+        };
+
+        const dep = match(ubigeo, pick('administrative_area_level_1'));
+        if (dep) {
+            departamento.value = String(dep.id);
+            fillProvinces();
+            const prov = match(dep.provincias, pick('administrative_area_level_2', 'locality'));
+            if (prov) {
+                provincia.value = String(prov.id);
+                fillDistricts();
+                const dist = match(prov.distritos, pick('locality', 'sublocality', 'administrative_area_level_3'));
+                if (dist) distrito.value = String(dist.id);
+            }
+        }
+
+        const street = [pick('route'), pick('street_number')].filter(Boolean).join(' ');
+        if (street && !addressInput.value.trim()) addressInput.value = street;
+
+        [departamento, provincia, distrito, addressInput].forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));
+        setCoverageStatus('Revisa que tu departamento, provincia, distrito y dirección estén bien.');
+    };
+
     locateButton.addEventListener('click', () => {
         if (!navigator.geolocation) {
             setCoverageStatus('Tu navegador no permite detectar la ubicación. Marca el punto en el mapa.', false);
@@ -226,6 +260,7 @@ if (details) {
                     coverageMap.setZoom(16);
                     setDeliveryPoint(point);
                 }
+                fillAddressFromPoint(point).catch(() => {});
                 locateButton.disabled = false;
             });
         }, () => {
@@ -429,6 +464,14 @@ if (payment) {
         // Evita el doble envío; el servidor además reutiliza el pedido del mismo token.
         submit.disabled = true;
         submit.textContent = 'Procesando pedido…';
+        // Si la respuesta tarda o se queda a medias, el botón vuelve a quedar listo (el servidor no duplica el pedido).
+        setTimeout(() => render(), 30000);
+    });
+    // Al volver atrás, el navegador restaura la página con el botón bloqueado: se vuelve a dejar listo.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            render();
+        }
     });
     render();
 }

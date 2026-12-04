@@ -183,6 +183,53 @@ class Checkout
      *
      * @return array{lines: Collection, error: ?string}
      */
+    /**
+     * Vuelve a poner en el carrito lo que tenía un pedido cancelado (el carrito se vacía al crear el pedido). Solo si el
+     * carrito está vacío, para no pisar lo que la clienta agregó después. Los precios y el stock se revisan al pagar.
+     */
+    public static function restoreCart(Order $order): void
+    {
+        if (session('cart.items')) {
+            return;
+        }
+
+        $items = [];
+        foreach ((array) $order->productos_json as $index => $line) {
+            $qty = max(1, (int) ($line['cantidad'] ?? 1));
+            if (($line['tipo'] ?? null) === 'combo' && ! empty($line['combo_id'])) {
+                $items['combo-'.$line['combo_id'].'-r'.$index] = [
+                    'kind' => 'combo',
+                    'combo_id' => (int) $line['combo_id'],
+                    'producto' => $line['producto'] ?? 'Combo',
+                    'qty' => $qty,
+                    'price' => (float) ($line['precio_regular'] ?? $line['precio'] ?? 0),
+                    'image' => $line['imagen'] ?? null,
+                    'selections' => array_values($line['selecciones'] ?? []),
+                ];
+
+                continue;
+            }
+
+            if (empty($line['variant_id'])) {
+                continue;
+            }
+            $key = (string) $line['variant_id'];
+            $items[$key] = [
+                'producto_id' => (int) $line['variant_id'],
+                'variant_id' => (int) $line['variant_id'],
+                'producto' => $line['producto'] ?? '',
+                'qty' => ($items[$key]['qty'] ?? 0) + $qty,
+                'price' => (float) ($line['precio_regular'] ?? $line['precio'] ?? 0),
+                'regular_price' => null,
+                'color' => $line['color'] ?? null,
+                'talla' => $line['talla'] ?? null,
+                'image' => $line['imagen'] ?? null,
+            ];
+        }
+
+        session(['cart.items' => $items]);
+    }
+
     public static function verifyCart(): array
     {
         $lines = collect();
@@ -310,7 +357,7 @@ class Checkout
         if ($mercadoPago?->isAvailable()) {
             // embedded: con Public Key se paga en la tienda con tarjeta o Yape; sin ella, en Checkout Pro.
             $embedded = filled($mercadoPago->credential('public_key'));
-            $methods->push(['id' => 'mercadopago', 'kind' => 'mercadopago', 'name' => $embedded ? 'Tarjeta o Yape · Mercado Pago' : 'Mercado Pago',
+            $methods->push(['id' => 'mercadopago', 'kind' => 'mercadopago', 'name' => $embedded ? 'Tarjeta · Mercado Pago' : 'Mercado Pago',
                 'available' => true, 'owner' => null, 'number' => null, 'logo' => null, 'qr' => null, 'receipt' => false,
                 'embedded' => $embedded]);
         }

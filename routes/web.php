@@ -59,7 +59,45 @@ Route::get('/combos/{combo}', function (Combo $combo) {
         'comboSlots' => app(ComboSelectionService::class)->slots($combo),
         'brandPage' => $isBravos ? Brand::query()->active()->where('slug', 'bravos')->first() : null,
     ]);
-})->name('web.combos.show');
+})->where('combo', '[0-9]+(-[^/]*)?')->name('web.combos.show');
+
+// Salida de la campaña (la oferta de «Salir»): vuelve el carrito de la tienda y lleva a la tienda.
+// «_» no entra en las direcciones de campaña, así no choca con «/c/{slug}».
+Route::get('/c/_salir', function () {
+    \App\Support\CampaignRemate::exit();
+
+    return redirect()->route('web.home');
+})->name('web.campaign.exit');
+
+// Enlace de campaña (Admin → Ventas → Enlaces de campaña): landing interna del combo, sin menú ni pie y sin indexar.
+// La URL se queda como /c/{slug}, así los parámetros UTM de Meta llegan intactos y no hay redirección.
+Route::get('/c/{slug}', function (Request $request, string $slug) {
+    $link = \App\Models\CampaignLink::query()->where('slug', $slug)->where('active', true)->with('combo')->first();
+    abort_unless($link && $link->combo && $link->combo->status, 404);
+
+    $link->increment('clicks');
+    // La campaña tiene su propio carrito: el de la tienda se guarda y vuelve al salir (App\Support\CampaignRemate).
+    \App\Support\CampaignRemate::enter($link);
+    $combo = $link->combo;
+    $isBravos = mb_strtoupper(trim((string) $combo->brand)) === 'BRAVOS';
+
+    return view('web.combo-show', [
+        'combo' => $combo,
+        'comboSlots' => app(ComboSelectionService::class)->slots($combo),
+        'brandPage' => $isBravos ? Brand::query()->active()->where('slug', 'bravos')->first() : null,
+        'campaign' => true,
+        'campaignLink' => $link,
+    ]);
+})->where('slug', '[a-z0-9-]+')->name('web.campaign');
+
+// Remate de la campaña (página de datos): reemplaza sus líneas del carrito con lo que eligió la clienta.
+Route::post('/c/remate', function (Request $request) {
+    $error = \App\Support\CampaignRemate::apply((array) $request->input('items', []));
+
+    return $error
+        ? back()->withErrors(['remate' => $error])
+        : back()->with('status', 'Tu remate se actualizó.');
+})->name('web.campaign.remate');
 
 Route::post('/combos/{combo}/carrito', function (Request $request, Combo $combo, ComboSelectionService $selector) {
     abort_unless($combo->status, 404);
@@ -212,7 +250,15 @@ Route::post('/carrito/oferta', function (Request $request) {
         'talla' => ['required', 'string', 'max:255'],
     ]);
 
-    $offer = \App\Support\PilotOffers::offer($validated['stage']);
+    // En la campaña la oferta de salida se muestra con el carrito vacío, pero la prenda solo se regala con el combo.
+    // En la landing de la campaña el aviso se muestra donde está la clienta (bajo el combo); en la tienda, en el carrito.
+    $campaign = \App\Support\CampaignRemate::active() !== null;
+    if ($campaign && ! \App\Support\PilotOffers::cartHasTrigger()) {
+        return back()->withErrors(['selections' => 'Primero agrega tu combo al carrito para llevarte esta prenda gratis.']);
+    }
+
+    // Dentro de la campaña la oferta de salida se arma igual que en la pantalla (sin exigir el disparador antes de mostrarla).
+    $offer = \App\Support\PilotOffers::offer($validated['stage'], ! \App\Support\CampaignRemate::active());
     if (! $offer) {
         return back()->withErrors(['cart' => 'Esa oferta ya no está disponible.']);
     }
@@ -232,7 +278,10 @@ Route::post('/carrito/oferta', function (Request $request) {
 
     SessionCart::addOffer($variant, $validated['stage'], $offer['percent']);
 
-    return back()->with('status', 'Agregamos '.\App\Support\ProductName::title($variant->name).' con '.rtrim(rtrim(number_format($offer['percent'], 1), '0'), '.').' % menos.');
+    // En la campaña se abre el carrito para que la prenda gratis se vea en el momento.
+    return back()
+        ->with('status', 'Agregamos '.\App\Support\ProductName::title($variant->name).' con '.rtrim(rtrim(number_format($offer['percent'], 1), '0'), '.').' % menos.')
+        ->with('cart_open', $campaign ?: null);
 })->name('web.cart.offer');
 
 // Remate de pack (App\Support\PackOffers): la clienta elige la talla; el sistema reparte las unidades entre colores.
@@ -525,6 +574,17 @@ Route::get('/checkout/pago', function () {
 })->name('web.checkout.payment');
 
 Route::post('/checkout/pedido', function (Request $request) {
+    // Un pedido cancelado con este token no se reutiliza: se restaura su carrito y se cambia el token para que la
+    // clienta confirme otra vez. Va antes de validar el medio de pago, porque el carrito del pedido ya se vació.
+    $sentToken = (string) $request->input('token', '');
+    if ($sentToken !== '' && ($cancelled = Order::query()->with('statusOrder')->where('checkout_token', $sentToken)->first())
+        && $cancelled->statusName() === Checkout::STATUS_CANCELLED) {
+        Checkout::restoreCart($cancelled);
+        session(['checkout.token' => Str::random(40)]);
+
+        return redirect()->route('web.checkout.payment')->withErrors(['method' => 'Tu pedido anterior se canceló. Vuelve a confirmar para generar uno nuevo.']);
+    }
+
     $methods = Checkout::availableMethods(); // los "Muy pronto" no se pueden elegir
     $online = Checkout::onlineMethods();
     $deposit = Checkout::depositAmount(session('checkout.customer.delivery'), Checkout::summary()['total']);
@@ -564,7 +624,7 @@ Route::post('/checkout/pedido', function (Request $request) {
     ]);
 
     // Reenvío del mismo checkout (doble clic, volver atrás): se muestra el pedido ya creado.
-    if ($existing = Order::query()->where('checkout_token', $validated['token'])->first()) {
+    if ($existing = Order::query()->with('statusOrder')->where('checkout_token', $validated['token'])->first()) {
         session()->push('checkout.orders', $existing->id);
 
         return redirect()->route('web.checkout.done', $existing);

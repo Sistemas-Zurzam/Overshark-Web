@@ -16,10 +16,10 @@
 <section data-pilot-offer="{{ $offer['stage'] }}" class="border border-[var(--shop-line)] bg-[#fffaf0] p-4 text-[#171515] [&_h3]:text-[#171515] [&_p]:text-inherit">
     <p class="text-[12px] font-extrabold uppercase tracking-[1.4px] text-[var(--hh-accent,#c2410c)]">{{ $gift ? 'Regalo' : 'Oferta especial · '.$pct.' % menos' }}</p>
     <h3 class="mt-1 text-[17px] font-extrabold leading-snug">{{ $title }}</h3>
-    <form method="POST" action="{{ route('web.cart.offer') }}" data-offer-form data-variants='@json($card['colors'])' class="mt-3 flex gap-3">
+    <form method="POST" action="{{ route('web.cart.offer') }}" data-offer-form data-variants='@json($card['colors'])' data-images='@json($offer['images'] ?? [])' class="mt-3 flex gap-3">
         @csrf
         <input type="hidden" name="stage" value="{{ $offer['stage'] }}">
-        <img src="{{ $card['image'] }}" alt="{{ $nice($card['name']) }}" loading="lazy" class="h-28 w-24 shrink-0 object-cover">
+        <img src="{{ isset($offer['images'][$offer['color']]) ? $offer['images'][$offer['color']] : $card['image'] }}" alt="{{ $nice($card['name']) }}" loading="lazy" data-offer-photo class="h-28 w-24 shrink-0 object-cover">
         <div class="flex min-w-0 flex-1 flex-col gap-2">
             <p class="text-[14px] font-extrabold leading-snug">{{ $nice($card['name']) }}</p>
             <p class="text-[14px] font-extrabold">

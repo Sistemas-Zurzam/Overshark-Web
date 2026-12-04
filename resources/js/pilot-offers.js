@@ -10,47 +10,62 @@ document.querySelectorAll('[data-offer-form]').forEach((form) => {
     }
 
     let variants = {};
+    let images = {};
 
     try {
         variants = JSON.parse(form.dataset.variants || '{}');
+        images = JSON.parse(form.dataset.images || '{}');
     } catch {
         return;
     }
 
+    const photo = form.querySelector('[data-offer-photo]');
+
     color.addEventListener('change', () => {
         size.replaceChildren(...(variants[color.value] || []).map((value) => new Option(value, value)));
+        // La foto sigue al color elegido.
+        if (photo && images[color.value]) {
+            photo.src = images[color.value];
+        }
     });
 });
 
 const exitOffer = document.querySelector('[data-exit-offer]');
+// Campaña: la flecha de la cabecera y «atrás» del navegador muestran la oferta de salida; si no hay oferta, van a la tienda.
+const campaignLeave = document.querySelector('[data-campaign-back]')?.dataset.campaignBack || null;
+const EXIT_KEY = 'osExitOfferShown';
+
+const openExitOffer = () => {
+    // Una vez por visita, y nunca encima del modal de "Te puede interesar" ni del carrito abierto.
+    if (!exitOffer || sessionStorage.getItem(EXIT_KEY) || document.querySelector('[data-suggest-modal]') || !exitOffer.hidden) {
+        return false;
+    }
+
+    sessionStorage.setItem(EXIT_KEY, '1');
+    exitOffer.hidden = false;
+    exitOffer.querySelector('button, select')?.focus();
+
+    return true;
+};
+
+const closeExitOffer = () => {
+    if (exitOffer) {
+        exitOffer.hidden = true;
+    }
+};
 
 if (exitOffer) {
-    const KEY = 'osExitOfferShown';
-    const open = () => {
-        // Una vez por visita, y nunca encima del modal de "Te puede interesar" ni del carrito abierto.
-        if (sessionStorage.getItem(KEY) || document.querySelector('[data-suggest-modal]') || !exitOffer.hidden) {
-            return;
-        }
-
-        sessionStorage.setItem(KEY, '1');
-        exitOffer.hidden = false;
-        exitOffer.querySelector('button, select')?.focus();
-    };
-    const close = () => {
-        exitOffer.hidden = true;
-    };
-
-    exitOffer.querySelectorAll('[data-exit-close]').forEach((element) => element.addEventListener('click', close));
+    exitOffer.querySelectorAll('[data-exit-close]').forEach((element) => element.addEventListener('click', closeExitOffer));
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !exitOffer.hidden) {
-            close();
+            closeExitOffer();
         }
     });
 
     // Desktop: el mouse sale por el borde superior (hacia las pestañas o el botón de cerrar).
     document.addEventListener('mouseout', (event) => {
         if (!event.relatedTarget && event.clientY <= 0) {
-            open();
+            openExitOffer();
         }
     });
 
@@ -60,7 +75,35 @@ if (exitOffer) {
         if (document.visibilityState === 'hidden') {
             hiddenAt = Date.now();
         } else if (hiddenAt && Date.now() - hiddenAt > 3000 && matchMedia('(pointer: coarse)').matches) {
-            open();
+            openExitOffer();
         }
+    });
+}
+
+if (campaignLeave) {
+    // Flecha de la cabecera: con la oferta abierta o disponible, la muestra antes de salir.
+    document.querySelectorAll('[data-campaign-leave]').forEach((link) => {
+        link.addEventListener('click', (event) => {
+            if (openExitOffer()) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    // Botón «atrás» del navegador: se deja una entrada extra en el historial; si hay oferta, se abre; si no, va a la tienda.
+    history.pushState({ osExitGuard: true }, '');
+    window.addEventListener('popstate', () => {
+        if (openExitOffer()) {
+            history.pushState({ osExitGuard: true }, '');
+            return;
+        }
+        window.location.href = campaignLeave;
+    });
+} else if (exitOffer) {
+    // Botón «atrás» del navegador: se deja una entrada extra en el historial; al volver a ella se abre la oferta.
+    history.pushState({ osExitGuard: true }, '');
+    window.addEventListener('popstate', () => {
+        openExitOffer();
+        history.pushState({ osExitGuard: true }, '');
     });
 }

@@ -1,0 +1,272 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Admin\Combo;
+use App\Models\Admin\Producto;
+use App\Models\CampaignLink;
+use Illuminate\Support\Collection;
+
+/**
+ * Remate de la landing de campaña (/c/{slug}): solo para quien llega por ese enlace. En la página de datos se ofrecen
+ * las prendas configuradas en el enlace, a su precio de remate; la clienta elige cuántas y en qué talla (los colores
+ * los reparte el sistema, con el stock libre).
+ *
+ * Cada prenda entra al carrito como una línea de combo (igual que el remate de pack), con el precio total de sus
+ * unidades, así el pago, el stock y el pedido ya lo manejan.
+ */
+final class CampaignRemate
+{
+    /** Sesión: id del enlace de campaña por el que llegó la clienta. */
+    public const SESSION = 'campaign.link_id';
+
+    private const PREFIX = 'remate-campaign-';
+
+    /** Sesión: carrito de la tienda guardado mientras dura la campaña (vuelve al salir). */
+    public const STASH = 'campaign.stash';
+
+    /** Campaña activa en esta sesión (enlace activo y con combo activo), o null. */
+    public static function active(): ?CampaignLink
+    {
+        $id = (int) session(self::SESSION, 0);
+        if ($id === 0) {
+            return null;
+        }
+
+        $link = CampaignLink::query()->with('combo')->find($id);
+
+        return $link && $link->active && $link->combo?->status ? $link : null;
+    }
+
+    /**
+     * Entra a la campaña: el carrito pasa a ser el de la campaña. El carrito de la tienda se guarda aparte y vuelve al salir.
+     */
+    public static function enter(CampaignLink $link): void
+    {
+        // Primera entrada: el carrito de la tienda se guarda y la campaña empieza vacía. Volver a entrar no lo borra.
+        if (! session()->has(self::STASH)) {
+            session([self::STASH => session('cart.items', []), 'cart.items' => []]);
+        }
+        session([self::SESSION => $link->id]);
+    }
+
+    /** Sale de la campaña: vuelve el carrito de la tienda y se quitan las líneas de la campaña. */
+    public static function exit(): void
+    {
+        session(['cart.items' => session(self::STASH, [])]);
+        session()->forget([self::STASH, self::SESSION]);
+    }
+
+    /** Enlace activo de esta sesión con remate configurado, o null. */
+    public static function link(): ?CampaignLink
+    {
+        $link = self::active();
+
+        return $link && $link->remateItems() !== [] ? $link : null;
+    }
+
+    /**
+     * Las prendas del remate para la página de datos. Null si no hay enlace o ninguna prenda tiene unidades libres.
+     *
+     * @return list<array{index: int, product: string, price: float, image: string, sizes: list<string>, free: array<string, int>, qty: int, talla: ?string}>|null
+     */
+    public static function offer(): ?array
+    {
+        $link = self::link();
+        if (! $link) {
+            return null;
+        }
+
+        $cart = self::cartWithoutOwnRemate($link);
+        $used = self::usedByVariant($cart);
+        $current = self::currentLines($link);
+
+        $items = [];
+        foreach ($link->remateItems() as $index => $item) {
+            $rows = self::variantRows($item['product'], $used);
+            $free = $rows->groupBy(fn (array $row) => (string) $row['variant']->talla)
+                ->map(fn (Collection $group) => (int) $group->sum('free'))
+                ->filter(fn (int $units) => $units > 0);
+            if ($free->isEmpty()) {
+                continue;
+            }
+
+            $sizes = $free->keys()->sortBy(fn (string $size) => self::sizeOrder($size))->values()->all();
+            $line = $current[$index] ?? null;
+            $items[] = [
+                'index' => $index,
+                'product' => $item['product'],
+                'price' => $item['price'],
+                'image' => (string) ($rows->first()['variant']->imagen ?? ''),
+                'sizes' => $sizes,
+                'free' => $free->all(),
+                'qty' => (int) ($line['qty'] ?? 0),
+                'talla' => $line['talla'] ?? null,
+            ];
+        }
+
+        return $items === [] ? null : $items;
+    }
+
+    /**
+     * Reemplaza el remate de esta campaña en el carrito con lo que eligió la clienta.
+     *
+     * @param  array<int|string, array{qty?: mixed, talla?: mixed}>  $requested  por índice de prenda
+     */
+    public static function apply(array $requested): ?string
+    {
+        $link = self::link();
+        if (! $link) {
+            return 'Esta oferta ya no está disponible.';
+        }
+
+        $items = $link->remateItems();
+        $cart = self::cartWithoutOwnRemate($link);
+        $used = self::usedByVariant($cart);
+        $lines = [];
+
+        foreach ($requested as $index => $choice) {
+            $qty = (int) ($choice['qty'] ?? 0);
+            if ($qty <= 0) {
+                continue;
+            }
+            $index = (int) $index;
+            $product = $items[$index] ?? null;
+            $size = (string) ($choice['talla'] ?? '');
+            if ($product === null || $size === '') {
+                return 'Elige la talla de cada prenda que quieras agregar.';
+            }
+
+            // Reparto: cada unidad va a la variante (color) con más unidades libres de esa talla.
+            $rows = self::variantRows($product['product'], $used)->filter(fn (array $row) => (string) $row['variant']->talla === $size)->values()->all();
+            $picked = [];
+            while (count($picked) < $qty) {
+                $best = collect($rows)->filter(fn (array $row) => $row['free'] > 0)->sortByDesc('free')->keys()->first();
+                if ($best === null) {
+                    return 'Ya no hay unidades suficientes de '.ProductName::title($product['product']).' en talla '.$size.'. Elige otra talla o menos unidades.';
+                }
+                $picked[] = $rows[$best]['variant'];
+                $rows[$best]['free']--;
+                $used[(int) $rows[$best]['variant']->id] = ($used[(int) $rows[$best]['variant']->id] ?? 0) + 1;
+            }
+
+            $lines[$index] = ['product' => $product, 'size' => $size, 'picked' => $picked];
+        }
+
+        $items = $cart;
+        foreach ($lines as $index => $line) {
+            $combo = self::syncCombo($link, $index, $line['product']);
+            $count = count($line['picked']);
+            $items[self::PREFIX.$link->id.'-'.$index] = [
+                'kind' => 'combo',
+                'pack' => true,
+                'combo_id' => $combo->id,
+                'producto' => ProductName::title($line['product']['product']).' × '.$count,
+                'qty' => 1,
+                'price' => round($line['product']['price'] * $count, 2),
+                'image' => (string) ($line['picked'][0]->imagen ?? ''),
+                'campaign_index' => $index,
+                'selections' => collect($line['picked'])->map(fn (Producto $variant): array => [
+                    'variant_id' => $variant->id,
+                    'producto' => $variant->name,
+                    'talla' => $variant->talla,
+                    'color' => $variant->color,
+                ])->values()->all(),
+            ];
+        }
+
+        session(['cart.items' => $items]);
+
+        return null;
+    }
+
+    /** Carrito sin las líneas de remate de esta campaña (se vuelven a armar al confirmar). */
+    private static function cartWithoutOwnRemate(CampaignLink $link): array
+    {
+        $prefix = self::PREFIX.$link->id.'-';
+
+        return collect(session('cart.items', []))
+            ->reject(fn ($item, $key) => str_starts_with((string) $key, $prefix))
+            ->all();
+    }
+
+    /** Unidades que ya usa el carrito, por variante (líneas sueltas y prendas de combos). */
+    private static function usedByVariant(array $cart): array
+    {
+        $used = [];
+        foreach ($cart as $key => $item) {
+            if (! empty($item['selections'])) {
+                foreach ($item['selections'] as $selection) {
+                    $id = (int) ($selection['variant_id'] ?? 0);
+                    $used[$id] = ($used[$id] ?? 0) + max(1, (int) ($item['qty'] ?? 1));
+                }
+            } elseif (is_numeric($key)) {
+                $used[(int) $key] = ($used[(int) $key] ?? 0) + max(0, (int) ($item['qty'] ?? 0));
+            }
+        }
+
+        return $used;
+    }
+
+    /**
+     * Variantes (color y talla) de una prenda con unidades libres: stock menos lo que ya usa el carrito.
+     *
+     * @return Collection<int, array{variant: Producto, free: int}>
+     */
+    private static function variantRows(string $product, array $used): Collection
+    {
+        return Producto::query()->inStore()
+            ->where('name', $product)
+            ->where('price', '>', 0)->whereNotNull('color')->whereNotNull('talla')
+            ->orderBy('color')->get()
+            ->map(fn (Producto $variant) => [
+                'variant' => $variant,
+                'free' => (int) $variant->stock - ($used[(int) $variant->id] ?? 0),
+            ])
+            ->filter(fn (array $row) => $row['free'] > 0)
+            ->values();
+    }
+
+    /** Lo que ya está en el carrito de esta campaña, por prenda: cantidad y talla. */
+    private static function currentLines(CampaignLink $link): array
+    {
+        $prefix = self::PREFIX.$link->id.'-';
+        $lines = [];
+        foreach (session('cart.items', []) as $key => $item) {
+            if (! str_starts_with((string) $key, $prefix)) {
+                continue;
+            }
+            $index = (int) ($item['campaign_index'] ?? 0);
+            $lines[$index] = [
+                'qty' => count($item['selections'] ?? []),
+                'talla' => $item['selections'][0]['talla'] ?? null,
+            ];
+        }
+
+        return $lines;
+    }
+
+    /** Combo oculto que representa una prenda del remate de la campaña (precio por unidad, sin imagen). */
+    private static function syncCombo(CampaignLink $link, int $index, array $item): Combo
+    {
+        return Combo::query()->updateOrCreate(['source_key' => self::PREFIX.$link->id.'-'.$index], [
+            'name' => 'Remate campaña '.$link->slug.': '.$item['product'],
+            'brand' => 'OVERSHARK',
+            'price' => $item['price'],
+            'imagen' => null,
+            'status' => true,
+            'is_draft' => true,
+            'auto_apply' => false,
+            'items' => [],
+            'selection_mode' => 'fixed',
+        ]);
+    }
+
+    private static function sizeOrder(string $size): int
+    {
+        $order = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+        $index = array_search(mb_strtoupper(trim($size)), $order, true);
+
+        return $index === false ? 100 : $index;
+    }
+}

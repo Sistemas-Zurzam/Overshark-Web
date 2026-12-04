@@ -7,7 +7,8 @@
 --}}
 
 @section('body-class', 'theme-neon os-checkout-page')
-@section('main-class', 'pt-[61px]')
+{{-- En la campaña la cabecera es la de la campaña (72 px), no la de compra segura (61 px). --}}
+@section('main-class', \App\Support\CampaignRemate::active() ? 'pt-[89px]' : 'pt-[61px]')
 
 @section('header-bar')
     <div class="bg-[#171515] font-['Manrope',sans-serif]">

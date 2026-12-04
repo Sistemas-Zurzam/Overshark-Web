@@ -49,11 +49,19 @@
             {{-- 06b · Carrito vacío --}}
             <section class="mx-auto flex max-w-[1240px] flex-col items-center gap-4 px-6 py-24 text-center md:py-[120px]" aria-labelledby="cart-title">
                 <h1 id="cart-title" class="text-[28px] font-extrabold uppercase leading-tight md:text-[36px]">Tu carrito está vacío</h1>
-                <p class="text-[16px] text-[#5f5c57] md:text-[17px]">Elige tus prendas o arma un combo para empezar.</p>
-                <div class="flex flex-wrap justify-center gap-3">
-                    <a href="{{ route('web.combos.index') }}" class="{{ $btnPrimary }}">Ver ofertas</a>
-                    <a href="{{ route('web.products.search') }}" class="{{ $btnSecondary }}">Ver catálogo</a>
-                </div>
+                @if ($campaign = \App\Support\CampaignRemate::active())
+                    {{-- En la campaña, el carrito vacío solo lleva de vuelta a su combo. --}}
+                    <p class="text-[16px] text-[#5f5c57] md:text-[17px]">Arma tu combo para empezar.</p>
+                    <div class="flex flex-wrap justify-center gap-3">
+                        <a href="{{ route('web.campaign', $campaign->slug) }}" class="{{ $btnPrimary }}">Volver a mi combo</a>
+                    </div>
+                @else
+                    <p class="text-[16px] text-[#5f5c57] md:text-[17px]">Elige tus prendas o arma un combo para empezar.</p>
+                    <div class="flex flex-wrap justify-center gap-3">
+                        <a href="{{ route('web.combos.index') }}" class="{{ $btnPrimary }}">Ver ofertas</a>
+                        <a href="{{ route('web.products.search') }}" class="{{ $btnSecondary }}">Ver catálogo</a>
+                    </div>
+                @endif
             </section>
         @else
             <div class="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pb-24 pt-8 sm:px-6 lg:px-[100px] lg:pt-10">
@@ -178,7 +186,7 @@
                         @endforeach
 
                         {{-- «Llevas 1 de 2 Mom Jeans»: completa el combo sin salir del carrito --}}
-                        @foreach ($pricing['nudges'] as $nudge)
+                        @foreach (\App\Support\CampaignRemate::active() ? [] : $pricing['nudges'] as $nudge)
                             <div class="flex flex-col items-start gap-2.5 border-2 border-[#171515] bg-[#f3f1ec] p-5">
                                 <p class="text-[17px] font-extrabold">{{ $nudge['title'] }}</p>
                                 <p class="text-[15px]">{{ $nudge['text'] }}</p>
@@ -189,9 +197,9 @@
                             </div>
                         @endforeach
 
-                        {{-- Combina con tu pedido: ofertas cruzadas y prendas de las 3 marcas --}}
-                        @if ($crossSell !== [])
-                            <h2 class="mt-2 text-[20px] font-extrabold uppercase">Combina con tu pedido</h2>
+                        {{-- Oferta exclusiva por tu compra: ofertas cruzadas y prendas de las 3 marcas --}}
+                        @if ($crossSell !== [] && ! \App\Support\CampaignRemate::active())
+                            <h2 class="mt-2 text-[20px] font-extrabold uppercase">Oferta exclusiva por tu compra</h2>
                             <div class="grid gap-4 sm:grid-cols-2">
                                 @foreach ($crossSell as $card)
                                     <div class="flex items-center justify-between gap-3 rounded-[10px] border border-[#d9e3ed] bg-white px-2.5 py-3">
@@ -242,7 +250,11 @@
                         <span class="h-px w-full bg-[#dedbd3]"></span>
                         <p class="flex gap-2 text-[20px] font-extrabold"><span class="flex-1">{{ $freeShipping ? 'Total' : 'Total sin envío' }}</span><span>{{ $money($net) }}</span></p>
                         <a href="{{ route('web.checkout.personal') }}" class="{{ $btnPrimary }} w-full">Finalizar mi compra</a>
-                        <a href="{{ route('web.products.search') }}" class="{{ $btnSecondary }} w-full">Seguir comprando</a>
+                        @if ($campaign = \App\Support\CampaignRemate::active())
+                            <a href="{{ route('web.campaign', $campaign->slug) }}" class="{{ $btnSecondary }} w-full">Seguir con mi combo</a>
+                        @else
+                            <a href="{{ route('web.products.search') }}" class="{{ $btnSecondary }} w-full">Seguir comprando</a>
+                        @endif
                         <p class="text-[13px] text-[#5f5c57]">Los combos se aplican solos con el mejor precio.</p>
                     </aside>
                 </div>

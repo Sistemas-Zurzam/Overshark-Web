@@ -56,6 +56,20 @@ class Combo extends Model
         ];
     }
 
+    /** Clave de la página del combo: «14-5-clasicos-waffle». El número manda; el nombre solo se lee. */
+    public function getRouteKey(): string
+    {
+        $slug = \Illuminate\Support\Str::slug((string) $this->name);
+
+        return $slug === '' ? (string) $this->getKey() : $this->getKey().'-'.$slug;
+    }
+
+    /** Acepta «14» o «14-5-clasicos-waffle». */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return $this->newQuery()->whereKey((int) strtok((string) $value, '-'))->first();
+    }
+
     public function brandModel()
     {
         return $this->belongsTo(Brand::class, 'brand_id');
