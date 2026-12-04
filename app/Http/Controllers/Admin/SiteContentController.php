@@ -93,10 +93,11 @@ class SiteContentController extends Controller
             foreach ($group['fields'] as [$path, , $type]) {
                 $value = Arr::get($input, $path);
 
-                // Casilla: solo se guarda encendida (apagada es el valor por defecto).
+                // Casilla: se guarda cuando difiere del valor por defecto, encendida o apagada (si no, apagarla vuelve a encenderse).
                 if ($type === 'toggle') {
-                    if ($value) {
-                        Arr::set($content, $path, true);
+                    $on = (bool) $value;
+                    if ($on !== (bool) Arr::get($defaults, $path)) {
+                        Arr::set($content, $path, $on);
                     }
 
                     continue;

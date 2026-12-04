@@ -29,6 +29,17 @@ class SiteContentTest extends TestCase
         return $this->admin()->put(route('admin.contenido.update'), ['c' => $content] + $extra);
     }
 
+    public function test_an_unchecked_toggle_stays_off_after_saving(): void
+    {
+        // Por defecto la contraentrega sin adelanto está encendida; apagarla y guardar debe dejarla apagada.
+        $this->assertTrue(SiteContent::get('envio.cod_sin_adelanto'));
+
+        $this->save(['envio' => ['cod_sin_adelanto' => null]])->assertSessionHasNoErrors();
+
+        $this->assertFalse((bool) SiteContent::get('envio.cod_sin_adelanto'));
+        $this->assertNotContains(Checkout::PAY_COD, array_keys(Checkout::payNowOptions('domicilio', 80)));
+    }
+
     public function test_without_edits_the_store_shows_the_original_texts_and_prices(): void
     {
         $this->assertSame(15.0, Shipping::rate('domicilio'));
