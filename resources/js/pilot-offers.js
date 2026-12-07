@@ -37,7 +37,8 @@ const EXIT_KEY = 'osExitOfferShown';
 
 const openExitOffer = () => {
     // Una vez por visita, y nunca encima del modal de "Te puede interesar" ni del carrito abierto.
-    if (!exitOffer || sessionStorage.getItem(EXIT_KEY) || document.querySelector('[data-suggest-modal]') || !exitOffer.hidden) {
+    // En el carrito de la campaña no hay oferta de salida: «atrás» vuelve al combo (data-campaign-offer="0").
+    if (!exitOffer || document.querySelector('[data-campaign-offer="0"]') || sessionStorage.getItem(EXIT_KEY) || document.querySelector('[data-suggest-modal]') || !exitOffer.hidden) {
         return false;
     }
 

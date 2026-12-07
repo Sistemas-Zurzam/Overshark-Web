@@ -499,7 +499,11 @@
     @endif
     {{-- En la campaña, «atrás» del navegador va a la tienda sin oferta (resources/js/pilot-offers.js). --}}
     @if ($campaignBar)
-        <span data-campaign-back="{{ route('web.campaign.exit') }}" hidden></span>
+        @php
+            // En el carrito de la campaña, «atrás» vuelve al combo y no muestra la oferta de salida.
+            $campaignCart = request()->routeIs('web.cart.index');
+        @endphp
+        <span data-campaign-back="{{ $campaignCart ? route('web.campaign', ['slug' => $campaignBar->slug]) : route('web.campaign.exit') }}" @if ($campaignCart) data-campaign-offer="0" @endif hidden></span>
     @endif
 
     {{-- Una página puede traer su propio footer (p. ej. la home de Overshark Girls). --}}

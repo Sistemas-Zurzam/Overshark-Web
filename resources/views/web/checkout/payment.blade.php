@@ -12,9 +12,14 @@
 
 @push('head')
     @vite('resources/js/checkout.js')
+    {{-- Campaña (celular): la barra fija de abajo deja libre el botón de WhatsApp. --}}
+    @if (\App\Support\CampaignRemate::active())
+        <style>.os-wa { bottom: 96px !important; }</style>
+    @endif
 @endpush
 
 @php
+    $inCampaign = \App\Support\CampaignRemate::active() !== null;
     $money = fn ($amount) => 'S/ '.number_format((float) $amount, 2);
     $selectedPayNow = old('pay_now', array_key_first($payNow));
     $selectedMethod = old('method', $onlineMethods->firstWhere('available', true)['id'] ?? null);
@@ -34,11 +39,11 @@
 
 @section('checkout')
     {{-- Remate de pack (Ofertas del checkout): la clienta solo elige la talla. --}}
-    @if (! \App\Support\CampaignRemate::active() && ($packOffer = \App\Support\PackOffers::offer()))
+    @if (! $inCampaign && ($packOffer = \App\Support\PackOffers::offer()))
         <div class="mb-6 max-w-[640px]">@include('web.partials.pack-offer', ['pack' => $packOffer])</div>
     @endif
-    <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <form method="POST" action="{{ route('web.checkout.place') }}" class="flex min-w-0 flex-col gap-5" novalidate
+    <div class="grid items-start gap-10 {{ $inCampaign ? '' : 'lg:grid-cols-[minmax(0,1fr)_400px]' }}">
+        <form method="POST" action="{{ route('web.checkout.place') }}" id="ck-payment" class="flex min-w-0 flex-col gap-5" novalidate
             data-checkout-payment data-total="{{ number_format($total, 2, '.', '') }}">
             @csrf
             <input type="hidden" name="token" value="{{ $token }}">
@@ -98,12 +103,25 @@
                 <span>Acepto los <a href="{{ route('web.terms') }}" data-legal-open="terms" class="font-bold underline">Términos y condiciones</a> y la <a href="{{ route('web.privacy') }}" data-legal-open="privacy" class="font-bold underline">Política de privacidad</a>.</span>
             </label>
 
-            <button type="submit" class="os-focus h-12 w-full bg-[#171515] text-[13px] font-extrabold uppercase tracking-[0.52px] text-white transition hover:bg-[#2e2a2b] disabled:cursor-not-allowed disabled:bg-[#8c867e]" data-ck-submit>Confirmar pedido</button>
+            <button type="submit" class="os-focus h-12 w-full bg-[#171515] text-[13px] font-extrabold uppercase tracking-[0.52px] text-white transition hover:bg-[#2e2a2b] disabled:cursor-not-allowed disabled:bg-[#8c867e] {{ $inCampaign ? 'hidden' : '' }}" data-ck-submit>Confirmar pedido</button>
             <p class="text-[13px] text-[#5f5c57]">Con contraentrega el botón cambia a «Separar mi pedido» y lleva directo a la confirmación.</p>
             <p class="text-[13px] text-[#5f5c57]">El pedido se confirma cuando validamos el pago. Nunca pedimos datos de tarjeta en esta página.</p>
         </form>
 
-        @component('web.checkout.partials.summary', compact('items', 'pricing', 'adjustments', 'net', 'subtotal', 'shipping', 'total', 'priceChanges'))
-        @endcomponent
+        <div class="{{ $inCampaign ? 'order-first' : '' }}">
+            @component('web.checkout.partials.summary', compact('items', 'pricing', 'adjustments', 'net', 'subtotal', 'shipping', 'total', 'priceChanges'))
+            @endcomponent
+        </div>
     </div>
+
+    {{-- Campaña (celular): «Pagas ahora» y botón fijos abajo, como en DEMO4.0. Envían el formulario de arriba (form="ck-payment"). --}}
+    @if ($inCampaign)
+        <div class="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[430px] items-center justify-between gap-3 border-t border-[#d8d3c8] bg-[#f6f3ec] px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+            <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-[0.6px] text-[#5e5a52]">Pagas ahora</p>
+                <p class="font-[Anton,Impact,sans-serif] text-[26px] leading-none" data-ck-bar-now>{{ $money($payNow[$selectedPayNow]['amount'] ?? $total) }}</p>
+            </div>
+            <button type="submit" form="ck-payment" data-ck-bar-submit class="os-focus h-12 min-w-[190px] bg-[#171515] px-4 text-center text-[12px] font-extrabold uppercase leading-tight tracking-[0.6px] text-white disabled:cursor-not-allowed disabled:bg-[#8c867e]">Confirmar pedido</button>
+        </div>
+    @endif
 @endsection

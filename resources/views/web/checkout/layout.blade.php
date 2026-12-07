@@ -39,10 +39,14 @@
 @endsection
 
 @section('content')
-    <div class="os-checkout bg-white font-['Manrope',sans-serif] text-[#171515]">
-        <div class="mx-auto flex max-w-[1440px] flex-col gap-7 px-4 pb-24 pt-8 sm:px-6 lg:px-[100px] lg:pt-10">
+    {{-- Campaña: columna de celular (430 px, fondo DEMO4.0) como la landing; en la tienda no cambia. --}}
+    <div class="os-checkout font-['Manrope',sans-serif] text-[#171515] {{ \App\Support\CampaignRemate::active() ? 'min-h-screen bg-[#f6f3ec]' : 'bg-white' }}">
+        <div class="{{ \App\Support\CampaignRemate::active() ? 'mx-auto flex max-w-[430px] flex-col gap-7 px-4 pb-24 pt-6' : 'mx-auto flex max-w-[1440px] flex-col gap-7 px-4 pb-24 pt-8 sm:px-6 lg:px-[100px] lg:pt-10' }}">
+            {{-- En la campaña todo el pago va en una sola pantalla: sin pasos 01–04. --}}
             @isset($step)
-                @include('web.checkout.partials.steps', ['step' => $step])
+                @unless (\App\Support\CampaignRemate::active())
+                    @include('web.checkout.partials.steps', ['step' => $step])
+                @endunless
             @endisset
 
             @yield('checkout')

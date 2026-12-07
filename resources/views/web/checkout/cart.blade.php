@@ -9,7 +9,16 @@
 
 @section('title', 'Tu pedido | Overshark')
 
+@push('head')
+    {{-- Campaña: la barra fija de abajo deja libre el botón de WhatsApp. --}}
+    @if (\App\Support\CampaignRemate::active())
+        <style>.os-wa { bottom: 96px !important; }</style>
+    @endif
+@endpush
+
 @php
+    // Campaña: el carrito es solo la lista de prendas; el resumen y el pago van en la pantalla siguiente.
+    $inCampaign = \App\Support\CampaignRemate::active() !== null;
     $title = fn ($text) => \App\Support\ProductName::title((string) $text);
     $money = fn (float $amount) => 'S/ '.number_format($amount, 2);
     $btn = 'os-focus inline-flex h-12 items-center justify-center px-7 text-[13px] font-extrabold uppercase tracking-[0.52px] whitespace-nowrap transition';
@@ -65,9 +74,14 @@
             </section>
         @else
             <div class="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pb-24 pt-8 sm:px-6 lg:px-[100px] lg:pt-10">
-                @include('web.checkout.partials.steps', ['step' => 1])
+                {{-- En la campaña no hay pasos 01–04: todo el pago va en una sola pantalla. --}}
+                @unless (\App\Support\CampaignRemate::active())
+                    @include('web.checkout.partials.steps', ['step' => 1])
+                @endunless
 
-                <h1 class="text-[28px] font-extrabold uppercase leading-none md:text-[36px]">Tu pedido</h1>
+                @unless ($inCampaign)
+                    <h1 class="text-[28px] font-extrabold uppercase leading-none md:text-[36px]">Tu pedido</h1>
+                @endunless
 
                 <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
                     <section class="flex min-w-0 flex-col gap-4" aria-label="Prendas de tu pedido">
@@ -231,12 +245,13 @@
                                 <p class="text-[14px] font-bold">{{ $pricing['next_tier']['text'] }}</p>
                                 <div class="h-1.5 w-full bg-white"><div class="h-full bg-[#cc1f16]" style="width: {{ round($pricing['next_tier']['progress'] * 100) }}%"></div></div>
                             </div>
-                        @else
+                        @elseif (! $inCampaign)
                             <p class="bg-[#f3f1ec] px-4 py-3.5 text-[14px] font-bold">{{ $freeShipping ? 'Tu envío es gratis.' : 'Aprovecha tu envío: el costo no cambia si agregas más prendas.' }}</p>
                         @endif
                     </section>
 
                     {{-- Resumen --}}
+                    @unless ($inCampaign)
                     <aside class="flex flex-col gap-3.5 bg-[#f3f1ec] p-6 lg:sticky lg:top-[calc(var(--header-h,108px)+16px)]" aria-label="Resumen del pedido">
                         <h2 class="text-[20px] font-extrabold uppercase">Resumen</h2>
                         <p class="flex gap-2 text-[15px]"><span class="flex-1">Subtotal ({{ $units }} {{ $units === 1 ? 'prenda' : 'prendas' }})</span><span class="font-bold">{{ $money($subtotal) }}</span></p>
@@ -257,7 +272,19 @@
                         @endif
                         <p class="text-[13px] text-[#5f5c57]">Los combos se aplican solos con el mejor precio.</p>
                     </aside>
+                    @endunless
                 </div>
+
+                {{-- Campaña (celular): total y botón fijos abajo, como el resto del pago. --}}
+                @if ($inCampaign)
+                    <div class="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[430px] items-center justify-between gap-3 border-t border-[#d8d3c8] bg-[#f6f3ec] px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-bold uppercase tracking-[0.6px] text-[#5e5a52]">Total</p>
+                            <p class="font-[Anton,Impact,sans-serif] text-[26px] leading-none">S/ {{ number_format((float) $net, 2) }}</p>
+                        </div>
+                        <a href="{{ route('web.checkout.personal') }}" class="os-focus inline-flex h-12 min-w-[190px] items-center justify-center bg-[#171515] px-4 text-center text-[12px] font-extrabold uppercase leading-tight tracking-[0.6px] text-white">Finalizar mi compra</a>
+                    </div>
+                @endif
             </div>
         @endif
     </div>

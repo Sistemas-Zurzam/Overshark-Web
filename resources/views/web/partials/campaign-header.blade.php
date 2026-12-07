@@ -8,7 +8,11 @@
 @endphp
 <div class="cph" data-cp-header data-gift-left="{{ $giftOn ? $giftLeft : 0 }}" data-gift-locked="{{ $giftOn && \App\Support\CampaignRemate::giftLocked() ? 1 : 0 }}" data-gift-seconds="{{ \App\Support\CampaignRemate::GIFT_SECONDS }}">
     <div class="cph-bar">
-        <a href="{{ route('web.campaign.exit') }}" data-campaign-leave class="cph-ic os-focus" aria-label="Salir de mi combo">
+        @php
+            // En el carrito la flecha vuelve al combo; en el combo muestra la oferta de salida y después va a la tienda.
+            $backOnCart = request()->routeIs('web.cart.index');
+        @endphp
+        <a href="{{ $backOnCart ? route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) : route('web.campaign.exit') }}" @unless ($backOnCart) data-campaign-leave @endunless class="cph-ic os-focus" aria-label="{{ $backOnCart ? 'Volver a mi combo' : 'Salir de mi combo' }}">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
         </a>
         <a href="{{ route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) }}" class="os-focus" aria-label="Overshark, volver a mi combo">

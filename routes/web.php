@@ -46,7 +46,16 @@ Route::get('/feeds/meta/{token}.xml', function (string $token) {
 Route::get('/shop/{slug?}', [\App\Http\Controllers\SeoController::class, 'legacyShop'])->where('slug', '.*')->name('web.legacy-shop');
 
 // Checkout (Figma "04 · Compra compartida"): Carrito → Datos y entrega → Pago → Estado del pedido.
-Route::get('/carrito', fn () => view('web.checkout.cart', Checkout::summary()))->name('web.cart.index');
+Route::get('/carrito', function () {
+    $summary = Checkout::summary();
+
+    // Campaña (DEMO4.0): no hay carrito aparte; el pedido se revisa en «Finaliza tu pedido».
+    if (\App\Support\CampaignRemate::active() && $summary['items']->isNotEmpty()) {
+        return redirect()->route('web.checkout.personal');
+    }
+
+    return view('web.checkout.cart', $summary);
+})->name('web.cart.index');
 
 Route::get('/combos/{combo}', function (Combo $combo) {
     abort_unless($combo->status, 404);
@@ -444,161 +453,7 @@ Route::delete('/carrito/combo/{itemKey}', function (Request $request, string $it
     return back()->with('cart_open', ! $request->boolean('stay'));
 })->name('web.cart.combo.destroy');
 
-Route::get('/checkout/datos-personales', function () {
-    $summary = Checkout::summary();
-
-    if ($summary['items']->isEmpty()) {
-        return redirect()->route('web.cart.index');
-    }
-
-    // Con cuenta: se precargan sus datos y su dirección (la principal, o la que elija con ?direccion=). Lo que ya
-    // escribió en esta sesión manda; invitados siguen igual que antes.
-    $account = auth('customer')->user();
-    $savedAddresses = $account ? $account->addresses()->get() : collect();
-    $session = session('checkout.customer', []);
-    $address = $account
-        ? ($savedAddresses->firstWhere('id', (int) request('direccion')) ?? ($session ? null : $savedAddresses->firstWhere('is_default', true)))
-        : null;
-    $customer = $session ?: AccountCheckout::contact($account);
-
-    if ($address) {
-        $customer = AccountCheckout::withAddress($customer, $address);
-    }
-
-    return view('web.checkout.details', $summary + [
-        'customer' => $customer,
-        'savedAddresses' => $savedAddresses,
-        'selectedAddressId' => $address?->id,
-        'ubigeo' => Departamento::query()->with('provincias.distritos:id,provincia_id,name')->orderBy('name')->get(['id', 'name'])
-            ->map(fn ($departamento) => [
-                'id' => $departamento->id,
-                'name' => $departamento->name,
-                'provincias' => $departamento->provincias->sortBy('name')->values()->map(fn ($provincia) => [
-                    'id' => $provincia->id,
-                    'name' => $provincia->name,
-                    'distritos' => $provincia->distritos->sortBy('name')->values()->map(fn ($distrito) => ['id' => $distrito->id, 'name' => $distrito->name]),
-                ]),
-            ]),
-    ]);
-})->name('web.checkout.personal');
-
-Route::post('/checkout/datos-personales', function (Request $request) {
-    // «Nombre completo» (Figma «07 · Datos y entrega»): se separa en nombres y apellidos para el pedido, el CRM y la boleta.
-    if ($request->filled('nombre_completo')) {
-        $words = preg_split('/\s+/u', trim((string) $request->input('nombre_completo'))) ?: [];
-        $request->merge(count($words) >= 2
-            ? ['nombres' => implode(' ', array_slice($words, 0, max(1, count($words) - 2))), 'apellidos' => implode(' ', array_slice($words, max(1, count($words) - 2)))]
-            : ['nombres' => $words[0] ?? '', 'apellidos' => '']);
-    }
-    $validated = $request->validate([
-        // Correo opcional: sin él no hay correo de confirmación (todo llega por WhatsApp).
-        'email' => ['nullable', 'email', 'max:255'],
-        'nombre_completo' => ['nullable', 'string', 'max:200'],
-        'nombres' => ['required', 'string', 'max:120'],
-        'apellidos' => ['required', 'string', 'max:120'],
-        'whatsapp_optin' => ['nullable', 'boolean'],
-        'phone' => ['required', 'regex:/^9\d{8}$/'],
-        'doc_type' => ['required', 'in:DNI,CE'],
-        'doc_number' => ['required', 'string', 'max:12', \App\Support\DocumentNumber::rule($request->input('doc_type'))],
-        // Con recojo en almacén no se pide dirección.
-        'distrito_id' => ['exclude_if:delivery,almacen', 'required', 'integer', 'exists:distritos,id'],
-        'address' => ['exclude_unless:delivery,domicilio', 'required', 'string', 'max:255'],
-        'reference' => ['exclude_unless:delivery,domicilio', 'nullable', 'string', 'max:255'],
-        'delivery' => ['required', 'in:domicilio,agencia,almacen'],
-        'delivery_lat' => ['exclude_unless:delivery,domicilio', 'required', 'numeric', 'between:-90,90'],
-        'delivery_lng' => ['exclude_unless:delivery,domicilio', 'required', 'numeric', 'between:-180,180'],
-        // Id de la agencia Shalom elegida (tabla courier).
-        'agency' => ['exclude_unless:delivery,agencia', 'required', 'integer', 'exists:courier,id'],
-        'invoice' => ['required', 'in:boleta,factura'],
-        // Solo con cuenta: guardar esta dirección en la libreta (opción explícita).
-        'save_address' => ['nullable', 'boolean'],
-        'address_alias' => ['nullable', 'in:Casa,Trabajo,Otro'],
-        'ruc' => ['required_if:invoice,factura', 'nullable', 'regex:/^(10|20)\d{9}$/'],
-        'razon_social' => ['required_if:invoice,factura', 'nullable', 'string', 'max:255'],
-    ], [
-        'email.email' => 'Revisa tu correo.',
-        'nombres.required' => 'Escribe tu nombre y apellido.',
-        'apellidos.required' => 'Escribe tu nombre y apellido.',
-        'phone.required' => 'Ingresa tu celular.',
-        'phone.regex' => 'Ingresa un celular de 9 dígitos que empiece con 9.',
-        'doc_number.required' => 'Ingresa tu número de documento.',
-        'doc_number.regex' => \App\Support\DocumentNumber::message($request->input('doc_type')),
-        'distrito_id.required' => 'Elige tu distrito.',
-        'address.required' => 'Ingresa tu dirección.',
-        'agency.required' => 'Elige la agencia Shalom donde recogerás tu pedido.',
-        'agency.integer' => 'Elige una agencia Shalom de la lista.',
-        'agency.exists' => 'Elige una agencia Shalom de la lista.',
-        'ruc.required_if' => 'Para factura necesitamos el RUC.',
-        'ruc.regex' => 'El RUC tiene 11 dígitos y empieza con 10 o 20.',
-        'razon_social.required_if' => 'Para factura necesitamos la razón social.',
-    ]);
-
-    if ($validated['delivery'] === 'domicilio' && ! \App\Support\DeliveryCoverage::contains((float) $validated['delivery_lat'], (float) $validated['delivery_lng'])) {
-        return back()->withInput()->withErrors(['delivery' => 'La dirección marcada está fuera de la cobertura de delivery. Elige recojo en agencia Shalom o en almacén.']);
-    }
-
-    // Se guarda el id (para volver a marcarla) y "Agencia — dirección" (para el pedido y el despacho).
-    if ($validated['delivery'] === 'agencia') {
-        $agency = DB::table('courier')->find($validated['agency']);
-        $validated['agency_id'] = $agency->id;
-        // ter_id: el id de la agencia en Shalom, con el que el CRM la reconoce.
-        $validated['agency_shalom_id'] = $agency->ter_id;
-        $validated['agency'] = 'Shalom '.$agency->lugar_over.' — '.$agency->direccion;
-    }
-
-    if (($account = auth('customer')->user()) && $request->boolean('save_address')) {
-        AccountCheckout::saveAddress($account, $validated, $request->input('address_alias'));
-    }
-
-    $validated['whatsapp_optin'] = $request->boolean('whatsapp_optin');
-    session(['checkout.customer' => Arr::except($validated, ['save_address', 'address_alias', 'nombre_completo'])]);
-
-    return redirect()->route('web.checkout.payment');
-})->name('web.checkout.personal.store');
-
-// La entrega se elige en "Datos y entrega"; la ruta antigua lleva ahí.
-Route::get('/checkout/entrega-y-pago', fn () => redirect()->route('web.checkout.personal'))->name('web.checkout.delivery');
-
-Route::get('/checkout/pago', function () {
-    $summary = Checkout::summary();
-
-    if ($summary['items']->isEmpty()) {
-        return redirect()->route('web.cart.index');
-    }
-
-    if (! session('checkout.customer')) {
-        return redirect()->route('web.checkout.personal');
-    }
-
-    // Llegar al pago asegura el regalo de la campaña: el reloj se detiene.
-    \App\Support\CampaignRemate::lockGift();
-
-    // Un token por intento de compra: si el formulario se envía dos veces, se reutiliza el mismo pedido.
-    if (! session('checkout.token')) {
-        session(['checkout.token' => Str::random(40)]);
-    }
-
-    $customer = session('checkout.customer');
-    $distrito = Distrito::query()->with('provincia.departamento')->find($customer['distrito_id'] ?? 0);
-    PixelEvents::now('InitiateCheckout', ['value' => $summary['total'], 'items' => PixelEvents::cartItems($summary['items'])]);
-
-    return view('web.checkout.payment', $summary + [
-        'customer' => $customer,
-        // "Distrito, Provincia, Departamento" para la tarjeta "Enviar a".
-        'place' => $distrito ? collect([$distrito->name, $distrito->provincia?->name, $distrito->provincia?->departamento?->name])->filter()->implode(', ') : null,
-        'deposit' => Checkout::depositAmount($customer['delivery'] ?? null, $summary['total']),
-        'shippingDateLabel' => Checkout::shippingDateLabel(Checkout::shippingDate($customer['delivery'] ?? null)),
-        'simulating' => PaymentSimulator::enabled(),
-        'methods' => Checkout::paymentMethods(),
-        // «¿Cuánto pagas ahora?» y «Método de pago» (Figma «08 · Pago»).
-        'payNow' => Checkout::payNowOptions($customer['delivery'] ?? null, $summary['total']),
-        'onlineMethods' => Checkout::onlineMethods(),
-        'token' => session('checkout.token'),
-        'receiptPath' => session('checkout.payment_receipt_path'),
-    ]);
-})->name('web.checkout.payment');
-
-Route::post('/checkout/pedido', function (Request $request) {
+$placeOrder = function (Request $request) {
     // Un pedido cancelado con este token no se reutiliza: se restaura su carrito y se cambia el token para que la
     // clienta confirme otra vez. Va antes de validar el medio de pago, porque el carrito del pedido ya se vació.
     $sentToken = (string) $request->input('token', '');
@@ -742,7 +597,191 @@ Route::post('/checkout/pedido', function (Request $request) {
     return ($byCard || $byMercadoPagoForm) && $order->wasRecentlyCreated
         ? redirect()->route('web.checkout.pay', $order)
         : redirect()->route('web.checkout.done', $order);
-})->middleware('throttle:10,1')->name('web.checkout.place');
+};
+
+Route::post('/checkout/pedido', $placeOrder)->middleware('throttle:10,1')->name('web.checkout.place');
+
+Route::get('/checkout/datos-personales', function () {
+    $summary = Checkout::summary();
+
+    if ($summary['items']->isEmpty()) {
+        return redirect()->route('web.cart.index');
+    }
+
+    // Con cuenta: se precargan sus datos y su dirección (la principal, o la que elija con ?direccion=). Lo que ya
+    // escribió en esta sesión manda; invitados siguen igual que antes.
+    $account = auth('customer')->user();
+    $savedAddresses = $account ? $account->addresses()->get() : collect();
+    $session = session('checkout.customer', []);
+    $address = $account
+        ? ($savedAddresses->firstWhere('id', (int) request('direccion')) ?? ($session ? null : $savedAddresses->firstWhere('is_default', true)))
+        : null;
+    $customer = $session ?: AccountCheckout::contact($account);
+
+    if ($address) {
+        $customer = AccountCheckout::withAddress($customer, $address);
+    }
+
+    // Campaña: «Finaliza tu pedido» (DEMO4.0), pedido, datos, entrega y pago en una sola pantalla. El token es el mismo
+    // que usa el pedido. El total y las formas de pago cambian con la entrega: se mandan las de las tres.
+    $campaignPay = [];
+    $inCampaign = \App\Support\CampaignRemate::active() !== null;
+    if ($inCampaign) {
+        if (! session('checkout.token')) {
+            session(['checkout.token' => Str::random(40)]);
+        }
+        $campaignPay = [
+            'token' => session('checkout.token'),
+            'payByDelivery' => collect(\App\Support\Shipping::costsFor((float) $summary['net']))
+                ->map(function (float $cost, string $delivery) use ($summary) {
+                    $total = round((float) $summary['net'] + $cost, 2);
+
+                    return ['total' => $total, 'options' => Checkout::payNowOptions($delivery, $total)];
+                })->all(),
+            'onlineMethods' => Checkout::onlineMethods(),
+        ];
+    }
+
+    return view($inCampaign ? 'web.checkout.campaign-finalize' : 'web.checkout.details', $summary + $campaignPay + [
+        'customer' => $customer,
+        'savedAddresses' => $savedAddresses,
+        'selectedAddressId' => $address?->id,
+        'ubigeo' => Departamento::query()->with('provincias.distritos:id,provincia_id,name')->orderBy('name')->get(['id', 'name'])
+            ->map(fn ($departamento) => [
+                'id' => $departamento->id,
+                'name' => $departamento->name,
+                'provincias' => $departamento->provincias->sortBy('name')->values()->map(fn ($provincia) => [
+                    'id' => $provincia->id,
+                    'name' => $provincia->name,
+                    'distritos' => $provincia->distritos->sortBy('name')->values()->map(fn ($distrito) => ['id' => $distrito->id, 'name' => $distrito->name]),
+                ]),
+            ]),
+    ]);
+})->name('web.checkout.personal');
+
+Route::post('/checkout/datos-personales', function (Request $request) use ($placeOrder) {
+    // «Nombre completo» (Figma «07 · Datos y entrega»): se separa en nombres y apellidos para el pedido, el CRM y la boleta.
+    if ($request->filled('nombre_completo')) {
+        $words = preg_split('/\s+/u', trim((string) $request->input('nombre_completo'))) ?: [];
+        $request->merge(count($words) >= 2
+            ? ['nombres' => implode(' ', array_slice($words, 0, max(1, count($words) - 2))), 'apellidos' => implode(' ', array_slice($words, max(1, count($words) - 2)))]
+            : ['nombres' => $words[0] ?? '', 'apellidos' => '']);
+    }
+    $validated = $request->validate([
+        // Correo opcional: sin él no hay correo de confirmación (todo llega por WhatsApp).
+        'email' => ['nullable', 'email', 'max:255'],
+        'nombre_completo' => ['nullable', 'string', 'max:200'],
+        'nombres' => ['required', 'string', 'max:120'],
+        'apellidos' => ['required', 'string', 'max:120'],
+        'whatsapp_optin' => ['nullable', 'boolean'],
+        'phone' => ['required', 'regex:/^9\d{8}$/'],
+        'doc_type' => ['required', 'in:DNI,CE'],
+        'doc_number' => ['required', 'string', 'max:12', \App\Support\DocumentNumber::rule($request->input('doc_type'))],
+        // Con recojo en almacén no se pide dirección.
+        'distrito_id' => ['exclude_if:delivery,almacen', 'required', 'integer', 'exists:distritos,id'],
+        'address' => ['exclude_unless:delivery,domicilio', 'required', 'string', 'max:255'],
+        'reference' => ['exclude_unless:delivery,domicilio', 'nullable', 'string', 'max:255'],
+        'delivery' => ['required', 'in:domicilio,agencia,almacen'],
+        'delivery_lat' => ['exclude_unless:delivery,domicilio', 'required', 'numeric', 'between:-90,90'],
+        'delivery_lng' => ['exclude_unless:delivery,domicilio', 'required', 'numeric', 'between:-180,180'],
+        // Id de la agencia Shalom elegida (tabla courier).
+        'agency' => ['exclude_unless:delivery,agencia', 'required', 'integer', 'exists:courier,id'],
+        'invoice' => ['required', 'in:boleta,factura'],
+        // Solo con cuenta: guardar esta dirección en la libreta (opción explícita).
+        'save_address' => ['nullable', 'boolean'],
+        'address_alias' => ['nullable', 'in:Casa,Trabajo,Otro'],
+        'ruc' => ['required_if:invoice,factura', 'nullable', 'regex:/^(10|20)\d{9}$/'],
+        'razon_social' => ['required_if:invoice,factura', 'nullable', 'string', 'max:255'],
+    ], [
+        'email.email' => 'Revisa tu correo.',
+        'nombres.required' => 'Escribe tu nombre y apellido.',
+        'apellidos.required' => 'Escribe tu nombre y apellido.',
+        'phone.required' => 'Ingresa tu celular.',
+        'phone.regex' => 'Ingresa un celular de 9 dígitos que empiece con 9.',
+        'doc_number.required' => 'Ingresa tu número de documento.',
+        'doc_number.regex' => \App\Support\DocumentNumber::message($request->input('doc_type')),
+        'distrito_id.required' => 'Elige tu distrito.',
+        'address.required' => 'Ingresa tu dirección.',
+        'agency.required' => 'Elige la agencia Shalom donde recogerás tu pedido.',
+        'agency.integer' => 'Elige una agencia Shalom de la lista.',
+        'agency.exists' => 'Elige una agencia Shalom de la lista.',
+        'ruc.required_if' => 'Para factura necesitamos el RUC.',
+        'ruc.regex' => 'El RUC tiene 11 dígitos y empieza con 10 o 20.',
+        'razon_social.required_if' => 'Para factura necesitamos la razón social.',
+    ]);
+
+    if ($validated['delivery'] === 'domicilio' && ! \App\Support\DeliveryCoverage::contains((float) $validated['delivery_lat'], (float) $validated['delivery_lng'])) {
+        return back()->withInput()->withErrors(['delivery' => 'La dirección marcada está fuera de la cobertura de delivery. Elige recojo en agencia Shalom o en almacén.']);
+    }
+
+    // Se guarda el id (para volver a marcarla) y "Agencia — dirección" (para el pedido y el despacho).
+    if ($validated['delivery'] === 'agencia') {
+        $agency = DB::table('courier')->find($validated['agency']);
+        $validated['agency_id'] = $agency->id;
+        // ter_id: el id de la agencia en Shalom, con el que el CRM la reconoce.
+        $validated['agency_shalom_id'] = $agency->ter_id;
+        $validated['agency'] = 'Shalom '.$agency->lugar_over.' — '.$agency->direccion;
+    }
+
+    if (($account = auth('customer')->user()) && $request->boolean('save_address')) {
+        AccountCheckout::saveAddress($account, $validated, $request->input('address_alias'));
+    }
+
+    $validated['whatsapp_optin'] = $request->boolean('whatsapp_optin');
+    session(['checkout.customer' => Arr::except($validated, ['save_address', 'address_alias', 'nombre_completo'])]);
+
+    // Campaña: si la clienta ya eligió el medio de pago, el pedido se crea en esta misma petición (sin otra pantalla).
+    if (\App\Support\CampaignRemate::active() && $request->filled('method')) {
+        \App\Support\CampaignRemate::lockGift();
+
+        return $placeOrder($request);
+    }
+
+    return redirect()->route('web.checkout.payment');
+})->name('web.checkout.personal.store');
+
+// La entrega se elige en "Datos y entrega"; la ruta antigua lleva ahí.
+Route::get('/checkout/entrega-y-pago', fn () => redirect()->route('web.checkout.personal'))->name('web.checkout.delivery');
+
+Route::get('/checkout/pago', function () {
+    $summary = Checkout::summary();
+
+    if ($summary['items']->isEmpty()) {
+        return redirect()->route('web.cart.index');
+    }
+
+    if (! session('checkout.customer')) {
+        return redirect()->route('web.checkout.personal');
+    }
+
+    // Llegar al pago asegura el regalo de la campaña: el reloj se detiene.
+    \App\Support\CampaignRemate::lockGift();
+
+    // Un token por intento de compra: si el formulario se envía dos veces, se reutiliza el mismo pedido.
+    if (! session('checkout.token')) {
+        session(['checkout.token' => Str::random(40)]);
+    }
+
+    $customer = session('checkout.customer');
+    $distrito = Distrito::query()->with('provincia.departamento')->find($customer['distrito_id'] ?? 0);
+    PixelEvents::now('InitiateCheckout', ['value' => $summary['total'], 'items' => PixelEvents::cartItems($summary['items'])]);
+
+    return view('web.checkout.payment', $summary + [
+        'customer' => $customer,
+        // "Distrito, Provincia, Departamento" para la tarjeta "Enviar a".
+        'place' => $distrito ? collect([$distrito->name, $distrito->provincia?->name, $distrito->provincia?->departamento?->name])->filter()->implode(', ') : null,
+        'deposit' => Checkout::depositAmount($customer['delivery'] ?? null, $summary['total']),
+        'shippingDateLabel' => Checkout::shippingDateLabel(Checkout::shippingDate($customer['delivery'] ?? null)),
+        'simulating' => PaymentSimulator::enabled(),
+        'methods' => Checkout::paymentMethods(),
+        // «¿Cuánto pagas ahora?» y «Método de pago» (Figma «08 · Pago»).
+        'payNow' => Checkout::payNowOptions($customer['delivery'] ?? null, $summary['total']),
+        'onlineMethods' => Checkout::onlineMethods(),
+        'token' => session('checkout.token'),
+        'receiptPath' => session('checkout.payment_receipt_path'),
+    ]);
+})->name('web.checkout.payment');
+
 
 // Webhook de Mercado Pago (?data.id=PAGO&type=payment). Se registra en Tus integraciones > Webhooks y además va en cada
 // preferencia (notification_url con source_news=webhooks). Con secreto guardado exige la firma x-signature; el pago

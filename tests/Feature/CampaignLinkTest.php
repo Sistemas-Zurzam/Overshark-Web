@@ -4,14 +4,18 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\AuthenticateJwt;
 use App\Models\Admin\Combo;
+use App\Models\Admin\Order;
 use App\Models\CampaignLink;
 use App\Models\User;
+use App\Support\Checkout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PlacesWebOrders;
 use Tests\TestCase;
 
 /** Enlaces de campaña: «/c/{slug}» lleva al combo, conserva los UTM y cuenta las visitas. */
 class CampaignLinkTest extends TestCase
 {
+    use PlacesWebOrders;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -28,6 +32,26 @@ class CampaignLinkTest extends TestCase
     private function combo(string $name = '5 clásicos waffle'): Combo
     {
         return Combo::query()->create(['name' => $name, 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+    }
+
+    public function test_the_campaign_details_page_takes_the_payment_and_places_the_order_in_one_request(): void
+    {
+        $this->setUpShop();
+        $combo = $this->combo();
+        CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+        $this->get('/c/meta');
+        $this->addToCart();
+
+        // Datos y pago en la misma pantalla.
+        $page = $this->get(route('web.checkout.personal'))->assertOk()->assertSee('name="method"', false)->assertSee('name="pay_now"', false);
+        $total = $page->viewData('total');
+
+        // Al enviar, el pedido se crea en la misma petición (no pasa por la pantalla de pago).
+        $this->post(route('web.checkout.personal.store'), array_merge($this->customerData(), [
+            'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => number_format($total, 2, '.', ''),
+        ]))->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame(1, Order::query()->count());
     }
 
     public function test_the_panel_creates_a_link_with_a_readable_slug(): void

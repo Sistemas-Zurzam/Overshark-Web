@@ -452,6 +452,17 @@ if (payment) {
             ? 'Separar mi pedido'
             : (method?.dataset.action ?? 'Confirmar pedido').replace('{monto}', money(amount));
         submit.disabled = !terms?.checked || (!cod && !method);
+
+        // Campaña: la barra fija de abajo repite el monto y el botón (form="ck-payment").
+        const barNow = document.querySelector('[data-ck-bar-now]');
+        const barSubmit = document.querySelector('[data-ck-bar-submit]');
+        if (barNow) {
+            barNow.textContent = nowLabel.textContent;
+        }
+        if (barSubmit) {
+            barSubmit.textContent = submit.textContent;
+            barSubmit.disabled = submit.disabled;
+        }
     };
 
     payment.querySelectorAll('[data-ck-pay-now], [data-ck-method]').forEach((radio) => radio.addEventListener('change', render));
