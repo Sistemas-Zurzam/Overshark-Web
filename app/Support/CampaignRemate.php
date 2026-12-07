@@ -279,10 +279,40 @@ final class CampaignRemate
     /** Foto del color en la landing (public/images/campana/waffle/{color}.webp), o null si no hay. */
     public static function colorImage(?string $color): ?string
     {
+        return self::colorFile($color, 'images/campana/waffle/%s.webp');
+    }
+
+    /** Muestra chica de la tela para el botón de color («palo rosa» → mini/rosa.jpg). */
+    public static function colorSwatch(?string $color): ?string
+    {
+        return self::colorFile($color, 'images/campana/waffle/mini/%s.jpg');
+    }
+
+    /** Tono de la tela waffle (paleta de DEMO4.0) para el punto de cada prenda; null si el color no es de la tela. */
+    public static function colorHex(?string $color): ?string
+    {
+        $palette = [
+            'azul' => '#212231', 'beige' => '#DDC6A5', 'botella' => '#213A24', 'cemento' => '#95BD9D', 'denim' => '#829EAC',
+            'melange' => '#9EA2A0', 'negro' => '#1A1B17', 'rosa' => '#EEC5BF', 'pacay' => '#9AA683', 'perla' => '#F1F1EF',
+            'plomo' => '#2F2C2B', 'topo' => '#9E7D65', 'vino' => '#5D0F1E',
+        ];
         $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
         foreach (array_reverse($words) as $word) {
-            if ($word !== '' && is_file(public_path("images/campana/waffle/{$word}.webp"))) {
-                return asset("images/campana/waffle/{$word}.webp");
+            if (isset($palette[$word])) {
+                return $palette[$word];
+            }
+        }
+
+        return null;
+    }
+
+    private static function colorFile(?string $color, string $pattern): ?string
+    {
+        $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
+        foreach (array_reverse($words) as $word) {
+            $path = sprintf($pattern, $word);
+            if ($word !== '' && is_file(public_path($path))) {
+                return asset($path);
             }
         }
 
@@ -349,7 +379,11 @@ final class CampaignRemate
         session()->forget(self::GIFT);
     }
 
-    /** Pone (o cambia) la prenda de regalo en el carrito con la talla elegida; el color lo decide el sistema. */
+    /**
+     * Pone (o cambia) la prenda de regalo en el carrito con la talla elegida. El color es sorpresa: el fijado en el panel
+     * si tiene esa talla; si no, uno al azar entre los que tienen stock en esa talla (más stock, más probabilidad).
+     * Se recuerda en la sesión para que no cambie en cada visita mientras siga habiendo stock.
+     */
     public static function applyGift(): void
     {
         if (! self::giftActive()) {
@@ -362,10 +396,42 @@ final class CampaignRemate
             return;
         }
         $size = in_array(self::giftSize(), $offer['sizes'], true) ? self::giftSize() : (string) $offer['size'];
-        $variant = Producto::query()->where('name', $offer['card']['name'])->where('color', $offer['color'])->where('talla', $size)
-            ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->first();
-        if ($variant) {
-            SessionCart::addOffer($variant, 'salida', 100.0);
+        $variants = Producto::query()->where('name', $offer['card']['name'])->where('talla', $size)
+            ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->whereNotNull('color')->get();
+        if ($variants->isEmpty()) {
+            return;
         }
+
+        $kept = $variants->firstWhere('color', session(self::GIFT.'.color'));
+        $fixed = $variants->firstWhere('color', CheckoutOffers::stage('salida')['color'] ?? null);
+        $variant = $kept ?? $fixed ?? self::weightedByStock($variants);
+        session([self::GIFT.'.color' => $variant->color]);
+        SessionCart::addOffer($variant, 'salida', 100.0);
+    }
+
+    /** Línea del carrito con el regalo de campaña: su color no se muestra antes de pagar (es sorpresa). */
+    public static function isSurpriseGift(array $item): bool
+    {
+        return self::active() !== null && ($item['offer']['stage'] ?? null) === 'salida';
+    }
+
+    /** Texto de la línea del regalo sin revelar el color: «1 Waffle de regalo · talla M (color sorpresa)». */
+    public static function surpriseGiftLabel(array $item): string
+    {
+        return '1 '.ProductName::title((string) ($item['producto'] ?? 'Prenda')).' de regalo · talla '.($item['talla'] ?? '').' (color sorpresa)';
+    }
+
+    /** Una variante al azar; cada una pesa según su stock. */
+    private static function weightedByStock(\Illuminate\Support\Collection $variants): Producto
+    {
+        $ticket = random_int(1, max(1, (int) $variants->sum('stock')));
+        foreach ($variants as $variant) {
+            $ticket -= (int) $variant->stock;
+            if ($ticket <= 0) {
+                return $variant;
+            }
+        }
+
+        return $variants->last();
     }
 }

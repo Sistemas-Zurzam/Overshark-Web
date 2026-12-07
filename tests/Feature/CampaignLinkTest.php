@@ -180,6 +180,27 @@ class CampaignLinkTest extends TestCase
         $this->assertSame([['product' => 'POLO JERSEY', 'price' => 9.0]], $link->refresh()->remateItems());
     }
 
+    public function test_the_panel_saves_the_size_chart_and_the_landing_shows_it(): void
+    {
+        $combo = $this->combo();
+        $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+
+        $this->get('/c/meta')->assertOk()->assertDontSee('data-cp-guide-open', false);
+
+        $this->admin()->patch(route('admin.campanas.medidas', $link), ['medidas' => [
+            'M' => ['largo' => '70', 'ancho' => '52', 'manga' => '21', 'hombros' => '46.5'],
+            'L' => ['largo' => '72', 'ancho' => '', 'manga' => '', 'hombros' => ''],
+        ]])->assertSessionHasNoErrors()->assertSessionHas('status');
+
+        // Solo sale la talla con sus cuatro medidas.
+        $this->assertSame(['M' => ['largo' => 70.0, 'ancho' => 52.0, 'manga' => 21.0, 'hombros' => 46.5]], $link->refresh()->sizeChart());
+        $this->get('/c/meta')->assertOk()
+            ->assertSee('data-cp-guide-open', false)
+            ->assertSee('data-cp-guide-size="M"', false)
+            ->assertDontSee('data-cp-guide-size="L"', false)
+            ->assertSee('46.5');
+    }
+
     public function test_the_panel_edits_name_address_combo_and_landing_copy(): void
     {
         $combo = $this->combo();

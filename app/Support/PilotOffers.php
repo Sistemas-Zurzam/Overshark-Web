@@ -125,6 +125,14 @@ final class PilotOffers
             $topColor = (string) $rows->groupBy('color')->map(fn (Collection $group) => $group->sum('stock'))->sortDesc()->keys()->first();
         }
         $topSize = $rows->where('color', $topColor)->sortByDesc('stock')->first()?->talla;
+        $sizes = array_values($card['colors'][$topColor] ?? []);
+        $surprise = ! $requireTrigger && $stage === 'salida';
+        if ($surprise) {
+            // Regalo de campaña: el color es sorpresa, así que vale cualquier talla con stock en algún color.
+            $bySize = $rows->groupBy('talla')->map(fn (Collection $group) => $group->sum('stock'));
+            $sizes = $bySize->keys()->map(fn ($size) => (string) $size)->values()->all();
+            $topSize = (string) $bySize->sortDesc()->keys()->first();
+        }
         $percent = $config['percent'];
 
         // Foto de cada color (la galería del color); si un color no tiene foto propia, se queda la de la tarjeta.
@@ -141,7 +149,8 @@ final class PilotOffers
             'card' => $card,
             'color' => $topColor,
             'size' => $topSize,
-            'sizes' => array_values($card['colors'][$topColor] ?? []),
+            'sizes' => $sizes,
+            'surprise' => $surprise,
             'price' => $card['price'],
             'offer_price' => round($card['price'] * (1 - $percent / 100), 2),
         ];

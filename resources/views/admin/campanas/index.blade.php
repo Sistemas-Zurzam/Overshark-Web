@@ -134,6 +134,36 @@
                             </div>
                         </form>
                     </details>
+                    <details class="basis-full border-t border-admin-border pt-3">
+                        <summary class="cursor-pointer text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Guía de tallas de la landing ({{ count($link->sizeChart()) }} tallas)</summary>
+                        <p class="mt-2 text-xs text-admin-text-secondary">Medidas de la prenda en cm. Solo salen las tallas con las cuatro medidas; sin ninguna, la landing no muestra la guía.</p>
+                        <form action="{{ route('admin.campanas.medidas', $link) }}" method="POST" class="mt-3 overflow-x-auto">
+                            @csrf @method('PATCH')
+                            <table class="w-full min-w-120 text-sm">
+                                <thead>
+                                    <tr class="text-left text-xs font-extrabold uppercase tracking-[1px] text-admin-text-secondary">
+                                        <th class="py-1.5 pr-2">Talla</th>
+                                        @foreach (\App\Models\CampaignLink::MEASURES as $measureLabel)
+                                            <th class="py-1.5 pr-2">{{ $measureLabel }}</th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (\App\Models\CampaignLink::SIZES as $size)
+                                        <tr>
+                                            <td class="py-1 pr-2 font-black text-admin-text">{{ $size }}</td>
+                                            @foreach (\App\Models\CampaignLink::MEASURES as $key => $measureLabel)
+                                                <td class="py-1 pr-2">
+                                                    <input type="number" step="0.5" min="1" max="300" name="medidas[{{ $size }}][{{ $key }}]" value="{{ old("medidas.$size.$key", $link->medidas[$size][$key] ?? '') }}" class="{{ $field }}" aria-label="{{ $measureLabel }} talla {{ $size }} (cm)">
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                            <button type="submit" class="mt-3 bg-admin-text px-5 py-3 text-xs font-extrabold uppercase tracking-[1px] text-white">Guardar guía de tallas</button>
+                        </form>
+                    </details>
                 </div>
             @empty
                 <p class="px-5 py-6 text-sm text-admin-text-secondary lg:px-6">Todavía no hay enlaces de campaña.</p>

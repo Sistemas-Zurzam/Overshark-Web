@@ -89,6 +89,29 @@ class CampaignLinkController extends Controller
         return back()->with('status', $items === [] ? 'Remate quitado de este enlace.' : 'Remate del enlace guardado.');
     }
 
+    /** Guía de tallas de la landing: medidas en cm por talla. Una talla sin sus cuatro medidas no sale. */
+    public function medidas(Request $request, CampaignLink $link): RedirectResponse
+    {
+        $rules = ['medidas' => ['array']];
+        foreach (CampaignLink::SIZES as $size) {
+            foreach (array_keys(CampaignLink::MEASURES) as $key) {
+                $rules["medidas.$size.$key"] = ['nullable', 'numeric', 'min:1', 'max:300'];
+            }
+        }
+        $validated = $request->validate($rules, ['medidas.*.*.numeric' => 'Las medidas van en números (cm).']);
+
+        $medidas = collect($validated['medidas'] ?? [])
+            ->only(CampaignLink::SIZES)
+            ->map(fn ($row) => collect($row)->only(array_keys(CampaignLink::MEASURES))->filter(fn ($value) => $value !== null && $value !== '')->map(fn ($value) => round((float) $value, 1))->all())
+            ->filter()
+            ->all();
+
+        $link->update(['medidas' => $medidas === [] ? null : $medidas]);
+        $complete = count($link->sizeChart());
+
+        return back()->with('status', $complete === 0 ? 'Guía de tallas vacía: no sale en la landing.' : "Guía de tallas guardada ({$complete} tallas completas).");
+    }
+
     public function toggle(CampaignLink $link): RedirectResponse
     {
         $link->update(['active' => ! $link->active]);

@@ -128,6 +128,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::post('/enlaces-campana', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'store'])->name('campanas.store');
     Route::patch('/enlaces-campana/{link}', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'update'])->name('campanas.update');
     Route::patch('/enlaces-campana/{link}/remate',[\App\Http\Controllers\Admin\CampaignLinkController::class, 'remate'])->name('campanas.remate');
+    Route::patch('/enlaces-campana/{link}/medidas',[\App\Http\Controllers\Admin\CampaignLinkController::class, 'medidas'])->name('campanas.medidas');
     Route::patch('/enlaces-campana/{link}/estado',[\App\Http\Controllers\Admin\CampaignLinkController::class, 'toggle'])->name('campanas.toggle');
     Route::delete('/enlaces-campana/{link}', [\App\Http\Controllers\Admin\CampaignLinkController::class, 'destroy'])->name('campanas.destroy');
     Route::get('/ofertas-checkout', [\App\Http\Controllers\Admin\CheckoutOffersController::class, 'index'])->name('ofertas-checkout.index');

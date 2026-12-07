@@ -72,9 +72,11 @@
                     $isCombo = ($item['kind'] ?? null) === 'combo';
                     $qty = (int) ($item['qty'] ?? 1);
                     $lineNet = (float) ($lineTotals[(string) $key] ?? ((float) ($item['price'] ?? 0) * $qty));
-                    $lineName = $isCombo
-                        ? ($qty > 1 ? $qty.' × ' : '').($item['producto'] ?? 'Combo').' · combo'
-                        : ($qty > 1 ? $qty.' × ' : '').$title($item['producto'] ?? 'Prenda').' · '.$title($item['color'] ?? '').' '.($item['talla'] ?? '');
+                    $lineName = match (true) {
+                        $isCombo => ($qty > 1 ? $qty.' × ' : '').($item['producto'] ?? 'Combo').' · combo',
+                        \App\Support\CampaignRemate::isSurpriseGift($item) => \App\Support\CampaignRemate::surpriseGiftLabel($item),
+                        default => ($qty > 1 ? $qty.' × ' : '').$title($item['producto'] ?? 'Prenda').' · '.$title($item['color'] ?? '').' '.($item['talla'] ?? ''),
+                    };
                 @endphp
                 <div class="ckf-line">
                     <span>{{ $lineName }}</span>

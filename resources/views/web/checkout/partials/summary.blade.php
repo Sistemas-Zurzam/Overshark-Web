@@ -24,10 +24,12 @@
     } else {
         $lineTotals = $pricing['line_totals'] ?? [];
         $summaryLines = collect($items)->map(fn (array $item, $key) => [
-            'image' => $item['image'] ?? null,
-            'name' => ($item['kind'] ?? null) === 'combo'
-                ? ($item['producto'] ?? 'Combo').' · combo'
-                : $title($item['producto'] ?? 'Prenda').' · '.$title($item['color'] ?? '').' · '.($item['talla'] ?? '').((int) ($item['qty'] ?? 1) > 1 ? ' × '.$item['qty'] : ''),
+            'image' => \App\Support\CampaignRemate::isSurpriseGift($item) ? null : ($item['image'] ?? null),
+            'name' => match (true) {
+                ($item['kind'] ?? null) === 'combo' => ($item['producto'] ?? 'Combo').' · combo',
+                \App\Support\CampaignRemate::isSurpriseGift($item) => \App\Support\CampaignRemate::surpriseGiftLabel($item),
+                default => $title($item['producto'] ?? 'Prenda').' · '.$title($item['color'] ?? '').' · '.($item['talla'] ?? '').((int) ($item['qty'] ?? 1) > 1 ? ' × '.$item['qty'] : ''),
+            },
             'amount' => (float) ($lineTotals[(string) $key] ?? (float) ($item['price'] ?? 0) * (int) ($item['qty'] ?? 1)),
         ]);
         $summaryOffers = collect($adjustments ?? []);

@@ -64,13 +64,37 @@ class CampaignGiftTest extends TestCase
         $this->postJson(route('web.campaign.gift'), ['talla' => 'L'])->assertOk()->assertJson(['ok' => true, 'size' => 'L'])->assertJsonPath('seconds', fn ($s) => $s > 295 && $s <= 300);
 
         // La landing ya muestra el regalo y no vuelve a ofrecer la hoja de salida.
-        $this->get('/c/meta')->assertOk()->assertDontSee('ESPERA, ANTES DE IRTE', false)->assertSee('REGALO ACTIVADO', false);
+        $this->get('/c/meta')->assertOk()->assertDontSee('ESPERA, ANTES DE IRTE', false)->assertSee('Regalo activado', false);
 
         $this->post(route('web.combos.cart.store', $combo), ['selections' => [$waffle[0]->id, $waffle[1]->id], 'gift_size' => 'L']);
         $gift = collect(session('cart.items'))->firstWhere('producto', 'CLASICO');
         $this->assertNotNull($gift);
         $this->assertSame('L', $gift['talla']);
         $this->assertSame(100.0, (float) $gift['offer']['percent']);
+    }
+
+    public function test_the_gift_color_is_a_surprise_chosen_among_colors_with_stock_in_that_size(): void
+    {
+        [$combo, $waffle] = $this->campaign();
+        $this->variant('CLASICO', 'VINO', 'S');
+        Producto::query()->create(['name' => 'CLASICO', 'color' => 'PERLA', 'talla' => 'S', 'stock' => 0, 'price' => 40, 'imagen' => 'https://cdn.test/x.jpg', 'zazu_company_id' => 1]);
+        $this->get('/c/meta');
+        $this->postJson(route('web.campaign.gift'), ['talla' => 'S'])->assertOk();
+
+        // La landing ofrece todas las tallas con stock (de cualquier color) y no dice el color.
+        $page = $this->get('/c/meta')->assertOk()->assertSee('El color es sorpresa', false);
+        $gift = json_decode(html_entity_decode((string) str($page->getContent())->match("/data-gift='([^']*)'/")), true);
+        $this->assertEqualsCanonicalizing(['L', 'M', 'S'], $gift['sizes']);
+        $this->assertArrayNotHasKey('color', $gift);
+
+        // Talla S: solo VINO tiene stock (PERLA está en 0).
+        $this->post(route('web.combos.cart.store', $combo), ['selections' => [$waffle[0]->id, $waffle[1]->id], 'gift_size' => 'S']);
+        $line = collect(session('cart.items'))->firstWhere('producto', 'CLASICO');
+        $this->assertSame('VINO', $line['color']);
+        $this->assertSame('S', $line['talla']);
+
+        // El resumen del pedido no revela el color.
+        $this->get(route('web.checkout.personal'))->assertOk()->assertSee('(color sorpresa)', false)->assertDontSee('Vino S', false);
     }
 
     public function test_the_gift_is_removed_when_the_time_runs_out_and_kept_once_payment_is_reached(): void
@@ -89,7 +113,7 @@ class CampaignGiftTest extends TestCase
 
         // Sin asegurar: vence y la prenda sale del carrito.
         $this->withSession(['campaign.gift.locked' => false]);
-        $this->get(route('web.cart.index'))->assertOk();
+        $this->get(route('web.cart.index'))->assertRedirect(route('web.checkout.personal'));
         $this->assertNull(collect(session('cart.items'))->firstWhere('producto', 'CLASICO'));
         $this->assertFalse(CampaignRemate::giftActive());
     }
