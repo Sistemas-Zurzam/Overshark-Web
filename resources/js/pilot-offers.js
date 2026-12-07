@@ -103,7 +103,11 @@ if (campaignLeave) {
     // Botón «atrás» del navegador: se deja una entrada extra en el historial; al volver a ella se abre la oferta.
     history.pushState({ osExitGuard: true }, '');
     window.addEventListener('popstate', () => {
-        openExitOffer();
-        history.pushState({ osExitGuard: true }, '');
+        // Primera vez: la oferta y se deja otra entrada. Ya vista: se retrocede de verdad (sin trampa).
+        if (openExitOffer()) {
+            history.pushState({ osExitGuard: true }, '');
+        } else {
+            history.back();
+        }
     });
 }

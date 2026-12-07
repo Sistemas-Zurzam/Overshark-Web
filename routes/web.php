@@ -90,6 +90,20 @@ Route::get('/c/{slug}', function (Request $request, string $slug) {
     ]);
 })->where('slug', '[a-z0-9-]+')->name('web.campaign');
 
+// Regalo de la campaña: al aceptar la oferta de salida arrancan los 5 minutos (App\Support\CampaignRemate::startGift).
+Route::post('/c/regalo', function (Request $request) {
+    abort_unless(\App\Support\CampaignRemate::active(), 404);
+    $offer = \App\Support\PilotOffers::offer('salida', false);
+    abort_unless($offer, 422);
+
+    \App\Support\CampaignRemate::startGift();
+    $size = (string) $request->input('talla', '');
+    \App\Support\CampaignRemate::giftSize(in_array($size, $offer['sizes'], true) ? $size : (string) $offer['size']);
+    \App\Support\CampaignRemate::applyGift();
+
+    return response()->json(['ok' => true, 'seconds' => \App\Support\CampaignRemate::giftSecondsLeft(), 'size' => \App\Support\CampaignRemate::giftSize()]);
+})->name('web.campaign.gift');
+
 // Remate de la campaña (página de datos): reemplaza sus líneas del carrito con lo que eligió la clienta.
 Route::post('/c/remate', function (Request $request) {
     $error = \App\Support\CampaignRemate::apply((array) $request->input('items', []));
@@ -152,6 +166,14 @@ Route::post('/combos/{combo}/carrito', function (Request $request, Combo $combo,
     }
 
     session(['cart.items' => $items]);
+
+    // Campaña: si aceptó el regalo, la talla que eligió en la landing se queda con él.
+    if (\App\Support\CampaignRemate::giftActive()) {
+        if ($request->filled('gift_size')) {
+            \App\Support\CampaignRemate::giftSize((string) $request->input('gift_size'));
+        }
+        \App\Support\CampaignRemate::applyGift();
+    }
 
     return redirect()->route('web.cart.index')->with('status', 'Combo agregado al carrito.');
 })->name('web.combos.cart.store');
@@ -547,6 +569,9 @@ Route::get('/checkout/pago', function () {
     if (! session('checkout.customer')) {
         return redirect()->route('web.checkout.personal');
     }
+
+    // Llegar al pago asegura el regalo de la campaña: el reloj se detiene.
+    \App\Support\CampaignRemate::lockGift();
 
     // Un token por intento de compra: si el formulario se envía dos veces, se reutiliza el mismo pedido.
     if (! session('checkout.token')) {

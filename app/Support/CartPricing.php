@@ -37,6 +37,7 @@ final class CartPricing
      */
     public static function price(?array $items = null): array
     {
+        CampaignRemate::syncGift();
         $items ??= session('cart.items', []);
         $variants = Producto::query()
             ->whereIn('id', collect($items)->where('kind', '!=', 'combo')->pluck('variant_id')->filter()->all())

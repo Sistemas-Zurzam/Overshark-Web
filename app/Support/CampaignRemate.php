@@ -54,7 +54,7 @@ final class CampaignRemate
     public static function exit(): void
     {
         session(['cart.items' => session(self::STASH, [])]);
-        session()->forget([self::STASH, self::SESSION]);
+        session()->forget([self::STASH, self::SESSION, self::GIFT, self::GIFT.'_gone']);
     }
 
     /** Enlace activo de esta sesión con remate configurado, o null. */
@@ -268,5 +268,104 @@ final class CampaignRemate
         $index = array_search(mb_strtoupper(trim($size)), $order, true);
 
         return $index === false ? 100 : $index;
+    }
+
+    /** Sesión: {until: int, locked: bool, size: ?string} del regalo aceptado en la oferta de salida. */
+    public const GIFT = 'campaign.gift';
+
+    /** Segundos que dura el regalo desde que la clienta lo acepta. */
+    public const GIFT_SECONDS = 300;
+
+    /** Foto del color en la landing (public/images/campana/waffle/{color}.webp), o null si no hay. */
+    public static function colorImage(?string $color): ?string
+    {
+        $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
+        foreach (array_reverse($words) as $word) {
+            if ($word !== '' && is_file(public_path("images/campana/waffle/{$word}.webp"))) {
+                return asset("images/campana/waffle/{$word}.webp");
+            }
+        }
+
+        return null;
+    }
+
+    /** Acepta el regalo: arranca los 5 minutos (una sola vez por visita). */
+    public static function startGift(): void
+    {
+        if (! session()->has(self::GIFT)) {
+            session([self::GIFT => ['until' => time() + self::GIFT_SECONDS, 'locked' => false, 'size' => null]]);
+        }
+    }
+
+    public static function giftSize(?string $size = null): ?string
+    {
+        if ($size !== null) {
+            session([self::GIFT.'.size' => $size]);
+        }
+
+        return session(self::GIFT.'.size');
+    }
+
+    /** Al llegar al pago el regalo queda asegurado: el reloj se detiene. */
+    public static function lockGift(): void
+    {
+        if (self::giftActive()) {
+            session([self::GIFT.'.locked' => true]);
+        }
+    }
+
+    public static function giftLocked(): bool
+    {
+        return (bool) session(self::GIFT.'.locked', false);
+    }
+
+    public static function giftActive(): bool
+    {
+        return self::active() !== null && session()->has(self::GIFT);
+    }
+
+    /** Segundos que le quedan al regalo (0 si venció o no hay). Asegurado: siempre el máximo. */
+    public static function giftSecondsLeft(): int
+    {
+        if (! self::giftActive()) {
+            return 0;
+        }
+        if (self::giftLocked()) {
+            return self::GIFT_SECONDS;
+        }
+
+        return max(0, (int) session(self::GIFT.'.until', 0) - time());
+    }
+
+    /** Si el regalo venció sin llegar al pago, se quita del carrito y de la sesión. */
+    public static function syncGift(): void
+    {
+        if (! session()->has(self::GIFT) || self::giftLocked() || self::giftSecondsLeft() > 0) {
+            return;
+        }
+
+        $items = collect(session('cart.items', []))->reject(fn (array $item) => ($item['offer']['stage'] ?? null) === 'salida')->all();
+        session(['cart.items' => $items, self::GIFT.'_gone' => true]);
+        session()->forget(self::GIFT);
+    }
+
+    /** Pone (o cambia) la prenda de regalo en el carrito con la talla elegida; el color lo decide el sistema. */
+    public static function applyGift(): void
+    {
+        if (! self::giftActive()) {
+            return;
+        }
+        session(['cart.items' => collect(session('cart.items', []))->reject(fn (array $item) => ($item['offer']['stage'] ?? null) === 'salida')->all()]);
+
+        $offer = PilotOffers::offer('salida', false);
+        if (! $offer || ! PilotOffers::cartHasTrigger()) {
+            return;
+        }
+        $size = in_array(self::giftSize(), $offer['sizes'], true) ? self::giftSize() : (string) $offer['size'];
+        $variant = Producto::query()->where('name', $offer['card']['name'])->where('color', $offer['color'])->where('talla', $size)
+            ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->first();
+        if ($variant) {
+            SessionCart::addOffer($variant, 'salida', 100.0);
+        }
     }
 }

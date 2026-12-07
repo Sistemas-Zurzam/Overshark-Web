@@ -54,5 +54,9 @@
 
 @section('content')
     {{-- Las tres marcas usan la página de combo del prototipo «overshark-web-completa», cada una con su color. --}}
-    @include('web.partials.combo-builder-proto')
+    @if ($campaign ?? false)
+        @include('web.partials.campaign-landing')
+    @else
+        @include('web.partials.combo-builder-proto')
+    @endif
 @endsection

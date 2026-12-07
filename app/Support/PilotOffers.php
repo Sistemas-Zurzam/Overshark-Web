@@ -55,19 +55,24 @@ final class PilotOffers
     /** Color de la prenda con menos unidades vendidas en 60 días (pedidos no cancelados); empate, el de más stock. */
     private static function leastRotatedColor(string $name, Collection $rows): string
     {
-        $sold = [];
-        Order::query()->where('created_at', '>=', now()->subDays(60))
-            ->whereHas('statusOrder', fn ($query) => $query->where('name', '!=', Checkout::STATUS_CANCELLED))
-            ->pluck('productos_json')
-            ->each(function ($lines) use (&$sold, $name) {
-                foreach ((array) $lines as $line) {
-                    if (mb_strtoupper(trim((string) ($line['producto'] ?? ''))) !== $name || empty($line['color'])) {
-                        continue;
+        // Recorre 60 días de pedidos: se guarda una hora por prenda.
+        $sold = \Illuminate\Support\Facades\Cache::remember('pilot-offers.sold.'.md5($name), 3600, function () use ($name): array {
+            $sold = [];
+            Order::query()->where('created_at', '>=', now()->subDays(60))
+                ->whereHas('statusOrder', fn ($query) => $query->where('name', '!=', Checkout::STATUS_CANCELLED))
+                ->pluck('productos_json')
+                ->each(function ($lines) use (&$sold, $name) {
+                    foreach ((array) $lines as $line) {
+                        if (mb_strtoupper(trim((string) ($line['producto'] ?? ''))) !== $name || empty($line['color'])) {
+                            continue;
+                        }
+                        $color = mb_strtoupper(trim((string) $line['color']));
+                        $sold[$color] = ($sold[$color] ?? 0) + (int) ($line['cantidad'] ?? 1);
                     }
-                    $color = mb_strtoupper(trim((string) $line['color']));
-                    $sold[$color] = ($sold[$color] ?? 0) + (int) ($line['cantidad'] ?? 1);
-                }
-            });
+                });
+
+            return $sold;
+        });
 
         return (string) $rows->groupBy('color')
             ->map(fn (Collection $group, $color) => ['color' => (string) $color, 'sold' => $sold[(string) $color] ?? 0, 'stock' => $group->sum('stock')])

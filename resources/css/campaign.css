@@ -1,0 +1,91 @@
+/* Campañas (/c/{slug}): diseño DEMO4.0. Landing (.cp), cabecera (.cph) y hoja de oferta de salida (.cps).
+   Fondo #F6F3EC · rojo #C8141B · negro #111 · gris #5E5A52 · bordes #D8D3C8 · Anton + Inter · columna de 430 px. */
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap');
+
+body:has(.cp) { background: #dcd7cb; }
+
+/* Cabecera */
+.cph { font-family: Inter, system-ui, sans-serif; }
+.cph-bar { height: 56px; background: #111; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 4px; max-width: 430px; margin: 0 auto; }
+.cph-ic { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.cph-logo { height: 20px; width: 120px; }
+.cph-right { min-width: 112px; display: flex; justify-content: flex-end; }
+.cph-safe { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: .6px; color: #fff; }
+.cph-safe[hidden], .cph-chip[hidden] { display: none; }
+.cph-strip { margin: 0; height: 33px; display: grid; place-items: center; background: #c8141b; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .8px; text-align: center; }
+.cph-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: #1e7a46; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .8px; transition: background-color .25s; }
+.cph-chip.is-warn { background: #f2b600; color: #111; }
+.cph-chip.is-hot { background: #c8141b; animation: cp-pulse 1s ease-in-out infinite; }
+.cph-chip.is-locked { background: #1e7a46; }
+.cph-chip.is-locked .cph-hand { animation: none; }
+.cph-hand { transform-box: view-box; transform-origin: 12px 12px; animation: cp-spin 4s linear infinite; }
+@keyframes cp-spin { to { transform: rotate(360deg); } }
+@keyframes cp-pulse { 50% { transform: scale(1.06); } }
+
+/* Landing */
+.cp { max-width: 430px; margin: 0 auto; min-height: 100vh; background: #f6f3ec; color: #141414; font-family: Inter, system-ui, sans-serif; box-shadow: 0 0 40px rgba(0, 0, 0, .18); display: flex; flex-direction: column; }
+.cp h1, .cp p { margin: 0; }
+.cp-hero { position: relative; height: 250px; overflow: hidden; transition: background-color .25s; }
+.cp-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cp-chip { position: absolute; left: 12px; bottom: 12px; background: #111; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 6px 10px; text-transform: uppercase; }
+.cp-pad { padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.cp-t1 { font-family: Anton, Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 32px; line-height: 1.1; letter-spacing: .3px; text-transform: uppercase; }
+.cp-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.cp-price b { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 34px; color: #c8141b; }
+.cp-price s { font-size: 14px; font-weight: 600; color: #5e5a52; text-decoration-color: #c8141b; text-decoration-thickness: 2px; }
+.cp-price span { flex-basis: 100%; font-size: 12px; color: #5e5a52; }
+.cp-intro { font-size: 14px; line-height: 1.5; color: #3d3a35; }
+.cp-alert { background: #fff; border: 1px solid #c8141b; color: #c8141b; font-size: 13px; font-weight: 700; padding: 10px 12px; }
+.cp-gift-banner { background: #111; color: #fff; font-size: 13px; line-height: 1.4; padding: 10px 12px; border-left: 4px solid #1e7a46; }
+.cp-gift-banner[hidden], .cp-gift[hidden] { display: none; }
+.cp-pk { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; letter-spacing: .4px; color: #5e5a52; }
+.cp-pk b { color: #141414; font-weight: 800; }
+.cp-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.cp-slot { height: 64px; background: #fff; border: 1px solid #d8d3c8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; color: #141414; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cp-slot.is-on { border: 2px solid #141414; }
+.cp-slot.is-bad { border-color: #c8141b; color: #c8141b; }
+.cp-dot { width: 22px; height: 22px; border-radius: 50%; display: block; background: #e5e1d6 center / cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .28); }
+.cp-card { background: #fff; border: 1px solid #d8d3c8; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.cp-lab { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: #5e5a52; }
+.cp-lab b { color: #141414; }
+.cp-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cp-dbtn { height: 44px; background: none; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.cp-dbtn .cp-dot { width: 28px; height: 28px; }
+.cp-dbtn[aria-checked='true'] .cp-dot { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #141414; }
+.cp-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cp-pill { height: 44px; background: #fff; color: #141414; border: 1px solid #141414; font-size: 14px; font-weight: 800; cursor: pointer; }
+.cp-pill[aria-checked='true'] { background: #141414; color: #fff; }
+.cp-pill:disabled { opacity: .35; cursor: not-allowed; text-decoration: line-through; }
+.cp-gift { border: 2px dashed #c8141b; }
+.cp-gift-row { display: flex; align-items: center; gap: 12px; }
+.cp-gift-row img { width: 72px; height: 72px; object-fit: cover; border: 1px solid #d8d3c8; }
+.cp-gift-name { font-size: 14px; font-weight: 800; }
+.cp-gift-color { font-size: 12px; color: #1e7a46; font-weight: 700; }
+.cp-trust { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cp-trust li { border: 1px solid #d8d3c8; padding: 10px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.3; background: #fff; }
+.cp-trust span { color: #5e5a52; }
+.cp-bar { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #f6f3ec; border-top: 1px solid #d8d3c8; }
+.cp-bar small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .6px; color: #5e5a52; }
+.cp-bar strong { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 24px; }
+.cp-buy { flex: 1; max-width: 230px; height: 50px; border: 0; background: #c8141b; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
+.cp-buy:disabled { background: #8d8a82; cursor: not-allowed; }
+
+/* Oferta de salida: hoja inferior */
+.cps-ov { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; font-family: Inter, system-ui, sans-serif; }
+.cps-ov[hidden] { display: none; }
+.cps-back { position: absolute; inset: 0; background: rgba(17, 17, 17, .6); }
+.cps-sheet { position: relative; width: 100%; max-width: 430px; background: #f6f3ec; padding: 20px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; animation: cps-up .28s ease-out; }
+@keyframes cps-up { from { transform: translateY(100%); } }
+.cps-tag { align-self: flex-start; background: #c8141b; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .6px; padding: 4px 8px; }
+.cps-sheet { color: #141414; }
+.cp .cp-t1 { color: #141414; }
+.cps-sheet .cps-title { color: #141414; margin: 0; font-family: Anton, Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 42px; line-height: 1.02; letter-spacing: .3px; }
+.cps-sheet .cps-title span { color: #c8141b; }
+.cps-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.cps-mini { height: 50px; background: #ddd center / cover; display: block; }
+.cps-mini-gift { background: #c8141b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; line-height: 1; }
+.cps-mini-gift small { font-size: 7px; letter-spacing: .4px; margin-top: 2px; }
+.cps-copy { margin: 0; font-size: 14px; line-height: 1.5; color: #3d3a35; }
+.cps-cta { height: 52px; border: 0; background: #111; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
+.cps-no { text-align: center; font-size: 13px; font-weight: 700; color: #5e5a52; text-decoration: underline; padding: 6px; }
+.cps-note { margin: 0; text-align: center; font-size: 11px; color: #5e5a52; }

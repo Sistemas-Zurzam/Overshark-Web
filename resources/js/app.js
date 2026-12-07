@@ -4,6 +4,7 @@ import './line-transition';
 import './product-page';
 import './cart-suggestions';
 import './pilot-offers';
+import './campaign';
 import './account';
 import './legal-modal';
 import './promo-countdown';

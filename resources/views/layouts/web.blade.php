@@ -488,7 +488,14 @@
     {{-- Oferta al salir del sitio (piloto, config/offers.php): solo existe si el carrito lleva la prenda piloto. --}}
     {{-- En la campaña la oferta de salida aparece también con el carrito vacío (la flecha la abre); la prenda exige el combo. --}}
     @if ($exitOffer = \App\Support\PilotOffers::offer('salida', ! $campaignBar))
-        @include('web.partials.pilot-exit-offer', ['offer' => $exitOffer, 'exitHref' => $campaignBar ? route('web.campaign.exit') : null])
+        @if ($campaignBar)
+            {{-- Campaña: hoja inferior del diseño DEMO4.0; si ya aceptó el regalo no se vuelve a ofrecer. --}}
+            @unless (\App\Support\CampaignRemate::giftActive())
+                @include('web.partials.campaign-exit-sheet', ['offer' => $exitOffer])
+            @endunless
+        @else
+            @include('web.partials.pilot-exit-offer', ['offer' => $exitOffer, 'exitHref' => null])
+        @endif
     @endif
     {{-- En la campaña, «atrás» del navegador va a la tienda sin oferta (resources/js/pilot-offers.js). --}}
     @if ($campaignBar)
