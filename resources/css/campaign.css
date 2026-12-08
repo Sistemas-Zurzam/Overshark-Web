@@ -120,6 +120,7 @@ button.cp-gt-row[aria-checked='true'] { background: #141414; color: #fff; }
 .cps-copy { margin: 0; font-size: 14px; line-height: 1.5; color: #3d3a35; }
 .cps-cta { height: 52px; border: 0; background: #111; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
 .cps-no { text-align: center; font-size: 13px; font-weight: 700; color: #5e5a52; text-decoration: underline; padding: 6px; }
+button.cps-no { background: none; border: 0; font-family: inherit; cursor: pointer; }
 .cps-note { margin: 0; text-align: center; font-size: 11px; color: #5e5a52; }
 
 /* «Finaliza tu pedido» de la campaña (resources/views/web/checkout/campaign-finalize.blade.php), DEMO4.0. */

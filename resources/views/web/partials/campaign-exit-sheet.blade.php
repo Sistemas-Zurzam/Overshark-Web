@@ -20,7 +20,9 @@
         </div>
         <p class="cps-copy">Súmate una prenda más sin costo: te regalamos un <b>{{ $name }}</b> si completas tu compra ahora. Tú eliges la talla; el color es sorpresa. Tienes <b>5 minutos</b> desde que lo activas.</p>
         <button type="button" class="cps-cta os-focus" data-gift-accept data-gift-url="{{ route('web.campaign.gift') }}">QUIERO MI PRENDA GRATIS</button>
-        <a href="{{ route('web.campaign.exit') }}" class="cps-no os-focus">No, gracias. Salir</a>
+        {{-- «No, gracias» solo cierra la hoja: la clienta sigue en la landing eligiendo sus prendas. Para salir usa otra vez
+             la flecha o «atrás» (la oferta ya no vuelve a salir en esta visita). --}}
+        <button type="button" data-exit-close class="cps-no os-focus">No, gracias</button>
         <p class="cps-note">Válido solo en esta visita.</p>
     </div>
 </div>

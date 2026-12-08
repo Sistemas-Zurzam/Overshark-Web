@@ -1,6 +1,6 @@
 // Ofertas del piloto (App\Support\PilotOffers): en la oferta con color y talla elegibles, la talla solo ofrece las del
 // color elegido; y la oferta al salir se abre una vez por visita cuando la clienta se va (desktop: el mouse sale por
-// arriba de la ventana; móvil: cambia de pestaña o app y vuelve).
+// arriba de la ventana; móvil: cambia de pestaña o app y vuelve). En la campaña, solo con la flecha o «atrás».
 document.querySelectorAll('[data-offer-form]').forEach((form) => {
     const color = form.querySelector('[data-offer-color]');
     const size = form.querySelector('[data-offer-size]');
@@ -62,7 +62,11 @@ if (exitOffer) {
             closeExitOffer();
         }
     });
+}
 
+// En la campaña la oferta sale solo con la flecha de la cabecera o «atrás» del navegador (más abajo): ni al llevar el
+// mouse hacia las pestañas ni al volver de otra app, porque interrumpía a la clienta mientras elegía sus prendas.
+if (exitOffer && !campaignLeave) {
     // Desktop: el mouse sale por el borde superior (hacia las pestañas o el botón de cerrar).
     document.addEventListener('mouseout', (event) => {
         if (!event.relatedTarget && event.clientY <= 0) {
