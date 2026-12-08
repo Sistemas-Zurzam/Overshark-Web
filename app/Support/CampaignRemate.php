@@ -57,6 +57,20 @@ final class CampaignRemate
         session()->forget([self::STASH, self::SESSION, self::GIFT, self::GIFT.'_gone']);
     }
 
+    /**
+     * Precio vigente de una línea de combo del carrito. El combo del remate de campaña guarda el precio POR PRENDA
+     * (syncCombo) y su línea lleva todas las prendas elegidas en «selecciones» con qty 1: el precio de la línea es
+     * precio × prendas. Los demás combos (y el remate de pack) guardan ya el precio de la línea.
+     */
+    public static function comboLinePrice(Combo $combo, array $item): float
+    {
+        $price = (float) $combo->price;
+
+        return str_starts_with((string) $combo->source_key, self::PREFIX)
+            ? round($price * max(1, count($item['selections'] ?? [])), 2)
+            : $price;
+    }
+
     /** Enlace activo de esta sesión con remate configurado, o null. */
     public static function link(): ?CampaignLink
     {

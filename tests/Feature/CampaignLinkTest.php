@@ -157,6 +157,29 @@ class CampaignLinkTest extends TestCase
         $this->assertCount(3, $line['selections']);
     }
 
+    public function test_the_remate_keeps_its_full_price_in_the_cart_and_at_checkout(): void
+    {
+        $this->variant('NEGRO', 'M', 5);
+        $this->variant('BLANCO', 'M', 5);
+        $link = $this->linkWithRemate();
+
+        $this->withSession([\App\Support\CampaignRemate::SESSION => $link->id])
+            ->post(route('web.campaign.remate'), ['items' => [0 => ['qty' => 3, 'talla' => 'M']]])
+            ->assertSessionHasNoErrors();
+
+        // El combo del remate guarda S/ 9 por prenda: el resumen no debe «corregir» la línea de 3 prendas a S/ 9.
+        $summary = Checkout::summary();
+        $this->assertSame([], $summary['priceChanges']);
+        $this->assertSame(27.0, $summary['net']);
+        $line = collect(session('cart.items'))->first(fn ($item) => ($item['pack'] ?? false) === true);
+        $this->assertSame(27.0, (float) $line['price']);
+
+        $cart = Checkout::verifyCart();
+        $this->assertNull($cart['error']);
+        $this->assertSame(27.0, (float) $cart['lines']->first()['price']);
+        $this->assertSame(27.0, (float) $cart['lines']->first()['total']);
+    }
+
     public function test_the_remate_refuses_more_units_than_the_stock(): void
     {
         $this->variant('NEGRO', 'M', 1);

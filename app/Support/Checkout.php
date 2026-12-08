@@ -135,8 +135,9 @@ class Checkout
             $variant = $isCombo ? null : Producto::query()->find($item['variant_id'] ?? 0);
             $promo = $variant ? Promotions::forVariant($variant) : null;
             // Una prenda se cobra con su promoción por horas si sigue vigente; al vencer vuelve a su precio regular.
+            $combo = $isCombo ? Combo::query()->find($item['combo_id'] ?? 0) : null;
             $current = $isCombo
-                ? Combo::query()->find($item['combo_id'] ?? 0)?->price
+                ? ($combo ? CampaignRemate::comboLinePrice($combo, $item) : null)
                 : ($promo['price'] ?? $variant?->price);
 
             if ($current === null || (float) $current <= 0) {
@@ -256,7 +257,7 @@ class Checkout
                     $demand[(int) $variantId] = ($demand[(int) $variantId] ?? 0) + $units * $qty;
                 }
 
-                $lines->push(['key' => (string) $key, 'kind' => 'combo', 'qty' => $qty, 'price' => (float) $combo->price, 'item' => $item]);
+                $lines->push(['key' => (string) $key, 'kind' => 'combo', 'qty' => $qty, 'price' => CampaignRemate::comboLinePrice($combo, $item), 'item' => $item]);
 
                 continue;
             }
