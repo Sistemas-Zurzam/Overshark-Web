@@ -92,6 +92,29 @@ class PackOffersTest extends TestCase
         $this->assertEqualsCanonicalizing([$negro->id, $azul->id], collect($item['selections'])->pluck('variant_id')->unique()->values()->all());
     }
 
+    public function test_the_campaign_offers_the_pack_when_paying_even_with_its_own_remate_in_the_cart(): void
+    {
+        $this->enablePack();
+        foreach (['NEGRO', 'BLANCO', 'VINO'] as $color) {
+            $this->variant($color, 'M', 10);
+        }
+        $combo = \App\Models\Admin\Combo::query()->create(['name' => '5 waffle', 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+        $link = \App\Models\CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+        $this->get('/c/meta');
+
+        // Una línea del remate de campaña (también marcada como pack) no cuenta como el remate de pack.
+        session(['cart.items' => ['remate-campaign-'.$link->id.'-0' => ['kind' => 'combo', 'pack' => true, 'qty' => 1, 'price' => 9, 'selections' => []]]]);
+        $this->assertFalse(\App\Support\PackOffers::cartHasPack());
+
+        $offer = \App\Support\PackOffers::offer();
+        $this->assertSame(120.0, $offer['regular']);
+        $this->assertCount(3, $offer['colors']);
+
+        $this->post(route('web.cart.pack'), ['talla' => 'M'])->assertSessionHasNoErrors();
+        $this->assertTrue(\App\Support\PackOffers::cartHasPack());
+        $this->assertNull(\App\Support\PackOffers::offer());
+    }
+
     public function test_only_one_pack_per_order(): void
     {
         $this->enablePack();

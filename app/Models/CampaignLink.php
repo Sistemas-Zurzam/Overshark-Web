@@ -9,11 +9,11 @@ use Illuminate\Support\Str;
 /** Enlace de campaña (p. ej. para Meta): «/c/{slug}» lleva a la página de un combo conservando los parámetros UTM. */
 class CampaignLink extends Model
 {
-    protected $fillable = ['name', 'slug', 'combo_id', 'active', 'remate', 'headline', 'intro', 'medidas'];
+    protected $fillable = ['name', 'slug', 'combo_id', 'active', 'remate', 'headline', 'intro', 'medidas', 'rating', 'sold'];
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'clicks' => 'integer', 'remate' => 'array', 'medidas' => 'array'];
+        return ['active' => 'boolean', 'clicks' => 'integer', 'remate' => 'array', 'medidas' => 'array', 'rating' => 'float', 'sold' => 'integer'];
     }
 
     /** @return list<array{product: string, price: float}> */
@@ -31,6 +31,20 @@ class CampaignLink extends Model
     /** Medidas que se miden en la guía de tallas, en cm. */
     public const MEASURES = ['largo' => 'Largo', 'ancho' => 'Ancho', 'manga' => 'Manga', 'hombros' => 'Hombros'];
 
+    /** Medidas por defecto del polo waffle (las de DEMO4.0), en cm: se usan mientras el enlace no tenga las suyas. */
+    public const DEFAULT_MEDIDAS = [
+        'S' => ['largo' => 68, 'ancho' => 50, 'manga' => 20, 'hombros' => 44],
+        'M' => ['largo' => 70, 'ancho' => 52, 'manga' => 21, 'hombros' => 46],
+        'L' => ['largo' => 72, 'ancho' => 54, 'manga' => 22, 'hombros' => 48],
+        'XL' => ['largo' => 74, 'ancho' => 56, 'manga' => 23, 'hombros' => 50],
+    ];
+
+    /** Medidas del enlace o, si no tiene ninguna, las por defecto. */
+    public function medidasOrDefault(): array
+    {
+        return empty($this->medidas) ? self::DEFAULT_MEDIDAS : $this->medidas;
+    }
+
     /**
      * Las tallas con sus cuatro medidas completas (las incompletas no salen en la guía).
      *
@@ -39,8 +53,9 @@ class CampaignLink extends Model
     public function sizeChart(): array
     {
         $chart = [];
+        $medidas = $this->medidasOrDefault();
         foreach (self::SIZES as $size) {
-            $row = $this->medidas[$size] ?? [];
+            $row = $medidas[$size] ?? [];
             $values = [];
             foreach (array_keys(self::MEASURES) as $key) {
                 if ((float) ($row[$key] ?? 0) <= 0) {

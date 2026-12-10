@@ -101,6 +101,15 @@
                                 <span class="{{ $label }}">Texto de la landing (opcional)</span>
                                 <input type="text" name="intro" value="{{ old('intro', $link->intro) }}" class="{{ $field }}" placeholder="Una frase corta bajo el titular">
                             </label>
+                            <label>
+                                <span class="{{ $label }}">Calificación de clientes (opcional, 1 a 5)</span>
+                                <input type="number" step="0.1" min="1" max="5" name="rating" value="{{ old('rating', $link->rating) }}" class="{{ $field }}" placeholder="4.9">
+                            </label>
+                            <label>
+                                <span class="{{ $label }}">Combos vendidos (opcional)</span>
+                                <input type="number" step="1" min="0" name="sold" value="{{ old('sold', $link->sold) }}" class="{{ $field }}" placeholder="900">
+                            </label>
+                            <p class="text-xs text-admin-text-secondary sm:col-span-2">Con la calificación llena, la landing muestra las estrellas bajo el titular («★★★★★ 4.9 · 900 combos vendidos»). Usa datos reales.</p>
                             <div class="sm:col-span-2">
                                 <button type="submit" class="bg-admin-text px-5 py-3 text-xs font-extrabold uppercase tracking-[1px] text-white">Guardar enlace</button>
                             </div>
@@ -136,7 +145,7 @@
                     </details>
                     <details class="basis-full border-t border-admin-border pt-3">
                         <summary class="cursor-pointer text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Guía de tallas de la landing ({{ count($link->sizeChart()) }} tallas)</summary>
-                        <p class="mt-2 text-xs text-admin-text-secondary">Medidas de la prenda en cm. Solo salen las tallas con las cuatro medidas; sin ninguna, la landing no muestra la guía.</p>
+                        <p class="mt-2 text-xs text-admin-text-secondary">Medidas de la prenda en cm. Vienen con las medidas de ejemplo del polo waffle: reemplázalas por las reales. Solo salen las tallas con las cuatro medidas; si borras todas, vuelven las de ejemplo.</p>
                         <form action="{{ route('admin.campanas.medidas', $link) }}" method="POST" class="mt-3 overflow-x-auto">
                             @csrf @method('PATCH')
                             <table class="w-full min-w-120 text-sm">
@@ -154,7 +163,7 @@
                                             <td class="py-1 pr-2 font-black text-admin-text">{{ $size }}</td>
                                             @foreach (\App\Models\CampaignLink::MEASURES as $key => $measureLabel)
                                                 <td class="py-1 pr-2">
-                                                    <input type="number" step="0.5" min="1" max="300" name="medidas[{{ $size }}][{{ $key }}]" value="{{ old("medidas.$size.$key", $link->medidas[$size][$key] ?? '') }}" class="{{ $field }}" aria-label="{{ $measureLabel }} talla {{ $size }} (cm)">
+                                                    <input type="number" step="0.5" min="1" max="300" name="medidas[{{ $size }}][{{ $key }}]" value="{{ old("medidas.$size.$key", $link->medidasOrDefault()[$size][$key] ?? '') }}" class="{{ $field }}" aria-label="{{ $measureLabel }} talla {{ $size }} (cm)">
                                                 </td>
                                             @endforeach
                                         </tr>

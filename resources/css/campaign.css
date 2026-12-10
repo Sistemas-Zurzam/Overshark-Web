@@ -30,7 +30,12 @@ body:has(.cp) { background: #dcd7cb; }
 .cp-chip { position: absolute; left: 10px; bottom: 10px; background: #111; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 6px 10px; text-transform: uppercase; }
 .cp-pad { padding: 10px 16px 8px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .cp-t1 { font-family: Anton, Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 32px; line-height: 1.1; letter-spacing: .3px; text-transform: uppercase; }
-.cp-price { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -8px; }
+.cp-rating { display: flex; align-items: center; gap: 8px; margin-top: -8px; font-size: 12px; color: #3d3a35; }
+.cp-rating b { color: #141414; }
+/* Precio, tachado, «AHORRAS» y guía en una sola fila, como en la demo. */
+.cp-price { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-top: -8px; white-space: nowrap; }
+.cp-price > * { flex-shrink: 0; }
+@media (max-width: 359px) { .cp-price { flex-wrap: wrap; gap: 4px 10px; } }
 .cp-price b { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 40px; line-height: 1; color: #c8141b; }
 .cp-price s { font-size: 14px; color: #5e5a52; }
 .cp-tag { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .6px; background: #111; color: #fff; padding: 4px 8px; }
@@ -100,6 +105,8 @@ button.cp-gt-row[aria-checked='true'] { background: #141414; color: #fff; }
 .cp-big { height: 52px; width: 100%; border: 0; background: #c8141b; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
 .cp-big:disabled { background: #cfcac0; color: #3d3a35; cursor: not-allowed; }
 .cp-guide-note { font-size: 11px; color: #5e5a52; }
+.cp-guide-help { font-size: 14px; line-height: 1.5; color: #3d3a35; }
+.cp-big-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .cp-guide-img { width: 100%; height: auto; background: #fff; }
 
 /* Oferta de salida: hoja inferior */
@@ -176,9 +183,47 @@ button.cps-no { background: none; border: 0; font-family: inherit; cursor: point
 .ckf-extra { display: flex; align-items: center; gap: 12px; padding: 12px; background: #fff; border: 1px solid #d8d3c8; }
 .ckf-foto { flex-shrink: 0; width: 56px; height: 56px; object-fit: cover; background: #d6d0c2; }
 .ckf-price { font-family: Anton, Impact, sans-serif; font-size: 24px; line-height: 1; color: #c8141b; }
+.ckf-remate-price { display: flex; align-items: baseline; gap: 8px; }
+.ckf-remate-price s { font-size: 14px; font-weight: 600; color: #5e5a52; text-decoration-color: #c8141b; text-decoration-thickness: 2px; }
+.ckf-save { display: inline-block; margin: 4px 0 2px; }
+.ckf-extra-wrap { display: flex; flex-direction: column; }
+/* Unidades del remate (DEMO4.0): casillas 1, 2… y la tarjeta de color y talla de la unidad activa. */
+.ckf-units { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #fff; border: 1px solid #d8d3c8; border-top: 0; }
+.ckf-units[hidden] { display: none; }
+.ckf-uslots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ckf-uslot { height: 54px; background: #fff; border: 1px solid #d8d3c8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; color: #141414; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ckf-uslot[aria-selected='true'] { border: 2px solid #141414; }
+.ckf-uslot.is-bad { border-color: #c8141b; color: #c8141b; }
+.ckf-udot { width: 20px; height: 20px; border-radius: 50%; display: block; background: #e9e5dc; box-shadow: 0 0 0 1px rgba(0, 0, 0, .28); }
+.ckf-upk { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.ckf-upk .bt { font-size: 12px; font-weight: 800; letter-spacing: .8px; }
+.ckf-upk .pkc { font-size: 15px; font-weight: 700; letter-spacing: .4px; color: #5e5a52; text-align: center; }
+.ckf-upk .pkc b { color: #141414; font-weight: 800; }
+.ckf-upk .pkh { font-size: 12px; text-align: right; color: #c8141b; }
+.ckf-upk .pkh.is-done { color: #141414; }
+.ckf-upend { position: relative; height: 120px; display: flex; align-items: center; justify-content: center; background: #e9e5dc center / contain no-repeat; transition: background-color .25s; }
+.ckf-upend .ph { border: 1px dashed #141414; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 6px 10px; margin-bottom: 26px; }
+.ckf-upend .chip { position: absolute; left: 10px; bottom: 10px; background: #111; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 6px 10px; text-transform: uppercase; }
+.ckf-udots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ckf-udbtn { height: 44px; background: none; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ckf-udbtn .ckf-udot { width: 32px; height: 32px; }
+.ckf-udbtn[aria-checked='true'] .ckf-udot { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #141414; }
+.ckf-upills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ckf-upill { height: 44px; background: #fff; color: #141414; border: 1px solid #141414; font-size: 14px; font-weight: 800; cursor: pointer; }
+.ckf-upill[aria-checked='true'] { background: #141414; color: #fff; }
+.ckf-upill:disabled { opacity: .35; cursor: not-allowed; text-decoration: line-through; }
+/* Hoja «Oferta exclusiva para ti» (remate de pack al tocar «Pagar»). */
+.cps-sheet .cps-title.cps-title--sm { font-size: 32px; line-height: 1.1; }
+.cps-cta.cps-cta--red { background: #c8141b; }
+.ckf-pz { position: relative; }
+.ckf-pz input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.ckf-pz span { display: flex; align-items: center; justify-content: center; height: 44px; border: 1px solid #141414; background: #fff; color: #141414; font-size: 14px; font-weight: 800; }
+.ckf-pz input:checked + span { background: #141414; color: #fff; }
+.ckf-pz input:focus-visible + span { outline: 2px solid #c8141b; outline-offset: 2px; }
 .ckf-step { display: flex; align-items: center; border: 1px solid #141414; flex-shrink: 0; }
 .ckf-step button { width: 40px; height: 40px; border: 0; font-size: 20px; font-weight: 700; background: #fff; color: #141414; cursor: pointer; }
 .ckf-step button.is-plus { background: #141414; color: #fff; }
+.ckf-step output { width: 26px; text-align: center; font-size: 15px; font-weight: 800; }
 .ckf-step input { width: 26px; border: 0; padding: 0; text-align: center; font-size: 15px; font-weight: 800; background: transparent; appearance: textfield; -moz-appearance: textfield; }
 .ckf-step input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .ckf-size { height: 32px; border: 1px solid #8c867a; background: #fff; font-size: 12px; font-weight: 700; padding: 0 4px; margin-top: 6px; }

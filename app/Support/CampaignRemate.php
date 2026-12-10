@@ -107,19 +107,52 @@ final class CampaignRemate
 
             $sizes = $free->keys()->sortBy(fn (string $size) => self::sizeOrder($size))->values()->all();
             $line = $current[$index] ?? null;
+            // Cada color con su foto y sus tallas libres: la clienta elige color y talla de cada unidad (diseño DEMO4.0).
+            // $used no cuenta el remate propio, así que sus unidades ya en el carrito siguen libres para ella.
+            $photos = [];
+            $variants = $rows
+                ->map(function (array $row) use (&$photos) {
+                    $variant = $row['variant'];
+                    $photos[$variant->color] ??= self::productPhoto($variant);
+
+                    return [
+                        'id' => (int) $variant->id,
+                        'color' => (string) $variant->color,
+                        'talla' => (string) $variant->talla,
+                        'hex' => self::colorHex($variant->color) ?? GarmentSwatch::hex($variant->color),
+                        'image' => $photos[$variant->color],
+                        'free' => $row['free'],
+                    ];
+                })->values()->all();
             $items[] = [
                 'index' => $index,
                 'product' => $item['product'],
                 'price' => $item['price'],
-                'image' => (string) ($rows->first()['variant']->imagen ?? ''),
+                // Precio normal de la tienda (el más bajo de sus variantes), para tacharlo y mostrar el ahorro.
+                'regular' => round((float) $rows->min(fn (array $row) => (float) $row['variant']->price), 2),
+                'image' => self::productPhoto($rows->first()['variant']),
                 'sizes' => $sizes,
                 'free' => $free->all(),
                 'qty' => (int) ($line['qty'] ?? 0),
                 'talla' => $line['talla'] ?? null,
+                'variants' => $variants,
+                'units' => array_values($line['units'] ?? []),
             ];
         }
 
         return $items === [] ? null : $items;
+    }
+
+    /** Foto de la prenda: la primera de la galería de su color y, si no hay, la foto de la variante (como URL usable). */
+    private static function productPhoto(?Producto $variant): string
+    {
+        if (! $variant) {
+            return '';
+        }
+        $gallery = \App\Models\Admin\ProductoColorImage::query()
+            ->where('product_name', $variant->name)->where('color', $variant->color)->first();
+
+        return (string) ($gallery?->imageUrls()[0] ?? $variant->imageUrl() ?? '');
     }
 
     /**
@@ -140,6 +173,33 @@ final class CampaignRemate
         $lines = [];
 
         foreach ($requested as $index => $choice) {
+            // Diseño DEMO4.0: la clienta eligió color y talla de cada unidad (una variante por unidad).
+            if (isset($choice['units']) && is_array($choice['units'])) {
+                $index = (int) $index;
+                $product = $items[$index] ?? null;
+                $ids = array_values(array_filter(array_map('intval', $choice['units'])));
+                if ($product === null || $ids === []) {
+                    continue;
+                }
+                $rows = self::variantRows($product['product'], $used)->keyBy(fn (array $row) => (int) $row['variant']->id);
+                $picked = [];
+                foreach ($ids as $id) {
+                    $row = $rows->get($id);
+                    if (! $row || $row['free'] <= 0) {
+                        $variant = $row['variant'] ?? Producto::query()->find($id);
+
+                        return 'Ya no hay unidades de '.ProductName::title($product['product'])
+                            .($variant ? ' '.ProductName::title((string) $variant->color).' talla '.$variant->talla : '').'. Elige otro color o talla.';
+                    }
+                    $picked[] = $row['variant'];
+                    $rows->put($id, ['variant' => $row['variant'], 'free' => $row['free'] - 1]);
+                    $used[$id] = ($used[$id] ?? 0) + 1;
+                }
+                $lines[$index] = ['product' => $product, 'size' => (string) $picked[0]->talla, 'picked' => $picked];
+
+                continue;
+            }
+
             $qty = (int) ($choice['qty'] ?? 0);
             if ($qty <= 0) {
                 continue;
@@ -178,7 +238,7 @@ final class CampaignRemate
                 'producto' => ProductName::title($line['product']['product']).' × '.$count,
                 'qty' => 1,
                 'price' => round($line['product']['price'] * $count, 2),
-                'image' => (string) ($line['picked'][0]->imagen ?? ''),
+                'image' => self::productPhoto($line['picked'][0] ?? null),
                 'campaign_index' => $index,
                 'selections' => collect($line['picked'])->map(fn (Producto $variant): array => [
                     'variant_id' => $variant->id,
@@ -254,6 +314,7 @@ final class CampaignRemate
             $lines[$index] = [
                 'qty' => count($item['selections'] ?? []),
                 'talla' => $item['selections'][0]['talla'] ?? null,
+                'units' => collect($item['selections'] ?? [])->map(fn (array $pick) => (int) ($pick['variant_id'] ?? 0))->all(),
             ];
         }
 

@@ -90,6 +90,18 @@ class CampaignLinkTest extends TestCase
         $this->get('/c/meta')->assertOk()->assertDontSee('os-mnav', false)->assertDontSee('Nuestras marcas', false);
     }
 
+    public function test_the_landing_has_no_back_arrow_but_the_checkout_keeps_it(): void
+    {
+        $this->setUpShop();
+        $combo = $this->combo();
+        CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+
+        $this->get('/c/meta')->assertOk()->assertDontSee('Salir de mi combo', false)->assertDontSee('data-campaign-leave', false);
+
+        $this->addToCart();
+        $this->get(route('web.checkout.personal'))->assertOk()->assertSee('Salir de mi combo', false);
+    }
+
     public function test_an_inactive_or_unknown_link_does_not_open(): void
     {
         $combo = $this->combo();
@@ -180,6 +192,38 @@ class CampaignLinkTest extends TestCase
         $this->assertSame(27.0, (float) $cart['lines']->first()['total']);
     }
 
+    public function test_each_remate_unit_takes_the_color_and_size_the_customer_chose(): void
+    {
+        $negroM = $this->variant('NEGRO', 'M', 5);
+        $blancoL = $this->variant('BLANCO', 'L', 1);
+        $link = $this->linkWithRemate();
+        $this->withSession([\App\Support\CampaignRemate::SESSION => $link->id]);
+
+        // La oferta trae cada color y talla con sus unidades libres.
+        $offer = \App\Support\CampaignRemate::offer()[0];
+        $this->assertEqualsCanonicalizing([$negroM->id, $blancoL->id], collect($offer['variants'])->pluck('id')->all());
+
+        $this->post(route('web.campaign.remate'), ['items' => [0 => ['units' => [$negroM->id, $blancoL->id, $negroM->id]]]])->assertSessionHasNoErrors();
+        $line = collect(session('cart.items'))->first(fn ($item) => ($item['pack'] ?? false) === true);
+        $this->assertSame([$negroM->id, $blancoL->id, $negroM->id], array_column($line['selections'], 'variant_id'));
+        $this->assertSame(27.0, (float) $line['price']);
+        $this->assertSame([$negroM->id, $blancoL->id, $negroM->id], \App\Support\CampaignRemate::offer()[0]['units']);
+
+        // Más unidades que el stock de ese color y talla: se rechaza.
+        $this->post(route('web.campaign.remate'), ['items' => [0 => ['units' => [$blancoL->id, $blancoL->id]]]])->assertSessionHasErrors('remate');
+    }
+
+    public function test_the_remate_shows_the_product_photo_as_a_usable_url(): void
+    {
+        \App\Models\Admin\Producto::query()->create(['name' => 'POLO JERSEY', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 5, 'price' => 17, 'imagen' => 'productos/jersey.jpg', 'zazu_company_id' => 1]);
+        $link = $this->linkWithRemate();
+
+        $this->withSession([\App\Support\CampaignRemate::SESSION => $link->id]);
+        $items = \App\Support\CampaignRemate::offer();
+        $this->assertSame('/storage/productos/jersey.jpg', $items[0]['image']);
+        $this->assertSame(17.0, $items[0]['regular']);
+    }
+
     public function test_the_remate_refuses_more_units_than_the_stock(): void
     {
         $this->variant('NEGRO', 'M', 1);
@@ -208,7 +252,8 @@ class CampaignLinkTest extends TestCase
         $combo = $this->combo();
         $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
 
-        $this->get('/c/meta')->assertOk()->assertDontSee('data-cp-guide-open', false);
+        // Sin medidas propias la guía sale con las medidas por defecto (S a XL).
+        $this->get('/c/meta')->assertOk()->assertSee('data-cp-guide-open', false)->assertSee('data-cp-guide-size="XL"', false);
 
         $this->admin()->patch(route('admin.campanas.medidas', $link), ['medidas' => [
             'M' => ['largo' => '70', 'ancho' => '52', 'manga' => '21', 'hombros' => '46.5'],
@@ -222,6 +267,23 @@ class CampaignLinkTest extends TestCase
             ->assertSee('data-cp-guide-size="M"', false)
             ->assertDontSee('data-cp-guide-size="L"', false)
             ->assertSee('46.5');
+    }
+
+    public function test_the_rating_row_shows_only_when_the_panel_fills_it(): void
+    {
+        $combo = $this->combo();
+        $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+
+        $this->get('/c/meta')->assertOk()->assertDontSee('Calificación de clientes', false);
+
+        $this->admin()->patch(route('admin.campanas.update', $link), [
+            'name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'rating' => '4.9', 'sold' => '900',
+        ])->assertSessionHasNoErrors();
+
+        $this->get('/c/meta')->assertOk()->assertSee('Calificación de clientes: 4.9 de 5', false)->assertSee('900 combos vendidos');
+
+        $this->admin()->patch(route('admin.campanas.update', $link), ['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'rating' => '6'])
+            ->assertSessionHasErrors('rating');
     }
 
     public function test_the_panel_edits_name_address_combo_and_landing_copy(): void

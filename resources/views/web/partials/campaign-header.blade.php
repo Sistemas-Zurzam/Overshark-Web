@@ -12,9 +12,14 @@
             // En el carrito la flecha vuelve al combo; en el combo muestra la oferta de salida y después va a la tienda.
             $backOnCart = request()->routeIs('web.cart.index');
         @endphp
-        <a href="{{ $backOnCart ? route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) : route('web.campaign.exit') }}" @unless ($backOnCart) data-campaign-leave @endunless class="cph-ic os-focus" aria-label="{{ $backOnCart ? 'Volver a mi combo' : 'Salir de mi combo' }}">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-        </a>
+        @if (request()->routeIs('web.campaign'))
+            {{-- En la landing (elegir colores y tallas) no hay flecha: un hueco del mismo ancho mantiene el logo centrado. --}}
+            <span class="cph-ic" aria-hidden="true"></span>
+        @else
+            <a href="{{ $backOnCart ? route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) : route('web.campaign.exit') }}" @unless ($backOnCart) data-campaign-leave @endunless class="cph-ic os-focus" aria-label="{{ $backOnCart ? 'Volver a mi combo' : 'Salir de mi combo' }}">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </a>
+        @endif
         <a href="{{ route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) }}" class="os-focus" aria-label="Overshark, volver a mi combo">
             <img src="{{ asset('images/landing-hombre/v5-logo-overshark-blanco.svg') }}" alt="Overshark" width="120" height="20" class="cph-logo">
         </a>

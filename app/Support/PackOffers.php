@@ -21,7 +21,8 @@ final class PackOffers
     /** Una vez por pedido. */
     public static function cartHasPack(): bool
     {
-        return collect(session('cart.items', []))->contains(fn (array $item) => ($item['pack'] ?? false) === true);
+        // Solo el remate de pack (clave «pack-…»): el remate de campaña también marca sus líneas como pack.
+        return collect(session('cart.items', []))->contains(fn (array $item, $key) => ($item['pack'] ?? false) === true && str_starts_with((string) $key, 'pack-'));
     }
 
     /**
@@ -71,7 +72,13 @@ final class PackOffers
             'qty' => $pack['qty'],
             'price' => $pack['price'],
             'unit_price' => round($pack['price'] / $pack['qty'], 2),
-            'image' => (string) ($rows->first()['variant']->imagen ?? ''),
+            // Precio normal de las N prendas (la más barata × N), para tacharlo y mostrar el ahorro.
+            'regular' => round($pack['qty'] * (float) $rows->min(fn (array $row) => (float) $row['variant']->price), 2),
+            // Colores con más unidades libres (muestras de la hoja «Oferta exclusiva»).
+            'colors' => $rows->groupBy(fn (array $row) => (string) $row['variant']->color)
+                ->map(fn (Collection $group) => $group->sum('free'))->sortDesc()->keys()->take($pack['qty'])
+                ->map(fn ($color) => CampaignRemate::colorHex((string) $color) ?? GarmentSwatch::hex((string) $color))->values()->all(),
+            'image' => (string) ($rows->first()['variant']->imageUrl() ?? ''),
             'sizes' => $sizes,
         ];
     }
@@ -110,7 +117,7 @@ final class PackOffers
             'producto' => $combo->name,
             'qty' => 1,
             'price' => (float) $combo->price,
-            'image' => (string) ($picked[0]->imagen ?? ''),
+            'image' => (string) ($picked[0]->imageUrl() ?? ''),
             'selections' => collect($picked)->map(fn (Producto $variant): array => [
                 'variant_id' => $variant->id,
                 'producto' => $variant->name,

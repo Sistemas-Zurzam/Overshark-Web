@@ -39,14 +39,20 @@
             <p class="cp-alert" role="status">El regalo venció. Puedes seguir con tu combo al precio de la campaña.</p>
         @endif
         <h1 class="cp-t1">{{ $campaignLink?->headline ?: $combo->name }}</h1>
+        @if ($campaignLink?->rating)
+            <p class="cp-rating">
+                <svg role="img" aria-label="Calificación de clientes: {{ number_format($campaignLink->rating, 1) }} de 5" width="86" height="16" viewBox="0 0 86 16" fill="#B7791F">
+                    @for ($i = 0; $i < 5; $i++)<polygon transform="translate({{ $i * 17.5 }} 0)" points="8,1 10.1,5.6 15,6.2 11.4,9.6 12.4,14.5 8,12 3.6,14.5 4.6,9.6 1,6.2 5.9,5.6"/>@endfor
+                </svg>
+                <span><b>{{ number_format($campaignLink->rating, 1) }}</b>@if ($campaignLink->sold) · {{ number_format($campaignLink->sold) }} combos vendidos @endif</span>
+            </p>
+        @endif
         <p class="cp-price"><b>{{ $short($comboPrice) }}</b>
             @if ($regular > $comboPrice)
                 <s>{{ $short($regular) }}</s>
                 <em class="cp-tag">AHORRAS {{ $short($regular - $comboPrice) }}</em>
             @endif
-            @if ($sizeChart || $sizeGuide)
-                <button type="button" class="cp-guide os-focus" data-cp-guide-open>Guía de tallas</button>
-            @endif
+            <button type="button" class="cp-guide os-focus" data-cp-guide-open>Guía de tallas</button>
         </p>
         <p class="cp-each">{{ count($slotUnits) }} prendas · sale a S/ {{ number_format($comboPrice / max(1, count($slotUnits)), 2) }} c/u</p>
         @if ($campaignLink?->intro)
@@ -98,7 +104,8 @@
         </ul>
     </div>
 
-    @if ($sizeChart || $sizeGuide)
+    {{-- La guía sale siempre. Medidas del enlace (Admin → Enlaces de campaña); si no hay, la imagen de guía del producto;
+         si tampoco hay, el dibujo con ayuda por WhatsApp. --}}
         @php
             $cm = fn (float $value) => rtrim(rtrim(number_format($value, 1), '0'), '.');
             $badge = fn (int $x, int $y, string $t) => '<circle cx="'.$x.'" cy="'.$y.'" r="9" fill="#C8141B"/><text x="'.$x.'" y="'.($y + 4).'" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">'.$t.'</text>';
@@ -129,12 +136,21 @@
                     </div>
                     <button type="button" class="cp-big os-focus" data-cp-guide-use></button>
                     <p class="cp-guide-note">Medidas de la prenda en cm. Pueden variar ±1 cm.</p>
-                @else
+                @elseif ($sizeGuide)
                     <img src="{{ $sizeGuide }}" alt="Guía de tallas" class="cp-guide-img">
+                @else
+                    @php
+                        $helpUrl = \App\Models\BrandSetting::current()->whatsappUrl();
+                    @endphp
+                    <svg role="img" aria-label="Polo con las cuatro medidas marcadas" viewBox="0 0 320 214" class="cp-guide-svg"><path d="M135 30 L95 40 L50 80 L72 104 L100 86 L100 202 L220 202 L220 86 L248 104 L270 80 L225 40 L185 30 Q160 50 135 30 Z" fill="#E6E1D8" stroke="#141414" stroke-width="2" stroke-linejoin="round"/><path d="M160 42 L160 78" stroke="#141414" stroke-width="2" fill="none"/><path d="M128 48 L128 198 M122 48 L134 48 M122 198 L134 198 M104 120 L216 120 M104 114 L104 126 M216 114 L216 126 M231 46 L263 85 M95 20 L225 20 M95 14 L95 26 M225 14 L225 26" stroke="#C8141B" stroke-width="2" fill="none" stroke-linecap="round"/>{!! $badge(128, 165, 'A').$badge(182, 120, 'B').$badge(258, 60, 'C').$badge(160, 20, 'D') !!}</svg>
+                    <p class="cp-guide-help">Mide un polo que te quede bien: <b>A</b> largo, <b>B</b> ancho de pecho, <b>C</b> manga y <b>D</b> hombros. Envíanos tus medidas y te decimos tu talla.</p>
+                    @if ($helpUrl)
+                        <a href="{{ $helpUrl }}" target="_blank" rel="noopener" class="cp-big cp-big-link os-focus">CONSULTAR MI TALLA POR WHATSAPP</a>
+                    @endif
+                    <p class="cp-guide-note">Si tu talla no te queda, la cambias en 7 días.</p>
                 @endif
             </div>
         </div>
-    @endif
 
     <form id="cp-form" action="{{ route('web.combos.cart.store', $combo) }}" method="POST" data-cp-form novalidate>
         @csrf

@@ -52,6 +52,8 @@
     };
     $campaign = \App\Support\CampaignRemate::active();
     $remate = \App\Support\CampaignRemate::offer();
+    // Remate de pack (Admin → Ventas → Ofertas del checkout): sale como hoja al tocar «Pagar», una vez por visita.
+    $packOffer = \App\Support\PackOffers::offer();
 @endphp
 
 @section('checkout')
@@ -73,6 +75,9 @@
                     $qty = (int) ($item['qty'] ?? 1);
                     $lineNet = (float) ($lineTotals[(string) $key] ?? ((float) ($item['price'] ?? 0) * $qty));
                     $lineName = match (true) {
+                        // Remate de pack («3 por S/ 20»): «3 Polo Clásico Jersey · talla M».
+                        $isCombo && str_starts_with((string) $key, 'pack-') => count($item['selections'] ?? []).' '.$title($item['selections'][0]['producto'] ?? 'Prenda').' · talla '.($item['selections'][0]['talla'] ?? ''),
+                        $isCombo && ($item['pack'] ?? false) => $title($item['producto'] ?? 'Prenda'),
                         $isCombo => ($qty > 1 ? $qty.' × ' : '').($item['producto'] ?? 'Combo').' · combo',
                         \App\Support\CampaignRemate::isSurpriseGift($item) => \App\Support\CampaignRemate::surpriseGiftLabel($item),
                         default => ($qty > 1 ? $qty.' × ' : '').$title($item['producto'] ?? 'Prenda').' · '.$title($item['color'] ?? '').' '.($item['talla'] ?? ''),
@@ -96,7 +101,9 @@
                     <form method="POST" action="{{ route('web.cart.combo.destroy', $key) }}" class="self-start">
                         @csrf @method('DELETE')
                         <input type="hidden" name="stay" value="1">
-                        <button type="submit" class="ckf-link">Quitar {{ $item['producto'] ?? 'combo' }}</button>
+                        <button type="submit" class="ckf-link">Quitar {{ str_starts_with((string) $key, 'pack-')
+                            ? count($item['selections'] ?? []).' '.$title($item['selections'][0]['producto'] ?? 'prendas')
+                            : ($item['producto'] ?? 'combo') }}</button>
                     </form>
                 @endif
             @endforeach
@@ -112,31 +119,38 @@
                     @csrf
                     @foreach ($remate as $extra)
                         @php
-                            $sizes = $extra['sizes'];
-                            $size = in_array($extra['talla'], $sizes, true) ? $extra['talla'] : ($sizes[0] ?? null);
-                            $max = (int) ($extra['free'][$size] ?? 0);
+                            $max = (int) collect($extra['variants'])->sum('free');
                         @endphp
-                        <div class="ckf-extra" data-remate-item data-free='@json($extra['free'])'>
+                        {{-- Cada unidad sumada elige su color y su talla (diseño DEMO4.0). La lógica está en el script de abajo:
+                             las unidades completas se guardan solas; las pendientes se recuerdan en el navegador. --}}
+                        <div class="ckf-extra-wrap" data-remate-item data-index="{{ $extra['index'] }}" data-name="{{ $title($extra['product']) }}"
+                            data-variants='@json($extra['variants'])' data-units='@json($extra['units'])'>
+                        <div class="ckf-extra">
                             <img src="{{ $extra['image'] ?: asset('images/default-hero-banner.png') }}" alt="" loading="lazy" class="ckf-foto">
                             <div style="flex:1;min-width:0">
                                 <p style="font-size:13px;font-weight:700">{{ $title($extra['product']) }}</p>
-                                <p class="ckf-price">{{ $money($extra['price']) }}</p>
-                                @if ($sizes !== [])
-                                    <select name="items[{{ $extra['index'] }}][talla]" class="ckf-size" aria-label="Talla de {{ $title($extra['product']) }}" data-remate-talla>
-                                        @foreach ($sizes as $option)
-                                            <option value="{{ $option }}" @selected($option === $size)>Talla {{ $option }}</option>
-                                        @endforeach
-                                    </select>
+                                @php
+                                    $short = fn (float $amount) => 'S/ '.number_format($amount, fmod($amount, 1.0) == 0.0 ? 0 : 2);
+                                    $saves = ($extra['regular'] ?? 0) > $extra['price'];
+                                @endphp
+                                <p class="ckf-remate-price">
+                                    @if ($saves)<s>{{ $short($extra['regular']) }}</s>@endif
+                                    <span class="ckf-price">{{ $short($extra['price']) }}</span>
+                                </p>
+                                @if ($saves)
+                                    <span class="ckf-tag ckf-tag--red ckf-save">Ahorras {{ $short($extra['regular'] - $extra['price']) }}</span>
                                 @endif
                             </div>
                             <div class="ckf-step">
                                 <button type="button" data-remate-step="-1" aria-label="Quitar una">−</button>
-                                <input type="number" name="items[{{ $extra['index'] }}][qty]" value="{{ min($extra['qty'], $max) }}" min="0" max="{{ $max }}" readonly aria-label="Cantidad de {{ $title($extra['product']) }}">
-                                <button type="button" class="is-plus" data-remate-step="1" aria-label="Agregar una">+</button>
+                                <output data-remate-count aria-label="Cantidad de {{ $title($extra['product']) }}">{{ count($extra['units']) }}</output>
+                                <button type="button" class="is-plus" data-remate-step="1" data-max="{{ $max }}" aria-label="Agregar una">+</button>
                             </div>
                         </div>
+                        <div class="ckf-units" data-remate-units hidden></div>
+                        <div data-remate-inputs></div>
+                        </div>
                     @endforeach
-                    <noscript><button type="submit" class="ckf-blk">Actualizar</button></noscript>
                 </form>
             </section>
         @endif
@@ -364,6 +378,46 @@
         <button type="submit" form="ck-details" class="ckf-cta" data-ck-bar-submit>Pagar</button>
     </div>
 
+    {{-- «Oferta exclusiva para ti» (DEMO4.0): al tocar «Pagar» se ofrece el remate de pack. «Sí» lo agrega y vuelve aquí
+         con el total nuevo; «No, gracias» sigue al pago. --}}
+    @if ($packOffer)
+        @php
+            $packShort = fn (float $amount) => 'S/ '.number_format($amount, fmod($amount, 1.0) == 0.0 ? 0 : 2);
+            $packName = \App\Support\ProductName::title($packOffer['product']);
+        @endphp
+        <div class="cps-ov" data-pack-sheet hidden role="dialog" aria-modal="true" aria-labelledby="pack-sheet-title">
+            <div class="cps-back" data-pack-no aria-hidden="true"></div>
+            <form method="POST" action="{{ route('web.cart.pack') }}" class="cps-sheet" data-pack-form>
+                @csrf
+                <span class="cps-tag">OFERTA EXCLUSIVA PARA TI</span>
+                <h2 class="cps-title cps-title--sm" id="pack-sheet-title">{{ $packOffer['qty'] }} {{ mb_strtoupper($packName) }} POR {{ $packShort($packOffer['price']) }}</h2>
+                <div class="cps-row">
+                    @foreach ($packOffer['colors'] as $hex)
+                        <span class="cps-mini" style="background-color: {{ $hex }}; height: 56px"></span>
+                    @endforeach
+                </div>
+                <p class="ckf-remate-price">
+                    @if ($packOffer['regular'] > $packOffer['price'])<s>{{ $packShort($packOffer['regular']) }}</s>@endif
+                    <span class="ckf-price" style="font-size:30px">{{ $packShort($packOffer['price']) }}</span>
+                    @if ($packOffer['regular'] > $packOffer['price'])
+                        <span class="ckf-tag ckf-tag--red">Ahorras {{ $packShort($packOffer['regular'] - $packOffer['price']) }}</span>
+                    @endif
+                </p>
+                <p class="cps-copy">Sale a S/ {{ number_format($packOffer['unit_price'], 2) }} cada uno. Elige tu talla. Los colores van surtidos.</p>
+                <div class="ckf-upills" role="radiogroup" aria-label="Talla">
+                    @foreach ($packOffer['sizes'] as $i => $size)
+                        <label class="ckf-pz">
+                            <input type="radio" name="talla" value="{{ $size }}" @checked($size === 'M' || ($i === 0 && ! in_array('M', $packOffer['sizes'], true))) required>
+                            <span>{{ $size }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <button type="submit" class="cps-cta cps-cta--red os-focus">SÍ, AGREGAR POR {{ $packShort($packOffer['price']) }}</button>
+                <button type="button" class="cps-no os-focus" data-pack-no style="background:none;border:0;cursor:pointer">No, gracias. Continuar</button>
+            </form>
+        </div>
+    @endif
+
     <script>
         (() => {
             const form = document.getElementById('ck-details');
@@ -421,23 +475,202 @@
                     } catch { /* sin almacenamiento: no se recuerda */ }
                     remate.requestSubmit();
                 };
-                remate.querySelectorAll('[data-remate-item]').forEach((row) => {
-                    const free = JSON.parse(row.dataset.free || '{}');
-                    const size = row.querySelector('[data-remate-talla]');
-                    const qty = row.querySelector('input[type="number"]');
-                    size?.addEventListener('change', () => {
-                        qty.max = Number(free[size.value] || 0);
-                        qty.value = Math.min(Number(qty.value) || 0, Number(qty.max));
-                        if (Number(qty.value) > 0) save();
-                    });
-                    row.querySelectorAll('[data-remate-step]').forEach((button) => button.addEventListener('click', () => {
-                        const max = Number(qty.max) || 0;
-                        const next = Math.min(max, Math.max(0, (Number(qty.value) || 0) + Number(button.dataset.remateStep)));
-                        if (next !== Number(qty.value)) {
-                            qty.value = next;
-                            save();
+                // Cada unidad sumada elige color y talla (DEMO4.0). Solo las completas van al carrito (se guardan solas);
+                // las pendientes se recuerdan en el navegador mientras se recarga la página.
+                const KEY = 'os-remate-unidades';
+                const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                const order = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+                const bySize = (a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99);
+                let stored = {};
+                try { stored = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch { stored = {}; }
+
+                const items = [...remate.querySelectorAll('[data-remate-item]')].map((row) => {
+                    const variants = JSON.parse(row.dataset.variants || '[]');
+                    const fromServer = JSON.parse(row.dataset.units || '[]')
+                        .map((id) => variants.find((v) => v.id === id)).filter(Boolean)
+                        .map((v) => ({ color: v.color, size: v.talla }));
+                    const saved = stored[row.dataset.index];
+                    const savedDone = (saved?.units || []).filter((u) => u.color && u.size);
+                    // Lo guardado en el navegador vale si sus unidades completas son las mismas que tiene el carrito.
+                    const same = saved && savedDone.length === fromServer.length
+                        && savedDone.every((u, i) => u.color === fromServer[i]?.color && u.size === fromServer[i]?.size);
+                    return { row, variants, units: same ? saved.units : fromServer, active: same ? (saved.active || 0) : 0, bad: false };
+                });
+
+                const variantOf = (item, unit) => item.variants.find((v) => v.color === unit.color && v.talla === unit.size);
+                const isDone = (item, unit) => Boolean(variantOf(item, unit));
+                // Unidades libres de un color y talla, descontando las otras unidades de esta prenda que ya lo usan.
+                const freeFor = (item, color, size, skip) => {
+                    const variant = item.variants.find((v) => v.color === color && v.talla === size);
+                    const taken = item.units.filter((u, i) => i !== skip && u.color === color && u.size === size).length;
+                    return variant ? variant.free - taken : 0;
+                };
+                const signature = () => items.map((item) => item.units.filter((u) => isDone(item, u)).map((u) => variantOf(item, u).id).join(',')).join('|');
+                let savedSignature = signature();
+
+                const persist = () => {
+                    const data = {};
+                    items.forEach((item) => { data[item.row.dataset.index] = { units: item.units, active: item.active }; });
+                    try { sessionStorage.setItem(KEY, JSON.stringify(data)); } catch { /* sin almacenamiento */ }
+                };
+
+                const render = (item) => {
+                    const box = item.row.querySelector('[data-remate-units]');
+                    item.row.querySelector('[data-remate-count]').textContent = String(item.units.length);
+                    item.row.querySelector('[data-remate-inputs]').innerHTML = item.units.filter((u) => isDone(item, u))
+                        .map((u) => `<input type="hidden" name="items[${esc(item.row.dataset.index)}][units][]" value="${variantOf(item, u).id}">`).join('');
+                    box.hidden = item.units.length === 0;
+                    if (box.hidden) {
+                        box.innerHTML = '';
+                        return;
+                    }
+                    item.active = Math.min(item.active, item.units.length - 1);
+                    const unit = item.units[item.active];
+                    const colors = [...new Map(item.variants.map((v) => [v.color, v])).values()];
+                    const sizes = [...new Set(item.variants.map((v) => v.talla))].sort(bySize);
+                    const shown = colors.find((v) => v.color === unit.color);
+                    const done = isDone(item, unit);
+                    const hint = done ? 'Lista' : !unit.color && !unit.size ? 'Por elegir' : !unit.color ? 'Falta color' : 'Falta talla';
+                    const name = item.row.dataset.name;
+
+                    box.innerHTML = `
+                        <div class="ckf-uslots" role="tablist" aria-label="Prendas de ${esc(name)}">${item.units.map((u, i) => `
+                            <button type="button" class="ckf-uslot os-focus${item.bad && !isDone(item, u) ? ' is-bad' : ''}" role="tab" aria-selected="${i === item.active}" data-unit="${i}" aria-label="Prenda ${i + 1}">
+                                <i class="ckf-udot" style="background:${esc(colors.find((v) => v.color === u.color)?.hex || '#e9e5dc')}"></i>
+                                <span>${i + 1}${isDone(item, u) ? ` · ${esc(u.size)}` : ''}</span>
+                            </button>`).join('')}
+                        </div>
+                        <div class="ckf-upk"><span class="bt">PRENDA ${item.active + 1}</span><span class="pkc">COLOR: <b>${unit.color ? esc(unit.color) : 'elige uno'}</b></span><span class="pkh${done ? ' is-done' : ''}">${hint}</span></div>
+                        <div class="ckf-upend" style="${shown ? `background-color:${esc(shown.hex)};${shown.image ? `background-image:url('${esc(shown.image)}');background-size:cover` : ''}` : ''}">
+                            ${shown?.image ? '' : '<span class="ph">ELIGE UN COLOR</span>'}
+                            <span class="chip">${esc(name)}${unit.color ? ` · ${esc(unit.color)}` : ''}</span>
+                        </div>
+                        <div class="ckf-udots" role="radiogroup" aria-label="Color">${colors.map((v) => `
+                            <button type="button" class="ckf-udbtn os-focus" role="radio" aria-checked="${v.color === unit.color}" data-ucolor="${esc(v.color)}" aria-label="${esc(v.color)}" title="${esc(v.color)}">
+                                <i class="ckf-udot" style="background:${esc(v.hex)}"></i></button>`).join('')}
+                        </div>
+                        <p class="ckf-label">TALLA</p>
+                        <div class="ckf-upills" role="radiogroup" aria-label="Talla">${sizes.map((size) => `
+                            <button type="button" class="ckf-upill os-focus" role="radio" aria-checked="${size === unit.size}" data-usize="${esc(size)}"
+                                ${unit.color && freeFor(item, unit.color, size, item.active) <= 0 ? 'disabled' : ''}>${esc(size)}</button>`).join('')}
+                        </div>`;
+                };
+
+                // Guarda en el carrito solo si cambiaron las unidades completas; si no, solo se redibuja.
+                const commit = (item) => {
+                    persist();
+                    if (signature() === savedSignature) {
+                        render(item);
+                        return;
+                    }
+                    savedSignature = signature();
+                    items.forEach(render);
+                    try { sessionStorage.setItem(KEY + ':scroll', String(item.row.getBoundingClientRect().top)); } catch { /* nada */ }
+                    save();
+                };
+
+                items.forEach((item) => {
+                    render(item);
+                    item.row.addEventListener('click', (event) => {
+                        const step = event.target.closest('[data-remate-step]');
+                        const slot = event.target.closest('[data-unit]');
+                        const color = event.target.closest('[data-ucolor]');
+                        const size = event.target.closest('[data-usize]');
+                        if (step) {
+                            if (Number(step.dataset.remateStep) > 0) {
+                                if (item.units.length >= Number(item.row.querySelector('[data-remate-step="1"]').dataset.max || 0)) {
+                                    return;
+                                }
+                                item.units.push({ color: null, size: null });
+                                item.active = item.units.length - 1;
+                            } else if (item.units.length > 0) {
+                                item.units.pop();
+                            }
+                        } else if (slot) {
+                            item.active = Number(slot.dataset.unit);
+                        } else if (color) {
+                            const unit = item.units[item.active];
+                            unit.color = color.dataset.ucolor;
+                            if (unit.size && freeFor(item, unit.color, unit.size, item.active) <= 0) {
+                                unit.size = null;
+                            }
+                        } else if (size && !size.disabled) {
+                            item.units[item.active].size = size.dataset.usize;
+                            // Lista: pasa a la siguiente unidad pendiente de esta prenda.
+                            if (isDone(item, item.units[item.active])) {
+                                const next = item.units.findIndex((u) => !isDone(item, u));
+                                item.active = next >= 0 ? next : item.active;
+                            }
+                        } else {
+                            return;
                         }
-                    }));
+                        commit(item);
+                    });
+                });
+
+                // Tras guardar, la página vuelve a la misma altura de la sección.
+                try {
+                    const top = sessionStorage.getItem(KEY + ':scroll');
+                    if (top !== null) {
+                        sessionStorage.removeItem(KEY + ':scroll');
+                        const row = items.find((item) => item.units.length > 0)?.row ?? remate;
+                        window.scrollTo({ top: row.getBoundingClientRect().top + window.scrollY - Number(top) });
+                    }
+                } catch { /* nada */ }
+
+                // No se puede pagar con prendas sumadas a medias: se lleva a la que falta.
+                form.addEventListener('submit', (event) => {
+                    const item = items.find((it) => it.units.some((u) => !isDone(it, u)));
+                    if (!item) {
+                        return;
+                    }
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    item.bad = true;
+                    item.active = item.units.findIndex((u) => !isDone(item, u));
+                    render(item);
+                    item.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, true);
+            }
+
+            // «Oferta exclusiva para ti»: al tocar «Pagar» sale una vez por visita. «No, gracias» sigue al pago.
+            const packSheet = document.querySelector('[data-pack-sheet]');
+            if (packSheet) {
+                const SEEN = 'os-pack-visto';
+                const seen = () => { try { return sessionStorage.getItem(SEEN) === '1'; } catch { return false; } };
+                const markSeen = () => { try { sessionStorage.setItem(SEEN, '1'); } catch { /* nada */ } };
+                const close = () => {
+                    packSheet.hidden = true;
+                    document.body.style.overflow = '';
+                };
+                form.addEventListener('submit', (event) => {
+                    if (event.defaultPrevented || seen()) {
+                        return;
+                    }
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    packSheet.hidden = false;
+                    document.body.style.overflow = 'hidden';
+                    packSheet.querySelector('input[name="talla"]:checked')?.focus();
+                }, true);
+                packSheet.querySelectorAll('[data-pack-no]').forEach((button) => button.addEventListener('click', () => {
+                    markSeen();
+                    close();
+                    form.requestSubmit();
+                }));
+                // «Sí»: guarda lo escrito (vuelve al recargar) y agrega el pack; la página vuelve con el total nuevo.
+                packSheet.querySelector('[data-pack-form]').addEventListener('submit', () => {
+                    markSeen();
+                    try {
+                        const data = JSON.parse(localStorage.getItem('os-checkout-datos') || '{}');
+                        form.querySelectorAll('[data-remember]').forEach((field) => { if (field.value) data[field.name] = field.value; });
+                        localStorage.setItem('os-checkout-datos', JSON.stringify(data));
+                    } catch { /* sin almacenamiento */ }
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && !packSheet.hidden) {
+                        close();
+                    }
                 });
             }
         })();

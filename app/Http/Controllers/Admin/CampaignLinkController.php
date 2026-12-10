@@ -51,7 +51,11 @@ class CampaignLinkController extends Controller
             'combo_id' => ['required', 'integer', 'exists:combos,id'],
             'headline' => ['nullable', 'string', 'max:120'],
             'intro' => ['nullable', 'string', 'max:300'],
+            'rating' => ['nullable', 'numeric', 'min:1', 'max:5'],
+            'sold' => ['nullable', 'integer', 'min:0', 'max:10000000'],
         ], [
+            'rating.max' => 'La calificación va de 1 a 5 (por ejemplo, 4.9).',
+            'rating.min' => 'La calificación va de 1 a 5 (por ejemplo, 4.9).',
             'slug.regex' => 'La dirección solo puede tener letras minúsculas, números y guiones (por ejemplo, meta-mayo).',
             'slug.unique' => 'Ya hay otro enlace con esa dirección.',
             'combo_id.required' => 'Elige el combo al que llevará el enlace.',
@@ -63,6 +67,8 @@ class CampaignLinkController extends Controller
             'combo_id' => $validated['combo_id'],
             'headline' => trim((string) ($validated['headline'] ?? '')) ?: null,
             'intro' => trim((string) ($validated['intro'] ?? '')) ?: null,
+            'rating' => isset($validated['rating']) ? round((float) $validated['rating'], 1) : null,
+            'sold' => isset($validated['sold']) ? (int) $validated['sold'] : null,
         ]);
 
         return back()->with('status', 'Enlace actualizado: '.url('/c/'.$link->slug));
