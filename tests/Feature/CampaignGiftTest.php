@@ -61,7 +61,7 @@ class CampaignGiftTest extends TestCase
         [$combo, $waffle] = $this->campaign();
         $this->get('/c/meta');
 
-        $this->postJson(route('web.campaign.gift'), ['talla' => 'L'])->assertOk()->assertJson(['ok' => true, 'size' => 'L'])->assertJsonPath('seconds', fn ($s) => $s > 295 && $s <= 300);
+        $this->postJson(route('web.campaign.gift'), ['talla' => 'L'])->assertOk()->assertJson(['ok' => true, 'size' => 'L'])->assertJsonPath('seconds', fn ($s) => $s > 475 && $s <= 480); // 5 min + 3 finales
 
         // La landing ya muestra el regalo y no vuelve a ofrecer la hoja de salida.
         $this->get('/c/meta')->assertOk()->assertDontSee('ESPERA, ANTES DE IRTE', false)->assertSee('Regalo activado', false);
@@ -97,7 +97,7 @@ class CampaignGiftTest extends TestCase
         $this->get(route('web.checkout.personal'))->assertOk()->assertSee('(color sorpresa)', false)->assertDontSee('Vino S', false);
     }
 
-    public function test_the_gift_is_removed_when_the_time_runs_out_and_kept_once_payment_is_reached(): void
+    public function test_the_gift_is_never_lost_when_the_time_runs_out_and_ends_once_the_order_is_placed(): void
     {
         [$combo, $waffle] = $this->campaign();
         $this->get('/c/meta');
@@ -105,17 +105,19 @@ class CampaignGiftTest extends TestCase
         $this->post(route('web.combos.cart.store', $combo), ['selections' => [$waffle[0]->id, $waffle[1]->id]]);
         $this->assertNotNull(collect(session('cart.items'))->firstWhere('producto', 'CLASICO'));
 
-        // Asegurado: el reloj no vence aunque pase el tiempo.
-        $this->withSession(['campaign.gift.locked' => true, 'campaign.gift.until' => time() - 10]);
-        $this->assertSame(CampaignRemate::GIFT_SECONDS, CampaignRemate::giftSecondsLeft());
-        CampaignRemate::syncGift();
+        // Pasaron los 5 minutos y los 3 finales: el reloj llega a 0, pero el regalo sigue (es solo presión).
+        $this->withSession(['campaign.gift.until' => time() - CampaignRemate::GIFT_EXTRA_SECONDS - 10]);
+        $this->assertSame(0, CampaignRemate::giftSecondsLeft());
+        $this->get(route('web.checkout.personal'))->assertOk();
         $this->assertNotNull(collect(session('cart.items'))->firstWhere('producto', 'CLASICO'));
+        $this->assertTrue(CampaignRemate::giftActive());
+        $this->get('/c/meta')->assertOk()->assertSee('data-gift-on="1"', false)->assertSee('Regalo activado', false);
 
-        // Sin asegurar: vence y la prenda sale del carrito.
-        $this->withSession(['campaign.gift.locked' => false]);
-        $this->get(route('web.cart.index'))->assertRedirect(route('web.checkout.personal'));
-        $this->assertNull(collect(session('cart.items'))->firstWhere('producto', 'CLASICO'));
+        // Con el pedido creado el regalo se da por usado: una compra nueva no arranca con «Regalo asegurado».
+        CampaignRemate::lockGift();
+        CampaignRemate::finishGift();
         $this->assertFalse(CampaignRemate::giftActive());
+        $this->get('/c/meta')->assertOk()->assertSee('data-gift-on="0"', false);
     }
 
     public function test_the_gift_needs_an_active_campaign(): void

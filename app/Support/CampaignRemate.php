@@ -348,8 +348,14 @@ final class CampaignRemate
     /** Sesión: {until: int, locked: bool, size: ?string} del regalo aceptado en la oferta de salida. */
     public const GIFT = 'campaign.gift';
 
-    /** Segundos que dura el regalo desde que la clienta lo acepta. */
+    /**
+     * Reloj del regalo (solo presión: el regalo nunca se pierde). 5 minutos y luego 3 minutos finales en rojo; al
+     * terminar, el regalo sigue en el pedido.
+     */
     public const GIFT_SECONDS = 300;
+
+    /** Minutos finales (en rojo) después de los 5 minutos. */
+    public const GIFT_EXTRA_SECONDS = 180;
 
     /** Foto del color en la landing (public/images/campana/waffle/{color}.webp), o null si no hay. */
     public static function colorImage(?string $color): ?string
@@ -429,29 +435,26 @@ final class CampaignRemate
         return self::active() !== null && session()->has(self::GIFT);
     }
 
-    /** Segundos que le quedan al regalo (0 si venció o no hay). Asegurado: siempre el máximo. */
+    /**
+     * Segundos que le quedan al reloj, contando los 5 minutos y los 3 finales (0 si ya terminó o no hay regalo).
+     * Asegurado: siempre el máximo. Que llegue a 0 no quita el regalo: es solo el reloj.
+     */
     public static function giftSecondsLeft(): int
     {
         if (! self::giftActive()) {
             return 0;
         }
         if (self::giftLocked()) {
-            return self::GIFT_SECONDS;
+            return self::GIFT_SECONDS + self::GIFT_EXTRA_SECONDS;
         }
 
-        return max(0, (int) session(self::GIFT.'.until', 0) - time());
+        return max(0, (int) session(self::GIFT.'.until', 0) + self::GIFT_EXTRA_SECONDS - time());
     }
 
-    /** Si el regalo venció sin llegar al pago, se quita del carrito y de la sesión. */
-    public static function syncGift(): void
+    /** El pedido ya se creó con el regalo: se da por usado, así una compra nueva no arranca con «Regalo asegurado». */
+    public static function finishGift(): void
     {
-        if (! session()->has(self::GIFT) || self::giftLocked() || self::giftSecondsLeft() > 0) {
-            return;
-        }
-
-        $items = collect(session('cart.items', []))->reject(fn (array $item) => ($item['offer']['stage'] ?? null) === 'salida')->all();
-        session(['cart.items' => $items, self::GIFT.'_gone' => true]);
-        session()->forget(self::GIFT);
+        session()->forget([self::GIFT, self::GIFT.'_gone']);
     }
 
     /**

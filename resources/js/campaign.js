@@ -6,22 +6,29 @@ const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const bySize = (a, b) => (sizeOrder.indexOf(a.toUpperCase()) + 1 || 99) - (sizeOrder.indexOf(b.toUpperCase()) + 1 || 99);
 
 // ── Reloj del regalo (chip de la cabecera) ─────────────────────────────────────────────────────────
+// Solo presión: el regalo nunca se pierde. 5 minutos (verde) y luego 3 minutos finales en rojo; al llegar a 0 queda
+// en rojo sin número. «left» cuenta los dos tramos juntos; «extra» son los 3 minutos finales.
 let left = 0;
 let locked = false;
 let ticker = null;
+const extra = Number(header?.dataset.giftExtra || 180);
 
 const chip = document.querySelector('[data-gift-chip]');
 const safe = document.querySelector('[data-cp-safe]');
+const clock = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 const paint = () => {
     if (!chip) {
         return;
     }
-    const mm = String(Math.floor(left / 60)).padStart(2, '0');
-    const ss = String(left % 60).padStart(2, '0');
+    const final = !locked && left <= extra;
     chip.classList.toggle('is-locked', locked);
-    chip.classList.toggle('is-warn', !locked && left <= 180 && left > 60);
-    chip.classList.toggle('is-hot', !locked && left <= 60);
-    chip.querySelector('[data-gift-text]').textContent = locked ? 'REGALO ASEGURADO' : left <= 60 ? `¡ÚLTIMO MINUTO! ${mm}:${ss}` : `REGALO ${mm}:${ss}`;
+    chip.classList.toggle('is-warn', !locked && !final && left - extra <= 60);
+    chip.classList.toggle('is-hot', final);
+    chip.querySelector('[data-gift-text]').textContent = locked
+        ? 'REGALO ASEGURADO'
+        : left <= 0 ? '¡APÚRATE!'
+        : final ? `¡ÚLTIMOS! ${clock(left)}`
+        : `REGALO ${clock(left - extra)}`;
 };
 
 const startClock = (seconds, isLocked = false) => {
@@ -39,17 +46,15 @@ const startClock = (seconds, isLocked = false) => {
         return;
     }
     ticker = setInterval(() => {
-        left -= 1;
-        if (left <= 0) {
-            clearInterval(ticker);
-            window.location.reload(); // el servidor quita el regalo vencido
-            return;
-        }
+        left = Math.max(0, left - 1);
         paint();
+        if (left <= 0) {
+            clearInterval(ticker); // el regalo se queda: solo termina el reloj
+        }
     }, 1000);
 };
 
-if (header && Number(header.dataset.giftLeft) > 0) {
+if (header && header.dataset.giftOn === '1') {
     startClock(Number(header.dataset.giftLeft), header.dataset.giftLocked === '1');
 }
 

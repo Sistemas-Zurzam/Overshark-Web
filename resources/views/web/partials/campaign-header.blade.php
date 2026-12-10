@@ -3,10 +3,11 @@
      nada en la campaña lleva a la tienda. El reloj lo mueve resources/js/campaign.js. --}}
 @vite('resources/css/campaign.css')
 @php
+    // El regalo no vence: el reloj sigue visible aunque llegue a 0 (resources/js/campaign.js).
+    $giftOn = \App\Support\CampaignRemate::giftActive();
     $giftLeft = \App\Support\CampaignRemate::giftSecondsLeft();
-    $giftOn = \App\Support\CampaignRemate::giftActive() && $giftLeft > 0;
 @endphp
-<div class="cph" data-cp-header data-gift-left="{{ $giftOn ? $giftLeft : 0 }}" data-gift-locked="{{ $giftOn && \App\Support\CampaignRemate::giftLocked() ? 1 : 0 }}" data-gift-seconds="{{ \App\Support\CampaignRemate::GIFT_SECONDS }}">
+<div class="cph" data-cp-header data-gift-on="{{ $giftOn ? 1 : 0 }}" data-gift-left="{{ $giftLeft }}" data-gift-locked="{{ $giftOn && \App\Support\CampaignRemate::giftLocked() ? 1 : 0 }}" data-gift-extra="{{ \App\Support\CampaignRemate::GIFT_EXTRA_SECONDS }}">
     <div class="cph-bar">
         @if (request()->routeIs('web.campaign'))
             {{-- En la landing la flecha abre la oferta de salida (6.ª prenda gratis); si ya se vio, retrocede a donde vino

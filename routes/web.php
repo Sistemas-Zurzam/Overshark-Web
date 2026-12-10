@@ -576,6 +576,7 @@ $placeOrder = function (Request $request) {
                 return redirect()->route('web.checkout.payment')->withErrors(['method' => 'No pudimos iniciar el pago con Mercado Pago. Revisa la configuración e inténtalo de nuevo.']);
             }
             session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
+            \App\Support\CampaignRemate::finishGift();
             session()->push('checkout.orders', $order->id);
             return redirect()->away($preferenceUrl);
         } elseif ($byWallet) {
@@ -588,6 +589,8 @@ $placeOrder = function (Request $request) {
     }
 
     session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
+    // El regalo de la campaña ya va en este pedido: se da por usado.
+    \App\Support\CampaignRemate::finishGift();
     session()->push('checkout.orders', $order->id);
 
     if ($byWallet && $order->wasRecentlyCreated) {

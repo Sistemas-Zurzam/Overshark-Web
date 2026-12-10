@@ -25,8 +25,8 @@
     }
     $first = $slotUnits[0][0] ?? null;
     $gift = \App\Support\PilotOffers::offer('salida', false);
-    $giftActive = \App\Support\CampaignRemate::giftActive() && \App\Support\CampaignRemate::giftSecondsLeft() > 0;
-    $giftGone = session()->pull(\App\Support\CampaignRemate::GIFT.'_gone', false);
+    // El regalo aceptado no vence (el reloj es solo presión).
+    $giftActive = \App\Support\CampaignRemate::giftActive();
     // El color del regalo es sorpresa: a la página solo llegan las tallas.
     $giftData = $gift ? [
         'sizes' => $gift['sizes'],
@@ -35,9 +35,6 @@
 @endphp
 <div class="cp" data-campaign-landing data-total="{{ count($slotUnits) }}" data-gift='@json($giftData)' data-gift-active="{{ $giftActive ? 1 : 0 }}">
     <div class="cp-pad">
-        @if ($giftGone)
-            <p class="cp-alert" role="status">El regalo venció. Puedes seguir con tu combo al precio de la campaña.</p>
-        @endif
         <h1 class="cp-t1">{{ $campaignLink?->headline ?: $combo->name }}</h1>
         @if ($campaignLink?->rating)
             <p class="cp-rating">

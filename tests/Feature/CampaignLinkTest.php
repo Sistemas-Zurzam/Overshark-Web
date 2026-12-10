@@ -47,11 +47,14 @@ class CampaignLinkTest extends TestCase
         $total = $page->viewData('total');
 
         // Al enviar, el pedido se crea en la misma petición (no pasa por la pantalla de pago).
+        session([\App\Support\CampaignRemate::GIFT => ['until' => time() + 60, 'locked' => false, 'size' => 'M']]);
         $this->post(route('web.checkout.personal.store'), array_merge($this->customerData(), [
             'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => number_format($total, 2, '.', ''),
         ]))->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame(1, Order::query()->count());
+        // El regalo ya va en ese pedido: se da por usado (una compra nueva no muestra «Regalo asegurado»).
+        $this->assertFalse(session()->has(\App\Support\CampaignRemate::GIFT));
     }
 
     public function test_the_panel_creates_a_link_with_a_readable_slug(): void
