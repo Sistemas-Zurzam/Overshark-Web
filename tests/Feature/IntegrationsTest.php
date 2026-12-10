@@ -197,6 +197,13 @@ class IntegrationsTest extends TestCase
         $this->assertSame(['OVERSHARK', 'BRAVOS', 'GIRLS'], config('services.zazu.companies'));
         $this->assertFalse(Integrations::zazuSyncEnabled()); // guardado sin marcar: se pausa la sincronización
         $this->post(route('admin.integraciones.connections.test', 'zazu'))->assertSessionHas('status', 'Conectado a Zazu: 2 sedes disponibles.');
+
+        // Token de reservas de stock: activa las reservas aunque la sincronización esté pausada.
+        $this->assertFalse(\App\Services\Zazu\ZazuStockReservations::isEnabled());
+        $this->get(route('admin.integraciones.index'))->assertOk()->assertSee('Token de reservas de stock (zinv_…)');
+        $this->put(route('admin.integraciones.connections.update', 'zazu'), ['settings' => ['base_url' => 'https://zazu.test', 'inventory_token' => 'zinv_panel']]);
+        $this->assertSame('zinv_panel', config('services.zazu_inventory.token'));
+        $this->assertTrue(\App\Services\Zazu\ZazuStockReservations::isEnabled());
     }
 
     public function test_admin_brings_the_zazu_products_now_and_sees_the_crm_status(): void

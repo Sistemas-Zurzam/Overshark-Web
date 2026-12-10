@@ -15,6 +15,7 @@ class Order extends Model
         'metodo_pago_nombre', 'comprobante_pago', 'checkout_token', 'separo', 'pago_monto', 'pago_referencia', 'payment_gateway',
         'fraud_alert_at', 'fraud_alert_detail', 'fraud_alert_reviewed_at',
         'pago_qr', 'pago_qr_expira', 'pago_reportado_at', 'pago_confirmado_por', 'pago_confirmado_at', 'acepta_whatsapp', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id',
+        'zazu_reservation_id', 'zazu_reservation_alert',
     ];
 
     protected function casts(): array

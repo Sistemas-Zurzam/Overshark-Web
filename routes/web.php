@@ -14,6 +14,7 @@ use App\Services\Orders\OrderPayments;
 use App\Services\Payments\IzipayGateway;
 use App\Services\Payments\MercadoPagoGateway;
 use App\Services\Payments\PaymentSimulator;
+use App\Services\Zazu\ZazuStockReservations;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Log;
 use App\Models\Brand;
@@ -556,8 +557,25 @@ $placeOrder = function (Request $request) {
         ]);
     }
 
+    // Zazu es el dueño del stock: antes de crear el pedido se aparta allí lo que lleva, para que otro canal no venda la
+    // misma prenda mientras la clienta paga. Sin stock o sin respuesta de Zazu no se crea el pedido (nunca se vende lo que
+    // no hay). Pago en línea: pendiente mientras se espera el pago; contraentrega sin nada que pagar: ya confirmada.
+    $reservation = ZazuStockReservations::reserveCart($cart['lines'], $validated['token'], ZazuStockReservations::termsFor($payWith !== null));
+    if ($reservation['error']) {
+        return redirect()->route('web.cart.index')->withErrors(['cart' => $reservation['error']]);
+    }
+
     // El pedido se crea antes de pagar: así nunca queda un cobro sin pedido.
-    $order = Checkout::place($customer, $method, $payWith, ($payWith['receipt'] ?? false) ? $receipt : null, $validated['token'], $cart['lines'], auth('customer')->id(), $cart['pricing']['adjustments'] ?? []);
+    try {
+        $order = Checkout::place($customer, $method, $payWith, ($payWith['receipt'] ?? false) ? $receipt : null, $validated['token'], $cart['lines'], auth('customer')->id(), $cart['pricing']['adjustments'] ?? [], $reservation['id']);
+    } catch (\Throwable $exception) {
+        // Sin pedido no hay nada que apartar (salvo que un envío doble ya lo creara con esta misma reserva).
+        if (! Order::query()->where('checkout_token', $validated['token'])->exists()) {
+            ZazuStockReservations::cancel($reservation['id']);
+        }
+
+        throw $exception;
+    }
 
     if ($order->wasRecentlyCreated) {
         if ($byCard) {
@@ -572,6 +590,7 @@ $placeOrder = function (Request $request) {
             OrderPayments::awaitCardPayment($order);
             $preferenceUrl = app(MercadoPagoGateway::class)->createCheckout($order);
             if (! $preferenceUrl) {
+                ZazuStockReservations::release($order);
                 $order->delete();
                 return redirect()->route('web.checkout.payment')->withErrors(['method' => 'No pudimos iniciar el pago con Mercado Pago. Revisa la configuración e inténtalo de nuevo.']);
             }

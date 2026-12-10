@@ -34,7 +34,7 @@ class IntegrationController extends Controller
     /** Campos de cada conexión de salida: [clave, etiqueta, ¿secreto?]. */
     public const FIELDS = [
         'crm' => [['base_url', 'URL del CRM', false], ['api_key', 'Clave API (permiso sales.write)', true]],
-        'zazu' => [['base_url', 'URL de Zazu', false], ['token', 'Token del servidor o API keys de Zazu', true], ['companies', 'Empresas que vende la tienda (separadas por coma)', false]],
+        'zazu' => [['base_url', 'URL de Zazu', false], ['token', 'Token del servidor o API keys de Zazu', true], ['companies', 'Empresas que vende la tienda (separadas por coma)', false], ['inventory_token', 'Token de reservas de stock (zinv_…)', true]],
         'whatsapp' => [['phone_number_id', 'ID del número de teléfono (WhatsApp Business → API Setup)', false], ['access_token', 'Token de acceso permanente (usuario del sistema de Meta)', true], ['template', 'Nombre de la plantilla aprobada (p. ej. pedido_confirmado)', false], ['language', 'Idioma de la plantilla (es, es_PE…)', false]],
     ];
 

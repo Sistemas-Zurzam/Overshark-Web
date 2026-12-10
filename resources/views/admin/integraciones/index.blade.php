@@ -18,7 +18,11 @@
     ];
     $envValue = fn (string $provider, string $key) => match ($provider) {
         'crm' => config('services.crm.'.$key),
-        'zazu' => $key === 'companies' ? implode(',', (array) config('services.zazu.companies')) : config('services.zazu.'.$key),
+        'zazu' => match ($key) {
+            'companies' => implode(',', (array) config('services.zazu.companies')),
+            'inventory_token' => config('services.zazu_inventory.token'),
+            default => config('services.zazu.'.$key),
+        },
         default => null,
     };
 @endphp
@@ -135,6 +139,8 @@
                                 placeholder="{{ $secret ? ($saved ? 'Deja vacío para conservarla' : ($env ? 'Vacío = usa la del .env' : 'Pega aquí la credencial')) : ($env ? 'Vacío = '.$env : '') }}" class="{{ $input }}">
                             @if ($provider === 'zazu' && $key === 'token')
                                 <span class="mt-1 block text-xs text-slate-500">API keys de Zazu (zazu_live_…): una por empresa, separadas por coma; se crean en Zazu → API Keys del mismo Zazu de la URL. El token del servidor de Zazu trae todas las empresas y las agencias Shalom; puedes pegarlo junto a las API keys.</span>
+                            @elseif ($provider === 'zazu' && $key === 'inventory_token')
+                                <span class="mt-1 block text-xs text-slate-500">Con este token cada pedido aparta su stock en Zazu antes de cobrar (si no hay stock o Zazu no responde, no se crea el pedido). Se crea en el servidor de Zazu con php artisan inventario:cliente-crear. Vacío y sin ZAZU_INVENTARIO_TOKEN: no se reserva nada.</span>
                             @elseif ($provider === 'zazu' && $key === 'base_url')
                                 <span class="mt-1 block text-xs text-slate-500">La API, no la página web: https://zazu.com.pe (producción) o https://api-dev.zazu.com.pe (pruebas).</span>
                             @endif

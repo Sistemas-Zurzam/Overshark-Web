@@ -18,7 +18,7 @@ use RuntimeException;
  *
  * La venta va con source = web y external_reference = código del pedido (OS-000123): reenviarla devuelve la
  * misma venta. Los productos van por SKU; un pedido con prendas de otra empresa (Overshark y Bravos) marca
- * esas líneas como Cross-Selling, como en el CRM.
+ * esas líneas como Cross-Selling, como en el CRM. Si el pedido apartó su stock en Zazu, va inventory_reservation_id.
  */
 class CrmSales
 {
@@ -57,6 +57,8 @@ class CrmSales
             'payments' => $this->payments($order),
             'notes' => trim("Pedido web {$order->number_zazu} · {$order->metodo_pago_nombre}"
                 .($order->tipo_comprobante === 'factura' ? " · Factura RUC {$order->ruc} {$order->razon_social}" : '')),
+            // Reserva de stock que el pedido ya apartó en Zazu (ZazuStockReservations): el CRM la reenvía y el ticket la consume.
+            'inventory_reservation_id' => $order->zazu_reservation_id ?: null,
         ], fn ($value) => $value !== null && $value !== []);
     }
 

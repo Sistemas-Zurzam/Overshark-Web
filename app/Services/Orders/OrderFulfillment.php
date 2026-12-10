@@ -8,6 +8,7 @@ use App\Models\Admin\OrderTask;
 use App\Services\Integrations\Webhooks;
 use App\Services\Orders\Tasks\RegisterCrmSale;
 use App\Services\Orders\Tasks\SendOrderEmail;
+use App\Services\Zazu\ZazuStockReservations;
 use Illuminate\Support\Facades\Bus;
 use Throwable;
 
@@ -47,6 +48,10 @@ class OrderFulfillment
         if ($order->tasks()->exists()) {
             return;
         }
+
+        // Antes de mandar la venta al CRM (que la reenvía a Zazu) la reserva de stock se confirma por 72 h; si venció, se
+        // aparta de nuevo. Un fallo de Zazu no frena el pedido pagado.
+        ZazuStockReservations::holdForPayment($order);
 
         foreach (array_keys(self::TASKS) as $task) {
             $order->tasks()->create(['task' => $task, 'status' => OrderTask::PENDING]);

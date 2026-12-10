@@ -73,6 +73,17 @@ return [
         'companies' => array_values(array_filter(array_map('trim', explode(',', (string) env('ZAZU_COMPANIES', 'OVERSHARK,BRAVOS'))))) ?: ['OVERSHARK', 'BRAVOS'],
     ],
 
+    // Reservas de stock en Zazu (API de inventario v1, App\Services\Zazu\ZazuStockReservations): antes de crear el pedido
+    // se aparta en Zazu lo que lleva, para que otro canal no venda la misma prenda mientras la clienta paga. El token
+    // (zinv_…) se crea en el servidor de Zazu con `php artisan inventario:cliente-crear`. Sin token no se llama a Zazu y
+    // la tienda valida solo contra su copia local del stock, como antes.
+    'zazu_inventory' => [
+        'url' => env('ZAZU_INVENTARIO_URL', 'https://zazu.com.pe/api/inventario/v1'),
+        'token' => env('ZAZU_INVENTARIO_TOKEN'),
+        // Segundos: la clienta espera esta respuesta al confirmar su pedido.
+        'timeout' => (int) env('ZAZU_INVENTARIO_TIMEOUT', 6),
+    ],
+
     // CRM-LIVEX-V2: recibe cada pedido pagado como venta (POST /api/v1/sales, clave API con permiso
     // sales.write). El CRM asigna la nota de venta NV-00014 (la misma serie que el resto de sus ventas y su
     // agente IA), la envía a Zazu según el tipo de entrega, la registra en el ERP y emite la boleta

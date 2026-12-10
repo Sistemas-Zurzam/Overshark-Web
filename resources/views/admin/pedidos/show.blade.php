@@ -52,6 +52,14 @@
         <p class="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">Alerta de fraude de Mercado Pago del {{ $order->fraud_alert_at->format('d/m/Y H:i') }}, revisada el {{ $order->fraud_alert_reviewed_at?->format('d/m/Y H:i') }}. {{ $order->fraud_alert_detail }}</p>
     @endif
 
+    {{-- El pago llegó cuando la reserva de stock en Zazu ya había vencido y Zazu no tenía stock para apartarlo de nuevo. --}}
+    @if ($order->zazu_reservation_alert)
+        <div class="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-4 text-sm text-amber-900" role="alert">
+            <p class="font-black uppercase">Sin stock en Zazu para este pedido pagado</p>
+            <p class="mt-1">{{ $order->zazu_reservation_alert }}</p>
+        </div>
+    @endif
+
     <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:p-6">
             <h2 class="text-lg font-black text-slate-950">Prendas</h2>

@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Http;
  * usando el .env (así nada cambia hasta que alguien guarda la integración).
  *
  *  - crm: CRM Livex V2, recibe cada pedido pagado como venta (services.crm, App\Services\Crm\CrmSales).
- *  - zazu: inventario y agencias Shalom (services.zazu, comandos zazu:sync-*).
+ *  - zazu: inventario y agencias Shalom (services.zazu, comandos zazu:sync-*) y el token de reservas de stock
+ *    (services.zazu_inventory, App\Services\Zazu\ZazuStockReservations).
  *  - pixels: Meta Pixel, Google Analytics 4 y TikTok Pixel en la tienda (partials/tracking-pixels).
  */
 class Integrations
@@ -29,7 +30,7 @@ class Integrations
     public static function apply(): void
     {
         if (! app()->bound(self::DEFAULTS)) {
-            app()->instance(self::DEFAULTS, ['crm' => (array) config('services.crm'), 'zazu' => (array) config('services.zazu')]);
+            app()->instance(self::DEFAULTS, ['crm' => (array) config('services.crm'), 'zazu' => (array) config('services.zazu'), 'zazu_inventory' => (array) config('services.zazu_inventory')]);
         }
         $defaults = app(self::DEFAULTS);
         $rows = IntegrationSetting::query()->whereIn('provider', ['crm', 'zazu'])->get()->keyBy('provider');
@@ -49,6 +50,10 @@ class Integrations
                 'base_url' => $zazu->value('base_url', $defaults['zazu']['base_url'] ?? null),
                 'token' => $zazu->value('token', $defaults['zazu']['token'] ?? null),
                 'companies' => $companies ?: ($defaults['zazu']['companies'] ?? []),
+            ])]);
+            // El token de reservas no depende de «Sincronizar automáticamente»: con token, los pedidos apartan stock.
+            config(['services.zazu_inventory' => array_merge($defaults['zazu_inventory'] ?? [], [
+                'token' => $zazu->value('inventory_token', $defaults['zazu_inventory']['token'] ?? null),
             ])]);
         }
     }

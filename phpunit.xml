@@ -34,6 +34,7 @@
         <env name="CRM_SEND_SALES" value="false" force="true"/>
         <env name="CRM_BASE_URL" value="" force="true"/>
         <env name="CRM_API_KEY" value="" force="true"/>
+        <env name="ZAZU_INVENTARIO_TOKEN" value="" force="true"/>
         <env name="CULQI_PUBLIC_KEY" value="" force="true"/>
         <env name="CULQI_SECRET_KEY" value="" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>

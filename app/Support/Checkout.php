@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
 /**
  * Checkout web (web/checkout/*): resumen del carrito, revalidación en el servidor y creación del pedido.
  * Los precios incluyen impuestos; el total es subtotal + envío (Shipping). El stock se valida contra la
- * copia local (sincronizada desde Zazu) y no se descuenta aquí: Zazu sigue siendo la fuente del stock.
+ * copia local (sincronizada desde Zazu) y no se descuenta aquí: Zazu sigue siendo la fuente del stock. Con el token de
+ * reservas configurado, antes de crear el pedido se aparta en Zazu lo que lleva (App\Services\Zazu\ZazuStockReservations).
  */
 class Checkout
 {
@@ -396,15 +397,16 @@ class Checkout
     /**
      * Crea el pedido con los datos de la clienta. $payWith es el medio con el que paga en línea (el mismo
      * $method, o el elegido para el separo en contraentrega; null si no paga nada en línea). Si el mismo
-     * checkout_token ya generó un pedido, devuelve ese (doble clic o reenvío del formulario).
+     * checkout_token ya generó un pedido, devuelve ese (doble clic o reenvío del formulario). $reservationId: la reserva
+     * de stock en Zazu que ya apartó estas prendas (null sin reservas configuradas).
      */
-    public static function place(array $customer, array $method, ?array $payWith, ?string $receiptPath, string $token, Collection $lines, ?int $accountId = null, array $offers = []): Order
+    public static function place(array $customer, array $method, ?array $payWith, ?string $receiptPath, string $token, Collection $lines, ?int $accountId = null, array $offers = [], ?string $reservationId = null): Order
     {
         if ($existing = Order::query()->where('checkout_token', $token)->first()) {
             return $existing;
         }
 
-        return DB::transaction(function () use ($customer, $method, $payWith, $receiptPath, $token, $lines, $accountId, $offers) {
+        return DB::transaction(function () use ($customer, $method, $payWith, $receiptPath, $token, $lines, $accountId, $offers, $reservationId) {
             $documentType = TipoDocumento::query()->firstOrCreate(['code' => $customer['doc_type']], ['name' => $customer['doc_type']]);
             $register = TipoRegistro::query()->firstOrCreate(['name' => 'Web']);
             // El correo es opcional: sin él, la clienta se reconoce por su celular.
@@ -483,6 +485,7 @@ class Checkout
                 'ruc' => $customer['ruc'] ?? null,
                 'razon_social' => $customer['razon_social'] ?? null,
                 'checkout_token' => $token,
+                'zazu_reservation_id' => $reservationId,
             ]);
 
             // Número legible derivado del id (OS-000012); number_zazu queda libre para el número de Zazu.

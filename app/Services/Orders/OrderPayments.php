@@ -4,12 +4,14 @@ namespace App\Services\Orders;
 
 use App\Models\Admin\Order;
 use App\Models\Admin\StatusOrder;
+use App\Services\Zazu\ZazuStockReservations;
 use App\Support\Checkout;
 
 /**
  * Cambios de estado del pago de un pedido web. Toda confirmación de pago pasa por confirm() —pago con tarjeta
  * confirmado por Izipay (confirmIzipay) o Mercado Pago con firma verificada, o Yape/Plin/transferencia confirmado a mano
  * por el equipo en Admin → Pedidos (confirmManually, con quién y cuándo)— y arranca lo que sigue (OrderFulfillment).
+ * Un pedido que no se paga a tiempo o cuyo pago se rechaza devuelve a Zazu el stock que apartó (ZazuStockReservations).
  */
 class OrderPayments
 {
@@ -109,7 +111,8 @@ class OrderPayments
 
     /**
      * «Ya pagué» (Figma «09b · Pendiente de verificación»): el pedido pasa a «Pago en verificación» y ya no vence; el equipo
-     * revisa el pago y lo confirma en Admin → Pedidos (confirmManually). No confirma nada por sí solo.
+     * revisa el pago y lo confirma en Admin → Pedidos (confirmManually). No confirma nada por sí solo. Como ya no vence,
+     * la reserva de stock en Zazu se confirma (72 h) para que siga apartada mientras el equipo verifica.
      */
     public static function reportWalletPayment(Order $order): void
     {
@@ -123,6 +126,8 @@ class OrderPayments
             'pago_qr_expira' => null,
             'pago_reportado_at' => now(),
         ]);
+
+        ZazuStockReservations::holdForPayment($order);
     }
 
     /**
@@ -152,6 +157,7 @@ class OrderPayments
         }
 
         $order->update(['status_order_id' => self::status(Checkout::STATUS_CANCELLED), 'pago_confirmado_por' => $rejectedBy.' (rechazó el pago)', 'pago_confirmado_at' => now()]);
+        ZazuStockReservations::release($order);
 
         return true;
     }
@@ -164,9 +170,11 @@ class OrderPayments
             ->where('pago_qr_expira', '<', now())
             ->get();
 
-        $expired->each(fn (Order $order) => $order->update([
-            'status_order_id' => self::status(Checkout::STATUS_CANCELLED),
-        ]));
+        $expired->each(function (Order $order) {
+            $order->update(['status_order_id' => self::status(Checkout::STATUS_CANCELLED)]);
+            // Lo apartado en Zazu vuelve a estar a la venta.
+            ZazuStockReservations::release($order);
+        });
 
         return $expired->count();
     }
