@@ -86,11 +86,12 @@ if (exitOffer && !campaignLeave) {
 }
 
 if (campaignLeave) {
-    // Flecha de la cabecera: con la oferta abierta o disponible, la muestra antes de salir.
+    // Flecha de la cabecera (landing): la primera vez abre la oferta de salida; ya vista, retrocede como «atrás».
     document.querySelectorAll('[data-campaign-leave]').forEach((link) => {
         link.addEventListener('click', (event) => {
-            if (openExitOffer()) {
-                event.preventDefault();
+            event.preventDefault();
+            if (!openExitOffer()) {
+                history.back();
             }
         });
     });

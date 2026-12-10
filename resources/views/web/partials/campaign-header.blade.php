@@ -9,8 +9,11 @@
 <div class="cph" data-cp-header data-gift-left="{{ $giftOn ? $giftLeft : 0 }}" data-gift-locked="{{ $giftOn && \App\Support\CampaignRemate::giftLocked() ? 1 : 0 }}" data-gift-seconds="{{ \App\Support\CampaignRemate::GIFT_SECONDS }}">
     <div class="cph-bar">
         @if (request()->routeIs('web.campaign'))
-            {{-- En la landing (elegir colores y tallas) no hay flecha: un hueco del mismo ancho mantiene el logo centrado. --}}
-            <span class="cph-ic" aria-hidden="true"></span>
+            {{-- En la landing la flecha abre la oferta de salida (6.ª prenda gratis); si ya se vio, retrocede a donde vino
+                 la clienta (el anuncio), nunca a la tienda. resources/js/pilot-offers.js. --}}
+            <button type="button" data-campaign-leave class="cph-ic os-focus" aria-label="Atrás">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
         @else
             {{-- El enlace es solo para comprar la campaña: la flecha vuelve al selector de colores y tallas, nunca a la tienda. --}}
             <a href="{{ route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) }}" class="cph-ic os-focus" aria-label="Volver a elegir mis prendas">

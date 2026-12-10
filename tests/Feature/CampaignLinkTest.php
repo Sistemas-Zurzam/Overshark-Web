@@ -90,13 +90,17 @@ class CampaignLinkTest extends TestCase
         $this->get('/c/meta')->assertOk()->assertDontSee('os-mnav', false)->assertDontSee('Nuestras marcas', false);
     }
 
-    public function test_the_landing_has_no_back_arrow_but_the_checkout_keeps_it(): void
+    public function test_the_back_arrow_never_leads_to_the_store(): void
     {
         $this->setUpShop();
         $combo = $this->combo();
         CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
 
-        $this->get('/c/meta')->assertOk()->assertDontSee('Salir de mi combo', false)->assertDontSee('data-campaign-leave', false);
+        // En la landing la flecha es un botón que abre la oferta de salida (sin dirección: no lleva a la tienda).
+        $this->get('/c/meta')->assertOk()
+            ->assertSee('<button type="button" data-campaign-leave', false)
+            ->assertSee('data-campaign-back="back"', false)
+            ->assertDontSee(route('web.campaign.exit'), false);
 
         $this->addToCart();
         // Fuera de la landing la flecha y «atrás» vuelven a la landing; nada lleva a la tienda.

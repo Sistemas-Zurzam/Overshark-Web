@@ -8,6 +8,7 @@ body:has(.cp) { background: #dcd7cb; }
 .cph { font-family: Inter, system-ui, sans-serif; }
 .cph-bar { height: 56px; background: #111; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 4px; max-width: 430px; margin: 0 auto; }
 .cph-ic { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+button.cph-ic { background: none; border: 0; padding: 0; cursor: pointer; }
 .cph-logo { height: 20px; width: 120px; }
 .cph-right { min-width: 112px; display: flex; justify-content: flex-end; }
 .cph-safe { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: .6px; color: #fff; }
