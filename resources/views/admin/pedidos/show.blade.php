@@ -101,7 +101,7 @@
                         <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($order->comprobante_pago) }}" alt="Captura del pago" class="max-h-80 rounded-xl border border-slate-200">
                     </a>
                 @elseif ($order->pago_referencia)
-                    <p class="mt-2 text-emerald-700">Cobrado con tarjeta por Izipay · transacción {{ $order->pago_referencia }}</p>
+                    <p class="mt-2 text-emerald-700">Cobrado en línea por {{ $order->payment_gateway === 'mercadopago' ? 'Mercado Pago' : 'Izipay' }} · transacción {{ $order->pago_referencia }}</p>
                 @elseif ((float) $order->pago_monto > 0)
                     <p class="mt-2 text-red-600">Sin captura de pago.</p>
                 @endif

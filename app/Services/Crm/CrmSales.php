@@ -23,7 +23,11 @@ use RuntimeException;
 class CrmSales
 {
     /** Nombre del método de pago en el CRM para cada medio de la web (el resto se llama igual: Yape, Plin…). */
-    private const METHODS = ['Tarjeta de crédito o débito' => 'Tarjeta'];
+    private const METHODS = [
+        'Tarjeta de crédito o débito' => 'Tarjeta',
+        'Tarjeta · Mercado Pago' => 'Tarjeta o Yape · Mercado Pago',
+        'Mercado Pago' => 'Tarjeta o Yape · Mercado Pago',
+    ];
 
     public static function isEnabled(): bool
     {
@@ -182,7 +186,7 @@ class CrmSales
         return [[
             'method' => self::METHODS[$name] ?? $name,
             'amount' => $amount,
-            // Nº de operación: el de la transacción de Izipay o, en una captura validada a mano, el código del pedido.
+            // Nº de operación: el de la transacción de Izipay / Mercado Pago o, en una captura validada a mano, el código del pedido.
             'reference' => $order->pago_referencia ?: "Web {$order->number_zazu}",
             'paid_at' => $order->updated_at?->toDateString(),
         ]];
