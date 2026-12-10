@@ -337,6 +337,8 @@ class MercadoPagoCheckoutTest extends TestCase
             ->assertSee('mp-payment-brick')
             // Sin cuotas: el formulario solo ofrece 1 pago.
             ->assertSee('maxInstallments: 1', false)
+            // Y se oculta la etiqueta «Cuotas sin interés» que pone Mercado Pago.
+            ->assertSee('hideInterestBadge', false)
             // Preferencia del pedido para la opción "Cuenta de Mercado Pago" del Payment Brick.
             ->assertSee('pref-1');
         Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/checkout/preferences')

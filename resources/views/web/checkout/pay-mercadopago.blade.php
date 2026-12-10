@@ -137,6 +137,26 @@
             if (config.preferenceId) {
                 paymentMethods.mercadoPago = 'all';
             }
+            // Mercado Pago pone «Cuotas sin interés» en «Tarjeta de crédito» aunque la tienda cobra en 1 cuota (y las cuotas
+            // del banco sí tienen intereses). No hay opción para quitarla: se oculta cada vez que el formulario la dibuja.
+            const brickBox = document.getElementById('mp-payment-brick');
+            const hideInterestBadge = () => {
+                brickBox.querySelectorAll('span, div, p, small, label').forEach((element) => {
+                    if (element.childElementCount === 0 && /cuotas?\s+sin\s+inter[eé]s/i.test(element.textContent || '')) {
+                        // Sube hasta la «pastilla» verde: los contenedores que no tienen otro texto que la etiqueta.
+                        let badge = element;
+                        while (badge.parentElement && badge.parentElement !== brickBox
+                            && badge.parentElement.textContent.trim() === element.textContent.trim()) {
+                            badge = badge.parentElement;
+                        }
+                        if (badge.style.display !== 'none') {
+                            badge.style.display = 'none';
+                        }
+                    }
+                });
+            };
+            new MutationObserver(hideInterestBadge).observe(brickBox, { childList: true, subtree: true, characterData: true });
+
             mp.bricks().create('payment', 'mp-payment-brick', {
                 initialization: {
                     amount: config.amount,
