@@ -132,7 +132,8 @@
             const mp = new window.MercadoPago(config.publicKey, { locale: 'es-PE' });
 
             // Payment Brick: tarjetas siempre; la cuenta de Mercado Pago solo si hay preferencia del pedido.
-            const paymentMethods = { creditCard: 'all', debitCard: 'all', prepaidCard: 'all', maxInstallments: 12 };
+            // Sin cuotas: siempre 1 pago (las cuotas cobraban intereses del banco aunque Mercado Pago dijera «sin interés»).
+            const paymentMethods = { creditCard: 'all', debitCard: 'all', prepaidCard: 'all', minInstallments: 1, maxInstallments: 1 };
             if (config.preferenceId) {
                 paymentMethods.mercadoPago = 'all';
             }

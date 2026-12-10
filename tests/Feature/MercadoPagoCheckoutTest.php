@@ -335,13 +335,16 @@ class MercadoPagoCheckoutTest extends TestCase
             ->assertSee('sdk.mercadopago.com/js/v2', false)
             ->assertSee('APP_USR-public-key-123')
             ->assertSee('mp-payment-brick')
+            // Sin cuotas: el formulario solo ofrece 1 pago.
+            ->assertSee('maxInstallments: 1', false)
             // Preferencia del pedido para la opción "Cuenta de Mercado Pago" del Payment Brick.
             ->assertSee('pref-1');
         Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/checkout/preferences')
             && $request['external_reference'] === (string) $order->id);
 
         $card = [
-            'token' => 'card-token-1', 'payment_method_id' => 'visa', 'issuer_id' => '1001', 'installments' => 1,
+            // Aunque el navegador pida 6 cuotas, se cobra en 1 pago (la tienda no ofrece cuotas).
+            'token' => 'card-token-1', 'payment_method_id' => 'visa', 'issuer_id' => '1001', 'installments' => 6,
             // El importe que mande el navegador no cuenta: se cobra el del pedido.
             'transaction_amount' => 1,
             'payer' => ['email' => 'ana@example.com', 'identification' => ['type' => 'DNI', 'number' => '12345678']],
@@ -368,6 +371,7 @@ class MercadoPagoCheckoutTest extends TestCase
                 && $request['transaction_amount'] == 95.0
                 && $request['external_reference'] === (string) $order->id
                 && $request['issuer_id'] === 1001
+                && $request['installments'] === 1
                 && $request['binary_mode'] === true
                 && $request['payer']['identification'] === ['type' => 'DNI', 'number' => '12345678'];
         });

@@ -66,7 +66,11 @@
                     <h1 class="text-[28px] font-extrabold uppercase md:text-[36px]">Pedido cancelado</h1>
                     <p class="text-[15px] text-[#5f5c57]">El pedido {{ $order->displayNumber() }} se canceló{{ $order->pago_qr_expira ? ' porque el tiempo para pagar terminó' : '' }}. Si ya te cobraron, escríbenos y lo resolvemos.</p>
                     <div class="flex flex-wrap gap-3">
-                        <a href="{{ \App\Support\CampaignRemate::active() ? route('web.campaign.exit') : route('web.home') }}" class="{{ $btnPrimary }}">Volver a la tienda</a>
+                        @if ($statusCampaign = \App\Support\CampaignRemate::active())
+                            <a href="{{ route('web.campaign', $statusCampaign->slug) }}" class="{{ $btnPrimary }}">Volver a mi combo</a>
+                        @else
+                            <a href="{{ route('web.home') }}" class="{{ $btnPrimary }}">Volver a la tienda</a>
+                        @endif
                         @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Escribir por WhatsApp</a>@endif
                     </div>
                 </section>
@@ -107,7 +111,8 @@
                         asset('images/default-hero-banner.png'),
                     );
                 @endphp
-                @if ($upsell->isNotEmpty())
+                {{-- En la campaña no se ofrecen prendas de la tienda: el enlace es solo para comprar la campaña. --}}
+                @if ($upsell->isNotEmpty() && ! \App\Support\CampaignRemate::active())
                     <h2 class="mt-2 text-[24px] font-extrabold uppercase md:text-[28px]">¿Te faltó algo?</h2>
                     <p class="-mt-2 text-[15px] text-[#5f5c57]">Agrégalo a un nuevo pedido; si va a la misma dirección, te escribimos para coordinar el envío.</p>
                     <div class="grid grid-cols-2 gap-6 sm:grid-cols-3">
@@ -117,7 +122,11 @@
                     </div>
                 @endif
                 <div class="flex flex-wrap gap-3">
-                    <a href="{{ \App\Support\CampaignRemate::active() ? route('web.campaign.exit') : route('web.home') }}" class="{{ $btnPrimary }}">Seguir comprando</a>
+                    @if ($statusCampaign = \App\Support\CampaignRemate::active())
+                        <a href="{{ route('web.campaign', $statusCampaign->slug) }}" class="{{ $btnPrimary }}">Comprar otro combo</a>
+                    @else
+                        <a href="{{ route('web.home') }}" class="{{ $btnPrimary }}">Seguir comprando</a>
+                    @endif
                     @if ($whatsappUrl)<a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="{{ $btnSecondary }}">Seguir mi pedido por WhatsApp</a>@endif
                 </div>
             @else

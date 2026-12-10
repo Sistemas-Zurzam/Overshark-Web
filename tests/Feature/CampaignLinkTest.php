@@ -99,7 +99,11 @@ class CampaignLinkTest extends TestCase
         $this->get('/c/meta')->assertOk()->assertDontSee('Salir de mi combo', false)->assertDontSee('data-campaign-leave', false);
 
         $this->addToCart();
-        $this->get(route('web.checkout.personal'))->assertOk()->assertSee('Salir de mi combo', false);
+        // Fuera de la landing la flecha y «atrás» vuelven a la landing; nada lleva a la tienda.
+        $this->get(route('web.checkout.personal'))->assertOk()
+            ->assertSee('Volver a elegir mis prendas', false)
+            ->assertSee('data-campaign-back="'.route('web.campaign', 'meta').'"', false)
+            ->assertDontSee(route('web.campaign.exit'), false);
     }
 
     public function test_an_inactive_or_unknown_link_does_not_open(): void

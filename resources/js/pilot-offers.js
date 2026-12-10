@@ -31,7 +31,7 @@ document.querySelectorAll('[data-offer-form]').forEach((form) => {
 });
 
 const exitOffer = document.querySelector('[data-exit-offer]');
-// Campaña: la flecha de la cabecera y «atrás» del navegador muestran la oferta de salida; si no hay oferta, van a la tienda.
+// Campaña: «atrás» del navegador muestra la oferta de salida en la landing; nunca lleva a la tienda (ver abajo).
 const campaignLeave = document.querySelector('[data-campaign-back]')?.dataset.campaignBack || null;
 const EXIT_KEY = 'osExitOfferShown';
 
@@ -95,11 +95,16 @@ if (campaignLeave) {
         });
     });
 
-    // Botón «atrás» del navegador: se deja una entrada extra en el historial; si hay oferta, se abre; si no, va a la tienda.
+    // Botón «atrás» del navegador: se deja una entrada extra en el historial. En la landing, la primera vez abre la oferta
+    // y después retrocede de verdad (a donde vino: el anuncio); en las demás páginas vuelve a la landing. Nunca a la tienda.
     history.pushState({ osExitGuard: true }, '');
     window.addEventListener('popstate', () => {
         if (openExitOffer()) {
             history.pushState({ osExitGuard: true }, '');
+            return;
+        }
+        if (campaignLeave === 'back') {
+            history.back();
             return;
         }
         window.location.href = campaignLeave;

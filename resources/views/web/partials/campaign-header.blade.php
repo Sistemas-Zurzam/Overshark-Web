@@ -1,6 +1,6 @@
 {{-- Cabecera de la campaña (App\Support\CampaignRemate), diseño DEMO4.0: barra negra de 56 px (flecha, logo, candado o reloj del regalo)
-     más la franja roja de envíos y pagos de 33 px. Alto total 89 px. La flecha muestra la oferta de salida si hay una
-     (resources/js/pilot-offers.js); si no, va a la tienda. El reloj lo mueve resources/js/campaign.js. --}}
+     más la franja roja de envíos y pagos de 33 px. Alto total 89 px. La flecha (fuera de la landing) vuelve a la landing;
+     nada en la campaña lleva a la tienda. El reloj lo mueve resources/js/campaign.js. --}}
 @vite('resources/css/campaign.css')
 @php
     $giftLeft = \App\Support\CampaignRemate::giftSecondsLeft();
@@ -8,15 +8,12 @@
 @endphp
 <div class="cph" data-cp-header data-gift-left="{{ $giftOn ? $giftLeft : 0 }}" data-gift-locked="{{ $giftOn && \App\Support\CampaignRemate::giftLocked() ? 1 : 0 }}" data-gift-seconds="{{ \App\Support\CampaignRemate::GIFT_SECONDS }}">
     <div class="cph-bar">
-        @php
-            // En el carrito la flecha vuelve al combo; en el combo muestra la oferta de salida y después va a la tienda.
-            $backOnCart = request()->routeIs('web.cart.index');
-        @endphp
         @if (request()->routeIs('web.campaign'))
             {{-- En la landing (elegir colores y tallas) no hay flecha: un hueco del mismo ancho mantiene el logo centrado. --}}
             <span class="cph-ic" aria-hidden="true"></span>
         @else
-            <a href="{{ $backOnCart ? route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) : route('web.campaign.exit') }}" @unless ($backOnCart) data-campaign-leave @endunless class="cph-ic os-focus" aria-label="{{ $backOnCart ? 'Volver a mi combo' : 'Salir de mi combo' }}">
+            {{-- El enlace es solo para comprar la campaña: la flecha vuelve al selector de colores y tallas, nunca a la tienda. --}}
+            <a href="{{ route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) }}" class="cph-ic os-focus" aria-label="Volver a elegir mis prendas">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
             </a>
         @endif

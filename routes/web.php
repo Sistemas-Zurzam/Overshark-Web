@@ -1006,10 +1006,13 @@ Route::post('/checkout/pedido/{order}/mercadopago', function (Request $request, 
         'device_id' => ['nullable', 'string', 'max:255'],
     ]);
 
-    // Yape se cobra como débito: siempre medio "yape", una cuota y sin banco emisor.
+    // La tienda no ofrece cuotas: todo se cobra en 1 pago, aunque el navegador mande otra cantidad.
+    $form['installments'] = 1;
+
+    // Yape se cobra como débito: siempre medio "yape" y sin banco emisor.
     $yape = ($form['method'] ?? null) === 'yape';
     if ($yape) {
-        $form = array_merge($form, ['payment_method_id' => 'yape', 'installments' => 1, 'issuer_id' => null]);
+        $form = array_merge($form, ['payment_method_id' => 'yape', 'issuer_id' => null]);
     }
 
     $charge = $mercadoPago->chargeCard($order, $form, $form['device_id'] ?? null);

@@ -497,13 +497,13 @@
             @include('web.partials.pilot-exit-offer', ['offer' => $exitOffer, 'exitHref' => null])
         @endif
     @endif
-    {{-- En la campaña, «atrás» del navegador va a la tienda sin oferta (resources/js/pilot-offers.js). --}}
+    {{-- En la campaña, «atrás» del navegador nunca lleva a la tienda (resources/js/pilot-offers.js): en la landing muestra la
+         oferta de salida y después retrocede de verdad (a Meta, de donde vino); en las demás páginas vuelve a la landing. --}}
     @if ($campaignBar)
         @php
-            // En el carrito de la campaña, «atrás» vuelve al combo y no muestra la oferta de salida.
-            $campaignCart = request()->routeIs('web.cart.index');
+            $onLanding = request()->routeIs('web.campaign');
         @endphp
-        <span data-campaign-back="{{ $campaignCart ? route('web.campaign', ['slug' => $campaignBar->slug]) : route('web.campaign.exit') }}" @if ($campaignCart) data-campaign-offer="0" @endif hidden></span>
+        <span data-campaign-back="{{ $onLanding ? 'back' : route('web.campaign', ['slug' => $campaignBar->slug]) }}" @unless ($onLanding) data-campaign-offer="0" @endunless hidden></span>
     @endif
 
     {{-- Una página puede traer su propio footer (p. ej. la home de Overshark Girls). --}}
