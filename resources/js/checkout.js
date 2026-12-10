@@ -217,23 +217,37 @@ if (details) {
         const { results = [] } = await new Geocoder().geocode({ location: point, region: 'PE' });
         const parts = results[0]?.address_components ?? [];
         if (!parts.length) return;
-        const pick = (...types) => parts.find((c) => types.some((type) => c.types.includes(type)))?.long_name ?? '';
-        const norm = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^provincia de |^departamento de /, '').trim();
-        const match = (list, name) => {
-            if (!name) return null;
-            return list.find((item) => norm(item.name) === norm(name))
-                ?? list.find((item) => norm(name).includes(norm(item.name)) || norm(item.name).includes(norm(name)));
+        // Nombres de cada tipo en todos los resultados, en el orden de tipos pedido (no en el orden en que vienen):
+        // en Lima, «locality» suele ser «Lima» y el distrito real viene como «administrative_area_level_3» o «sublocality».
+        const names = (...types) => types.flatMap((type) => results.flatMap((result) => (result.address_components ?? [])
+            .filter((c) => c.types.includes(type)).map((c) => c.long_name)));
+        const pick = (...types) => names(...types)[0] ?? '';
+        const norm = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+            .replace(/^(provincia|departamento|distrito|municipalidad (metropolitana|provincial|distrital)) de /, '').trim();
+        // Primero un nombre idéntico en cualquiera de los candidatos; solo si no hay, uno que lo contenga.
+        const match = (list, candidates) => {
+            const wanted = candidates.filter(Boolean).map(norm);
+            for (const name of wanted) {
+                const exact = list.find((item) => norm(item.name) === name);
+                if (exact) return exact;
+            }
+            for (const name of wanted) {
+                const near = list.find((item) => name.includes(norm(item.name)) || norm(item.name).includes(name));
+                if (near) return near;
+            }
+            return null;
         };
 
-        const dep = match(ubigeo, pick('administrative_area_level_1'));
+        const dep = match(ubigeo, names('administrative_area_level_1'));
         if (dep) {
             departamento.value = String(dep.id);
             fillProvinces();
-            const prov = match(dep.provincias, pick('administrative_area_level_2', 'locality'));
+            const prov = match(dep.provincias, names('administrative_area_level_2', 'locality'));
             if (prov) {
                 provincia.value = String(prov.id);
                 fillDistricts();
-                const dist = match(prov.distritos, pick('locality', 'sublocality', 'administrative_area_level_3'));
+                // El distrito más específico primero; «Lima» (locality) solo si no hay otro (Cercado de Lima).
+                const dist = match(prov.distritos, names('administrative_area_level_3', 'sublocality_level_1', 'sublocality', 'neighborhood', 'locality'));
                 if (dist) distrito.value = String(dist.id);
             }
         }
@@ -241,8 +255,12 @@ if (details) {
         const street = [pick('route'), pick('street_number')].filter(Boolean).join(' ');
         if (street && !addressInput.value.trim()) addressInput.value = street;
 
-        [departamento, provincia, distrito, addressInput].forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));
-        setCoverageStatus('Revisa que tu departamento, provincia, distrito y dirección estén bien.');
+        // Sin disparar «change» en departamento ni provincia: eso volvía a llenar las listas y borraba lo elegido (el
+        // distrito quedaba desactivado y no se enviaba: «Elige tu distrito»). Se actualiza lo que depende de ellos aquí.
+        // «change» (no «input»): escribir en la dirección borra el punto del mapa, y aquí el punto es el de la ubicación.
+        syncDelivery();
+        [distrito, addressInput].forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));
+        setCoverageStatus('Revisa que tu distrito y dirección estén bien.');
     };
 
     locateButton.addEventListener('click', () => {
@@ -383,7 +401,9 @@ if (details) {
 
     departamento.addEventListener('change', () => { clearDeliveryPoint(); fillProvinces(); fillDistricts(); syncDelivery(); loadAgencies(); });
     provincia.addEventListener('change', () => { clearDeliveryPoint(); fillDistricts(); loadAgencies(); });
-    distrito.addEventListener('change', () => { clearDeliveryPoint(); loadAgencies(); });
+    // Corregir el distrito no borra el punto del mapa: el punto es la ubicación exacta (antes obligaba a volver a marcarlo,
+    // y «Usar mi ubicación» volvía a poner el distrito equivocado).
+    distrito.addEventListener('change', () => { loadAgencies(); });
     addressInput.addEventListener('input', () => {
         if (homeRadio.checked) clearDeliveryPoint();
     });

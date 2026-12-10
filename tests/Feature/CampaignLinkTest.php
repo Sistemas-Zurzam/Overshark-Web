@@ -260,21 +260,27 @@ class CampaignLinkTest extends TestCase
         $combo = $this->combo();
         $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
 
-        // Sin medidas propias la guía sale con las medidas por defecto (S a XL).
-        $this->get('/c/meta')->assertOk()->assertSee('data-cp-guide-open', false)->assertSee('data-cp-guide-size="XL"', false);
+        // Sin medidas propias la guía sale con la tabla por defecto (S a XL, con cuello y abertura).
+        $this->get('/c/meta')->assertOk()->assertSee('data-cp-guide-open', false)->assertSee('data-cp-guide-size="XL"', false)
+            ->assertSee('CUELLO')->assertSee('ABERTURA');
+        $this->assertSame(['largo' => 62.0, 'ancho' => 48.0, 'manga' => 16.0, 'cuello' => 23.0, 'abertura' => 16.0], $link->sizeChart()['S']);
+
+        // Medidas guardadas con los campos antiguos (hombros): no forman una talla completa y vuelve la tabla por defecto.
+        $link->update(['medidas' => ['M' => ['largo' => 70, 'ancho' => 52, 'manga' => 21, 'hombros' => 46]]]);
+        $this->assertSame(CampaignLink::DEFAULT_MEDIDAS['M']['cuello'], (int) $link->refresh()->sizeChart()['M']['cuello']);
 
         $this->admin()->patch(route('admin.campanas.medidas', $link), ['medidas' => [
-            'M' => ['largo' => '70', 'ancho' => '52', 'manga' => '21', 'hombros' => '46.5'],
-            'L' => ['largo' => '72', 'ancho' => '', 'manga' => '', 'hombros' => ''],
+            'M' => ['largo' => '64', 'ancho' => '52', 'manga' => '17', 'cuello' => '24.5', 'abertura' => '17'],
+            'L' => ['largo' => '66', 'ancho' => '', 'manga' => '', 'cuello' => '', 'abertura' => ''],
         ]])->assertSessionHasNoErrors()->assertSessionHas('status');
 
-        // Solo sale la talla con sus cuatro medidas.
-        $this->assertSame(['M' => ['largo' => 70.0, 'ancho' => 52.0, 'manga' => 21.0, 'hombros' => 46.5]], $link->refresh()->sizeChart());
+        // Solo sale la talla con todas sus medidas.
+        $this->assertSame(['M' => ['largo' => 64.0, 'ancho' => 52.0, 'manga' => 17.0, 'cuello' => 24.5, 'abertura' => 17.0]], $link->refresh()->sizeChart());
         $this->get('/c/meta')->assertOk()
             ->assertSee('data-cp-guide-open', false)
             ->assertSee('data-cp-guide-size="M"', false)
             ->assertDontSee('data-cp-guide-size="L"', false)
-            ->assertSee('46.5');
+            ->assertSee('24.5');
     }
 
     public function test_the_rating_row_shows_only_when_the_panel_fills_it(): void

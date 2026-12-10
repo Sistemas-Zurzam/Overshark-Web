@@ -95,7 +95,7 @@ class CampaignLinkController extends Controller
         return back()->with('status', $items === [] ? 'Remate quitado de este enlace.' : 'Remate del enlace guardado.');
     }
 
-    /** Guía de tallas de la landing: medidas en cm por talla. Una talla sin sus cuatro medidas no sale. */
+    /** Guía de tallas de la landing: medidas en cm por talla. Una talla sin todas sus medidas no sale. */
     public function medidas(Request $request, CampaignLink $link): RedirectResponse
     {
         $rules = ['medidas' => ['array']];

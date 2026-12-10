@@ -28,32 +28,40 @@ class CampaignLink extends Model
     /** Tallas de la guía, en el orden de la tabla. */
     public const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 
-    /** Medidas que se miden en la guía de tallas, en cm. */
-    public const MEASURES = ['largo' => 'Largo', 'ancho' => 'Ancho', 'manga' => 'Manga', 'hombros' => 'Hombros'];
+    /** Medidas de la tabla de tallas de Overshark, en cm (en este orden). «Manga» es el largo de la manga. */
+    public const MEASURES = ['largo' => 'Largo', 'ancho' => 'Ancho', 'manga' => 'Manga', 'cuello' => 'Cuello', 'abertura' => 'Abertura'];
 
-    /** Medidas por defecto del polo waffle (las de DEMO4.0), en cm: se usan mientras el enlace no tenga las suyas. */
+    /** Medidas por defecto (tabla de medidas del polo de Overshark), en cm: se usan mientras el enlace no tenga las suyas. */
     public const DEFAULT_MEDIDAS = [
-        'S' => ['largo' => 68, 'ancho' => 50, 'manga' => 20, 'hombros' => 44],
-        'M' => ['largo' => 70, 'ancho' => 52, 'manga' => 21, 'hombros' => 46],
-        'L' => ['largo' => 72, 'ancho' => 54, 'manga' => 22, 'hombros' => 48],
-        'XL' => ['largo' => 74, 'ancho' => 56, 'manga' => 23, 'hombros' => 50],
+        'S' => ['largo' => 62, 'ancho' => 48, 'manga' => 16, 'cuello' => 23, 'abertura' => 16],
+        'M' => ['largo' => 64, 'ancho' => 52, 'manga' => 17, 'cuello' => 24, 'abertura' => 17],
+        'L' => ['largo' => 66, 'ancho' => 54, 'manga' => 18, 'cuello' => 25, 'abertura' => 18],
+        'XL' => ['largo' => 68, 'ancho' => 56, 'manga' => 19, 'cuello' => 26, 'abertura' => 19],
     ];
 
-    /** Medidas del enlace o, si no tiene ninguna, las por defecto. */
+    /**
+     * Medidas del enlace o, si no tiene ninguna talla completa (o se guardaron con los campos antiguos, como
+     * «hombros»), las por defecto.
+     */
     public function medidasOrDefault(): array
     {
-        return empty($this->medidas) ? self::DEFAULT_MEDIDAS : $this->medidas;
+        return self::completeRows($this->medidas ?? []) === [] ? self::DEFAULT_MEDIDAS : $this->medidas;
     }
 
     /**
-     * Las tallas con sus cuatro medidas completas (las incompletas no salen en la guía).
+     * Las tallas con todas sus medidas completas (las incompletas no salen en la guía).
      *
      * @return array<string, array<string, float>>
      */
     public function sizeChart(): array
     {
+        return self::completeRows($this->medidasOrDefault());
+    }
+
+    /** @return array<string, array<string, float>> */
+    private static function completeRows(array $medidas): array
+    {
         $chart = [];
-        $medidas = $this->medidasOrDefault();
         foreach (self::SIZES as $size) {
             $row = $medidas[$size] ?? [];
             $values = [];

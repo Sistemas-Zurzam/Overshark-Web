@@ -145,7 +145,7 @@
                     </details>
                     <details class="basis-full border-t border-admin-border pt-3">
                         <summary class="cursor-pointer text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Guía de tallas de la landing ({{ count($link->sizeChart()) }} tallas)</summary>
-                        <p class="mt-2 text-xs text-admin-text-secondary">Medidas de la prenda en cm. Vienen con las medidas de ejemplo del polo waffle: reemplázalas por las reales. Solo salen las tallas con las cuatro medidas; si borras todas, vuelven las de ejemplo.</p>
+                        <p class="mt-2 text-xs text-admin-text-secondary">Medidas de la prenda en cm. Vienen con la tabla de medidas del polo Overshark (Manga = largo de manga). Solo salen las tallas con todas sus medidas; si borras todas, vuelve la tabla por defecto.</p>
                         <form action="{{ route('admin.campanas.medidas', $link) }}" method="POST" class="mt-3 overflow-x-auto">
                             @csrf @method('PATCH')
                             <table class="w-full min-w-120 text-sm">

@@ -98,8 +98,8 @@ button.cph-ic { background: none; border: 0; padding: 0; cursor: pointer; }
 .cp-legend i { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: #c8141b; color: #fff; font-size: 11px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; }
 .cp-legend b { margin-left: auto; }
 .cp-gt { display: flex; flex-direction: column; gap: 6px; }
-.cp-gt-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; text-align: center; }
-.cp-gt-head { font-size: 10px; font-weight: 800; letter-spacing: .6px; color: #5e5a52; }
+.cp-gt-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; text-align: center; }
+.cp-gt-head { font-size: 9px; font-weight: 800; letter-spacing: .3px; color: #5e5a52; }
 button.cp-gt-row { height: 44px; padding: 0; border: 1px solid #141414; background: #fff; color: #141414; font-size: 13px; font-weight: 600; cursor: pointer; }
 button.cp-gt-row b { font-weight: 800; }
 button.cp-gt-row[aria-checked='true'] { background: #141414; color: #fff; }
