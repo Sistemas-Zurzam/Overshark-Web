@@ -263,7 +263,7 @@
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
                             Usar mi ubicación
                         </button>
-                        <p class="ckf-note" data-delivery-coverage-status aria-live="polite">Con un toque llenamos tu ubicación. También puedes mover el pin a tu dirección exacta.</p>
+                        <p class="ckf-note" data-delivery-coverage-status aria-live="polite">Opcional: con un toque llenamos tu ubicación. ¿Lo recibes en otro lugar? Escribe la dirección y referencia arriba.</p>
                         <div class="ckf-map" data-delivery-map aria-label="Mapa: mueve el pin a tu dirección exacta"></div>
                         <button type="button" class="ckf-blk" data-delivery-switch-agency hidden>Cambiar a agencia Shalom</button>
                         <input type="hidden" name="delivery_lat" value="{{ $value('delivery_lat') }}" data-delivery-lat>

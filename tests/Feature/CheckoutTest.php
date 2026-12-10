@@ -107,6 +107,13 @@ class CheckoutTest extends TestCase
         $this->post(route('web.checkout.personal.store'), $this->customer(['distrito_id' => $this->wanchaq->id, 'delivery_lat' => -13.5226, 'delivery_lng' => -71.9673]))
             ->assertSessionHasErrors('delivery');
 
+        // Sin punto en el mapa (dirección escrita a mano): vale en Lima, no fuera de Lima y Callao.
+        $this->post(route('web.checkout.personal.store'), $this->customer(['distrito_id' => $this->wanchaq->id, 'delivery_lat' => null, 'delivery_lng' => null]))
+            ->assertSessionHasErrors(['delivery' => 'El delivery a domicilio es solo para Lima y Callao. Elige recojo en agencia Shalom o en almacén.']);
+        $this->post(route('web.checkout.personal.store'), $this->customer(['delivery_lat' => null, 'delivery_lng' => null, 'reference' => 'Casa de mi mamá, puerta verde']))
+            ->assertSessionHasNoErrors()->assertRedirect(route('web.checkout.payment'));
+        $this->assertSame('Casa de mi mamá, puerta verde', session('checkout.customer.reference'));
+
         // La agencia debe ser una agencia Shalom de la lista.
         $this->post(route('web.checkout.personal.store'), $this->customer(['distrito_id' => $this->wanchaq->id, 'delivery' => 'agencia', 'agency' => 'Mi casa']))
             ->assertSessionHasErrors(['agency' => 'Elige una agencia Shalom de la lista.']);

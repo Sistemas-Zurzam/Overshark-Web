@@ -158,7 +158,7 @@
                     <div class="flex flex-wrap items-center gap-3">
                         <button type="button" class="os-focus border-[1.5px] border-[#171515] bg-white px-4 py-2 text-[12px] font-extrabold uppercase" data-delivery-locate>Usar mi ubicación</button>
                         <button type="button" class="os-focus bg-[#171515] px-4 py-2 text-[12px] font-extrabold uppercase text-white" data-delivery-switch-agency hidden>Cambiar a agencia Shalom</button>
-                        <p class="text-[13px] font-bold text-[#5f5c57]" data-delivery-coverage-status aria-live="polite">Marca tu dirección en el mapa.</p>
+                        <p class="text-[13px] font-bold text-[#5f5c57]" data-delivery-coverage-status aria-live="polite">Opcional: marca tu dirección en el mapa. Si no, basta con la dirección escrita.</p>
                     </div>
                     <input type="hidden" name="delivery_lat" value="{{ $value('delivery_lat') }}" data-delivery-lat>
                     <input type="hidden" name="delivery_lng" value="{{ $value('delivery_lng') }}" data-delivery-lng>

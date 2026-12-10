@@ -685,8 +685,9 @@ Route::post('/checkout/datos-personales', function (Request $request) use ($plac
         'address' => ['exclude_unless:delivery,domicilio', 'required', 'string', 'max:255'],
         'reference' => ['exclude_unless:delivery,domicilio', 'nullable', 'string', 'max:255'],
         'delivery' => ['required', 'in:domicilio,agencia,almacen'],
-        'delivery_lat' => ['exclude_unless:delivery,domicilio', 'required', 'numeric', 'between:-90,90'],
-        'delivery_lng' => ['exclude_unless:delivery,domicilio', 'required', 'numeric', 'between:-180,180'],
+        // El punto del mapa es opcional: quien recibe en otra dirección puede escribirla a mano.
+        'delivery_lat' => ['exclude_unless:delivery,domicilio', 'nullable', 'required_with:delivery_lng', 'numeric', 'between:-90,90'],
+        'delivery_lng' => ['exclude_unless:delivery,domicilio', 'nullable', 'required_with:delivery_lat', 'numeric', 'between:-180,180'],
         // Id de la agencia Shalom elegida (tabla courier).
         'agency' => ['exclude_unless:delivery,agencia', 'required', 'integer', 'exists:courier,id'],
         'invoice' => ['required', 'in:boleta,factura'],
@@ -713,8 +714,18 @@ Route::post('/checkout/datos-personales', function (Request $request) use ($plac
         'razon_social.required_if' => 'Para factura necesitamos la razón social.',
     ]);
 
-    if ($validated['delivery'] === 'domicilio' && ! \App\Support\DeliveryCoverage::contains((float) $validated['delivery_lat'], (float) $validated['delivery_lng'])) {
-        return back()->withInput()->withErrors(['delivery' => 'La dirección marcada está fuera de la cobertura de delivery. Elige recojo en agencia Shalom o en almacén.']);
+    if ($validated['delivery'] === 'domicilio') {
+        $hasPoint = filled($validated['delivery_lat'] ?? null) && filled($validated['delivery_lng'] ?? null);
+        // Con punto en el mapa: debe estar dentro de la cobertura. Sin punto (dirección escrita a mano): el distrito
+        // debe ser de Lima o Callao; el equipo confirma la dirección por WhatsApp.
+        if ($hasPoint && ! \App\Support\DeliveryCoverage::contains((float) $validated['delivery_lat'], (float) $validated['delivery_lng'])) {
+            return back()->withInput()->withErrors(['delivery' => 'La dirección marcada está fuera de la cobertura de delivery. Elige recojo en agencia Shalom o en almacén.']);
+        }
+        $province = DB::table('distritos')->join('provincias', 'provincias.id', '=', 'distritos.provincia_id')
+            ->where('distritos.id', $validated['distrito_id'])->value('provincias.name');
+        if (! $hasPoint && ! in_array(mb_strtoupper(trim((string) $province)), ['LIMA', 'CALLAO'], true)) {
+            return back()->withInput()->withErrors(['delivery' => 'El delivery a domicilio es solo para Lima y Callao. Elige recojo en agencia Shalom o en almacén.']);
+        }
     }
 
     // Se guarda el id (para volver a marcarla) y "Agencia — dirección" (para el pedido y el despacho).

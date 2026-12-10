@@ -108,7 +108,7 @@ if (details) {
     const clearDeliveryPoint = () => {
         deliveryLat.value = '';
         deliveryLng.value = '';
-        setCoverageStatus('Vuelve a marcar tu dirección exacta en el mapa.');
+        setCoverageStatus('Opcional: marca tu dirección en el mapa. Si no, basta con la dirección escrita.');
     };
     const initCoverageMap = () => {
         if (coverageMap || !coverageMapElement) return Promise.resolve();
@@ -421,12 +421,8 @@ if (details) {
 
     details.addEventListener('submit', (event) => {
         if (!homeRadio.checked) return;
-        if (!deliveryLat.value || !deliveryLng.value) {
-            event.preventDefault();
-            setCoverageStatus('Marca el punto exacto de tu dirección en el mapa para continuar.', false);
-            coveragePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return;
-        }
+        // El punto del mapa es opcional: sin él vale la dirección escrita (el equipo la confirma por WhatsApp).
+        if (!deliveryLat.value || !deliveryLng.value) return;
         if (!isCovered(Number(deliveryLat.value), Number(deliveryLng.value))) {
             event.preventDefault();
             setCoverageStatus('La dirección está fuera de cobertura. Elige agencia Shalom o recojo en almacén.', false, true);
