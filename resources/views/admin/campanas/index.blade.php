@@ -52,7 +52,7 @@
                 <h2 class="text-lg font-black uppercase text-admin-text">Enlaces ({{ $links->count() }})</h2>
             </div>
             @forelse ($links as $link)
-                <div class="flex flex-col gap-3 border-b border-admin-border px-5 py-4 last:border-b-0 lg:flex-row lg:items-center lg:justify-between lg:px-6">
+                <div class="flex flex-col gap-3 border-b border-admin-border px-5 py-4 last:border-b-0 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-6">
                     <div class="min-w-0">
                         <p class="text-sm font-black text-admin-text">{{ $link->name }}
                             <span class="ml-2 text-xs font-extrabold uppercase {{ $link->active ? 'text-emerald-700' : 'text-admin-text-secondary' }}">{{ $link->active ? 'Activo' : 'Desactivado' }}</span>
@@ -73,6 +73,48 @@
                             <button type="submit" class="border border-red-200 px-4 py-2.5 text-xs font-extrabold uppercase tracking-[1px] text-red-700">Eliminar</button>
                         </form>
                     </div>
+                    {{-- Embudo (App\Support\CampaignStats): personas distintas (un navegador = una persona) en cada paso. --}}
+                    @php
+                        $linkStats = $stats[$link->id] ?? null;
+                        $top = max(1, (int) ($linkStats['steps']['visita'] ?? 0));
+                    @endphp
+                    @if ($linkStats)
+                        <section class="basis-full border-t border-admin-border pt-3" aria-label="Embudo de {{ $link->name }}">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <p class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Embudo de la campaña</p>
+                                <p class="text-xs text-admin-text-secondary">
+                                    {{ $linkStats['since'] ? 'Desde el '.\Illuminate\Support\Carbon::parse($linkStats['since'])->format('d/m/Y') : 'Aún sin visitas medidas' }}
+                                    · Ventas confirmadas: <b class="text-admin-text">{{ $money($linkStats['sales']) }}</b>
+                                    ({{ $linkStats['confirmed'] }} de {{ $linkStats['orders'] }} {{ $linkStats['orders'] === 1 ? 'pedido' : 'pedidos' }})
+                                </p>
+                            </div>
+                            <ol class="mt-3 flex flex-col gap-1.5">
+                                @php $previous = null; @endphp
+                                @foreach (\App\Support\CampaignStats::STEPS as $step => $stepLabel)
+                                    @php
+                                        $people = (int) $linkStats['steps'][$step];
+                                        $width = $people > 0 ? max(2, round($people / $top * 100)) : 0;
+                                        $rate = $previous ? round($people / $previous * 100) : null;
+                                        $previous = $people;
+                                    @endphp
+                                    <li class="grid grid-cols-[minmax(0,210px)_1fr_auto] items-center gap-3 text-sm">
+                                        <span class="truncate text-admin-text">{{ $loop->iteration }}. {{ $stepLabel }}</span>
+                                        <span class="h-3 bg-admin-border" aria-hidden="true"><span class="block h-3 bg-admin-accent" style="width: {{ $width }}%"></span></span>
+                                        <span class="w-36 text-right tabular-nums text-admin-text">
+                                            <b>{{ $people }}</b> {{ $people === 1 ? 'persona' : 'personas' }}
+                                            @if ($rate !== null)<span class="text-xs text-admin-text-secondary">· {{ $rate }}%</span>@endif
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                            <p class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-admin-text-secondary">
+                                @foreach (\App\Support\CampaignStats::EXTRAS as $extra => $extraLabel)
+                                    <span>{{ $extraLabel }}: <b class="text-admin-text">{{ $linkStats['extras'][$extra] }}</b></span>
+                                @endforeach
+                            </p>
+                            <p class="mt-1 text-xs text-admin-text-secondary">Personas distintas (un navegador = una persona). El % es cuántos pasaron del paso anterior. «Tocó Pagar» = pedido creado; «Pedido confirmado» incluye pagados, separos pagados y contraentrega.</p>
+                        </section>
+                    @endif
                     <details class="basis-full border-t border-admin-border pt-3">
                         <summary class="cursor-pointer text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Editar enlace y textos de la landing</summary>
                         <form action="{{ route('admin.campanas.update', $link) }}" method="POST" class="mt-3 grid gap-3 sm:grid-cols-2">

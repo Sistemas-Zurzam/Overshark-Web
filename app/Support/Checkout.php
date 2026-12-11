@@ -464,6 +464,8 @@ class Checkout
                 'cliente_id' => $client->id,
                 // Cuenta del comprador que inició sesión (la pone el servidor); nula en pedidos de invitados.
                 'customer_account_id' => $accountId,
+                // Enlace de campaña del que vino el pedido (embudo en Admin → Enlaces de campaña).
+                'campaign_link_id' => CampaignRemate::active()?->id,
                 'cliente_name' => trim($customer['nombres'].' '.$customer['apellidos']),
                 'cliente_cel' => $customer['phone'],
                 'email' => $customer['email'] ?? null,
@@ -479,6 +481,9 @@ class Checkout
                 'distrito_id' => $customer['distrito_id'] ?? null,
                 'direccion' => $customer['address'] ?? null,
                 'referencia' => $customer['reference'] ?? null,
+                // Punto marcado en el mapa (solo delivery a domicilio; opcional): va al CRM como coordenadas.
+                'delivery_lat' => $customer['delivery'] === 'domicilio' && filled($customer['delivery_lat'] ?? null) ? round((float) $customer['delivery_lat'], 7) : null,
+                'delivery_lng' => $customer['delivery'] === 'domicilio' && filled($customer['delivery_lng'] ?? null) ? round((float) $customer['delivery_lng'], 7) : null,
                 'tipo_comprobante' => $customer['invoice'],
                 'ruc' => $customer['ruc'] ?? null,
                 'razon_social' => $customer['razon_social'] ?? null,

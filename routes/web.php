@@ -87,6 +87,7 @@ Route::get('/c/{slug}', function (Request $request, string $slug) {
     $link->increment('clicks');
     // La campaña tiene su propio carrito: el de la tienda se guarda y vuelve al salir (App\Support\CampaignRemate).
     \App\Support\CampaignRemate::enter($link);
+    \App\Support\CampaignStats::track('visita', $link);
     $combo = $link->combo;
     $isBravos = mb_strtoupper(trim((string) $combo->brand)) === 'BRAVOS';
 
@@ -109,6 +110,7 @@ Route::post('/c/regalo', function (Request $request) {
     $size = (string) $request->input('talla', '');
     \App\Support\CampaignRemate::giftSize(in_array($size, $offer['sizes'], true) ? $size : (string) $offer['size']);
     \App\Support\CampaignRemate::applyGift();
+    \App\Support\CampaignStats::track('regalo');
 
     return response()->json(['ok' => true, 'seconds' => \App\Support\CampaignRemate::giftSecondsLeft(), 'size' => \App\Support\CampaignRemate::giftSize()]);
 })->name('web.campaign.gift');
@@ -116,6 +118,10 @@ Route::post('/c/regalo', function (Request $request) {
 // Remate de la campaña (página de datos): reemplaza sus líneas del carrito con lo que eligió la clienta.
 Route::post('/c/remate', function (Request $request) {
     $error = \App\Support\CampaignRemate::apply((array) $request->input('items', []));
+    // Cuenta en el embudo solo si quedó algo del remate en el carrito.
+    if (! $error && collect(session('cart.items', []))->keys()->contains(fn ($key) => str_starts_with((string) $key, 'remate-campaign-'))) {
+        \App\Support\CampaignStats::track('remate');
+    }
 
     return $error
         ? back()->withErrors(['remate' => $error])
@@ -175,6 +181,8 @@ Route::post('/combos/{combo}/carrito', function (Request $request, Combo $combo,
     }
 
     session(['cart.items' => $items]);
+    // Embudo de la campaña: eligió sus prendas (solo cuenta si llegó desde un enlace de campaña).
+    \App\Support\CampaignStats::track('combo');
 
     // Campaña: si aceptó el regalo, la talla que eligió en la landing se queda con él.
     if (\App\Support\CampaignRemate::giftActive()) {
@@ -320,6 +328,9 @@ Route::post('/carrito/pack', function (Request $request) {
     $validated = $request->validate(['talla' => ['required', 'string', 'max:10']]);
 
     $error = \App\Support\PackOffers::add($validated['talla']);
+    if (! $error) {
+        \App\Support\CampaignStats::track('pack');
+    }
 
     return $error
         ? back()->withErrors(['pack' => $error])
@@ -576,6 +587,7 @@ $placeOrder = function (Request $request) {
                 return redirect()->route('web.checkout.payment')->withErrors(['method' => 'No pudimos iniciar el pago con Mercado Pago. Revisa la configuración e inténtalo de nuevo.']);
             }
             session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
+            \App\Support\CampaignStats::track('pedido', null, $order->id);
             \App\Support\CampaignRemate::finishGift();
             session()->push('checkout.orders', $order->id);
             return redirect()->away($preferenceUrl);
@@ -590,6 +602,8 @@ $placeOrder = function (Request $request) {
 
     session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
     // El regalo de la campaña ya va en este pedido: se da por usado.
+    // Embudo de la campaña: tocó «Pagar» y se creó el pedido.
+    \App\Support\CampaignStats::track('pedido', null, $order->id);
     \App\Support\CampaignRemate::finishGift();
     session()->push('checkout.orders', $order->id);
 
@@ -630,6 +644,7 @@ Route::get('/checkout/datos-personales', function () {
     $campaignPay = [];
     $inCampaign = \App\Support\CampaignRemate::active() !== null;
     if ($inCampaign) {
+        \App\Support\CampaignStats::track('datos');
         if (! session('checkout.token')) {
             session(['checkout.token' => Str::random(40)]);
         }

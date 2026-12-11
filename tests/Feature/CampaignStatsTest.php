@@ -1,0 +1,90 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\AuthenticateJwt;
+use App\Models\Admin\Combo;
+use App\Models\Admin\Order;
+use App\Models\Admin\StatusOrder;
+use App\Models\CampaignLink;
+use App\Models\User;
+use App\Support\CampaignStats;
+use App\Support\Checkout;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\PlacesWebOrders;
+use Tests\TestCase;
+
+/** Embudo de los enlaces de campaña: personas distintas por paso, pedidos del enlace y ventas confirmadas. */
+class CampaignStatsTest extends TestCase
+{
+    use PlacesWebOrders;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    private function admin(): static
+    {
+        return $this->withoutMiddleware(AuthenticateJwt::class)->actingAs(User::factory()->create());
+    }
+
+    public function test_each_step_counts_people_once_and_the_order_keeps_its_campaign_link(): void
+    {
+        $this->setUpShop();
+        $combo = Combo::query()->create(['name' => '5 clásicos', 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+        $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+
+        // Primera visita: se le da una cookie anónima; con ella, volver a entrar no cuenta otra persona.
+        $first = $this->get('/c/meta')->assertOk();
+        $visitor = $first->getCookie(CampaignStats::COOKIE)->getValue();
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $visitor);
+        $this->withCookie(CampaignStats::COOKIE, $visitor)->get('/c/meta')->assertOk();
+
+        $this->addToCart();
+        $page = $this->withCookie(CampaignStats::COOKIE, $visitor)->get(route('web.checkout.personal'))->assertOk();
+        $this->withCookie(CampaignStats::COOKIE, $visitor)->post(route('web.checkout.personal.store'), array_merge($this->customerData(), [
+            'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1,
+            'expected_total' => number_format($page->viewData('total'), 2, '.', ''),
+        ]))->assertSessionHasNoErrors();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame($link->id, (int) $order->campaign_link_id);
+        $this->assertSame(['datos', 'pedido', 'visita'], DB::table('campaign_events')->where('visitor', $visitor)->orderBy('step')->pluck('step')->all());
+        $this->assertSame($order->id, (int) DB::table('campaign_events')->where('step', 'pedido')->value('order_id'));
+
+        // Otra persona (otro navegador) solo entra.
+        $this->withCookie(CampaignStats::COOKIE, str_repeat('b', 32))->get('/c/meta')->assertOk();
+
+        $stats = CampaignStats::forLinks(collect([$link]))[$link->id];
+        $this->assertSame(2, $stats['steps']['visita']);
+        $this->assertSame(1, $stats['steps']['datos']);
+        $this->assertSame(1, $stats['steps']['pedido']);
+        // Pedido con tarjeta aún sin pagar: no es venta confirmada.
+        $this->assertSame(0, $stats['steps']['confirmado']);
+        $this->assertSame(1, $stats['orders']);
+
+        $order->update(['status_order_id' => StatusOrder::query()->firstOrCreate(['name' => Checkout::STATUS_PAID])->id]);
+        $stats = CampaignStats::forLinks(collect([$link]))[$link->id];
+        $this->assertSame(1, $stats['steps']['confirmado']);
+        $this->assertSame((float) $order->precio_total, $stats['sales']);
+
+        $this->admin()->get(route('admin.campanas.index'))->assertOk()
+            ->assertSee('Embudo de la campaña')
+            ->assertSee('Entró a la landing')
+            ->assertSee('Pedido confirmado')
+            ->assertSee('50%');
+    }
+
+    public function test_the_store_checkout_is_not_counted_in_any_campaign(): void
+    {
+        $this->setUpShop();
+        $this->addToCart();
+        $this->get(route('web.checkout.personal'))->assertOk();
+
+        $this->assertSame(0, DB::table('campaign_events')->count());
+    }
+}

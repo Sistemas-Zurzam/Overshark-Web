@@ -15,8 +15,12 @@ class CampaignLinkController extends Controller
 {
     public function index(): View
     {
+        $links = CampaignLink::query()->with('combo:id,name,price,status')->latest()->get();
+
         return view('admin.campanas.index', [
-            'links' => CampaignLink::query()->with('combo:id,name,price,status')->latest()->get(),
+            'links' => $links,
+            // Embudo de cada enlace: personas por paso, acciones extra, pedidos y ventas.
+            'stats' => \App\Support\CampaignStats::forLinks($links),
             'combos' => Combo::query()->where('is_draft', false)->orderBy('name')->get(['id', 'name', 'price']),
             'productNames' => Producto::query()->inStore()->where('price', '>', 0)->distinct()->orderBy('name')->pluck('name'),
         ]);

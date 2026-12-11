@@ -107,8 +107,18 @@ class CrmSales
         return match ($order->entrega) {
             'agencia' => ['type' => 'agencia', 'shalom_agency_id' => $order->agencia_shalom_id, 'agency_name' => preg_replace('/^Shalom\s+/u', '', (string) $order->agencia)] + $place,
             Shipping::PICKUP => ['type' => 'recojo'],
-            default => ['type' => 'delivery', 'address' => $order->direccion, 'reference' => $order->referencia] + $place,
+            default => ['type' => 'delivery', 'address' => $order->direccion, 'reference' => $order->referencia] + $place + $this->point($order),
         };
+    }
+
+    /** Coordenadas del punto que la clienta marcó en el mapa; sin punto no se envían (el CRM puede ubicar la dirección). */
+    private function point(Order $order): array
+    {
+        if ($order->delivery_lat === null || $order->delivery_lng === null) {
+            return [];
+        }
+
+        return ['latitude' => round((float) $order->delivery_lat, 7), 'longitude' => round((float) $order->delivery_lng, 7)];
     }
 
     /**

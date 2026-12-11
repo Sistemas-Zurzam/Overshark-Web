@@ -14,7 +14,7 @@ class Order extends Model
         'email', 'subtotal', 'descuento', 'ofertas', 'envio', 'entrega', 'agencia', 'referencia', 'tipo_comprobante', 'ruc', 'razon_social',
         'metodo_pago_nombre', 'comprobante_pago', 'checkout_token', 'separo', 'pago_monto', 'pago_referencia', 'payment_gateway',
         'fraud_alert_at', 'fraud_alert_detail', 'fraud_alert_reviewed_at',
-        'pago_qr', 'pago_qr_expira', 'pago_reportado_at', 'pago_confirmado_por', 'pago_confirmado_at', 'acepta_whatsapp', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id',
+        'pago_qr', 'pago_qr_expira', 'pago_reportado_at', 'pago_confirmado_por', 'pago_confirmado_at', 'acepta_whatsapp', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id', 'campaign_link_id', 'delivery_lat', 'delivery_lng',
     ];
 
     protected function casts(): array
