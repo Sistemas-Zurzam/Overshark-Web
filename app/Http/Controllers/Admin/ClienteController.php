@@ -22,8 +22,8 @@ class ClienteController extends Controller
         $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
 
         $buyers = Cliente::query()
-            ->withCount('orders')
-            ->withSum('orders', 'precio_total')
+            ->withCount(['orders' => fn ($orders) => $orders->real()])
+            ->withSum(['orders' => fn ($orders) => $orders->real()], 'precio_total')
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('name', 'like', $like)->orWhere('apellidos', 'like', $like)
                 ->orWhere('documento_identidad', 'like', $like)->orWhere('email', 'like', $like)->orWhere('cel', 'like', $like)))
@@ -38,6 +38,11 @@ class ClienteController extends Controller
             ->latest('id')
             ->paginate(25, ['*'], 'page')
             ->withQueryString();
+
+        // «Pedidos» de la cuenta: los suyos más los de invitado hechos con su mismo correo (sin distinguir mayúsculas).
+        if ($tab === 'cuentas') {
+            $accounts->getCollection()->each(fn (CustomerAccount $account) => $account->orders_count += $account->guestOrdersQuery()->count());
+        }
 
         return view('admin.clientes.index', [
             'tab' => $tab,
@@ -61,14 +66,29 @@ class ClienteController extends Controller
         return back()->with('status', "Enviamos un nuevo enlace de verificación a {$account->email}.");
     }
 
+    /** Marca (o desmarca) como prueba o interno todos los pedidos de un cliente de una vez. */
+    public function markTest(Request $request, Cliente $cliente): RedirectResponse
+    {
+        $test = $request->boolean('is_test');
+        $count = $cliente->orders()->update([
+            'is_test' => $test,
+            'test_note' => $test ? mb_substr(trim((string) $request->input('note')), 0, 160) ?: null : null,
+            'test_marked_at' => $test ? now() : null,
+        ]);
+
+        return back()->with('status', $test ? "Marcamos {$count} pedido(s) como prueba o interno: ya no cuentan en los reportes." : "{$count} pedido(s) vuelven a contar en los reportes.");
+    }
+
     public function show(Cliente $cliente): View
     {
         $orders = $cliente->orders()->with('statusOrder')->latest('id')->get();
+        $real = $orders->reject(fn ($order) => $order->is_test);
 
         return view('admin.clientes.show', [
             'cliente' => $cliente->load(['tipoDocumento']),
             'orders' => $orders,
-            'total' => (float) $orders->sum('precio_total'),
+            'total' => (float) $real->sum('precio_total'),
+            'realCount' => $real->count(),
             'account' => $cliente->email ? CustomerAccount::query()->where('email', $cliente->email)->first() : null,
         ]);
     }

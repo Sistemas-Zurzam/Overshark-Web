@@ -81,7 +81,7 @@ class BrandSales
     {
         $scope = isset(self::SCOPES[$scope]) ? $scope : 'confirmadas';
         $statuses = self::SCOPES[$scope]['statuses'];
-        $orders = Order::query()
+        $orders = Order::query()->real()
             ->whereBetween('created_at', [$from, $to])
             ->when($statuses, fn ($query) => $query->whereHas('statusOrder', fn ($status) => $status->whereIn('name', $statuses)))
             ->unless($statuses, fn ($query) => $query->whereDoesntHave('statusOrder', fn ($status) => $status->where('name', Checkout::STATUS_CANCELLED)))

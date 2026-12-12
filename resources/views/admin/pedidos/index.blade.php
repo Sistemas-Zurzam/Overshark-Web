@@ -106,6 +106,9 @@
                     <div class="flex min-w-270 items-center gap-0 border-b border-admin-border px-4 py-3.5">
                         <div class="w-27.5 text-sm font-bold text-admin-text">
                             {{ $order->displayNumber() }}
+                            @if ($order->is_test)
+                                <span class="mt-1 block w-fit rounded-sm bg-admin-warning-soft px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[1px] text-admin-warning" title="{{ $order->test_note ?: 'No cuenta en los reportes' }}">Prueba</span>
+                            @endif
                             @if ($order->nota_venta)
                                 <span class="block text-xs font-medium text-admin-text-muted">{{ $order->number_zazu }}</span>
                             @endif

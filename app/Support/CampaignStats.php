@@ -94,7 +94,7 @@ final class CampaignStats
             ->selectRaw('campaign_link_id, step, COUNT(*) as people, MIN(created_at) as since')
             ->groupBy('campaign_link_id', 'step')->get()->groupBy('campaign_link_id');
 
-        $orders = Order::query()->whereIn('campaign_link_id', $ids)->with('statusOrder:id,name')
+        $orders = Order::query()->real()->whereIn('campaign_link_id', $ids)->with('statusOrder:id,name')
             ->get(['id', 'campaign_link_id', 'status_order_id', 'precio_total'])->groupBy('campaign_link_id');
 
         $stats = [];

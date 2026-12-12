@@ -12,6 +12,7 @@ use App\Models\Admin\StatusOrder;
 use App\Models\Admin\TipoDocumento;
 use App\Models\Admin\TipoEnvio;
 use App\Models\Admin\TipoRegistro;
+use App\Models\CustomerAccount;
 use App\Services\Payments\IzipayGateway;
 use App\Services\Payments\PaymentSimulator;
 use Illuminate\Support\Collection;
@@ -408,17 +409,23 @@ class Checkout
             $documentType = TipoDocumento::query()->firstOrCreate(['code' => $customer['doc_type']], ['name' => $customer['doc_type']]);
             $register = TipoRegistro::query()->firstOrCreate(['name' => 'Web']);
             // El correo es opcional: sin él, la clienta se reconoce por su celular.
-            $client = Cliente::query()->updateOrCreate(
-                filled($customer['email'] ?? null) ? ['email' => $customer['email']] : ['cel' => $customer['phone']],
-                [
-                    'name' => $customer['nombres'],
-                    'apellidos' => $customer['apellidos'],
-                    'cel' => $customer['phone'],
-                    'documento_identidad' => $customer['doc_number'],
-                    'tipo_documento_id' => $documentType->id,
-                    'tipo_registro_id' => $register->id,
-                ],
-            );
+            $email = filled($customer['email'] ?? null) ? mb_strtolower(trim((string) $customer['email'])) : null;
+            $existing = $email !== null
+                ? Cliente::query()->whereRaw('lower(email) = ?', [$email])->first()
+                : Cliente::query()->where('cel', $customer['phone'])->first();
+            $attributes = [
+                'email' => $email ?? $existing?->email,
+                'name' => $customer['nombres'],
+                'apellidos' => $customer['apellidos'],
+                'cel' => $customer['phone'],
+                'documento_identidad' => $customer['doc_number'],
+                'tipo_documento_id' => $documentType->id,
+                'tipo_registro_id' => $register->id,
+            ];
+            $client = $existing ? tap($existing)->update($attributes) : Cliente::query()->create($attributes);
+
+            // Pedido de invitado: si hay una cuenta con el correo ya verificado, el pedido queda en su cuenta.
+            $accountId ??= $email !== null ? CustomerAccount::verifiedByEmail($email)?->id : null;
 
             $subtotal = self::linesSubtotal($lines);
             $regular = round((float) $lines->sum(fn (array $line) => $line['regular'] ?? $line['price'] * $line['qty']), 2);

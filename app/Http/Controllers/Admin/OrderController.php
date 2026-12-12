@@ -171,6 +171,21 @@ class OrderController extends Controller
         return back()->with('status', "Alerta de fraude del pedido {$order->displayNumber()} marcada como revisada.");
     }
 
+    /** Marca (o desmarca) un pedido como prueba o interno: no cuenta en los reportes, pero sigue en la lista. */
+    public function markTest(Request $request, Order $order): RedirectResponse
+    {
+        $test = $request->boolean('is_test');
+        $order->update([
+            'is_test' => $test,
+            'test_note' => $test ? mb_substr(trim((string) $request->input('note')), 0, 160) ?: null : null,
+            'test_marked_at' => $test ? now() : null,
+        ]);
+
+        return back()->with('status', $test
+            ? "Pedido {$order->displayNumber()} marcado como prueba o interno: ya no cuenta en los reportes."
+            : "Pedido {$order->displayNumber()} vuelve a contar en los reportes.");
+    }
+
     /** Vista previa del correo de confirmación tal como le llega a la clienta (no envía nada). */
     public function emailPreview(Order $order): Response
     {

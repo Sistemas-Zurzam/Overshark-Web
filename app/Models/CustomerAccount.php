@@ -37,6 +37,24 @@ class CustomerAccount extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(CustomerAddress::class)->orderByDesc('is_default')->orderBy('id');
     }
 
+    /** Cuenta con ese correo (sin distinguir mayúsculas) y ya verificado; solo esas pueden ver pedidos hechos como invitado. */
+    public static function verifiedByEmail(string $email): ?self
+    {
+        return self::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->whereNotNull('email_verified_at')->first();
+    }
+
+    /** Pedidos de invitado hechos con el correo de esta cuenta (sin distinguir mayúsculas) que aún no están en ninguna cuenta. */
+    public function guestOrdersQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return Order::query()->whereNull('customer_account_id')->whereRaw('lower(email) = ?', [mb_strtolower(trim((string) $this->email))]);
+    }
+
+    /** Al verificar el correo, los pedidos de invitado con ese correo pasan a la cuenta. Devuelve cuántos. */
+    public function adoptGuestOrders(): int
+    {
+        return $this->hasVerifiedEmail() && filled($this->email) ? $this->guestOrdersQuery()->update(['customer_account_id' => $this->id]) : 0;
+    }
+
     public function fullName(): string
     {
         return trim($this->name.' '.$this->apellidos);

@@ -13,7 +13,7 @@
 
         <div class="flex flex-col gap-1.5 border-b-2 border-admin-text pb-4.5">
             <h1 class="font-admin-display text-[32px] font-black uppercase leading-[1.05] text-admin-text sm:text-[40px]">{{ trim($cliente->name.' '.$cliente->apellidos) }}</h1>
-            <p class="text-sm text-admin-text-secondary">Cliente desde el {{ $cliente->created_at?->format('d/m/Y') }} · {{ $orders->count() }} {{ $orders->count() === 1 ? 'pedido' : 'pedidos' }} · S/ {{ number_format($total, 2) }} en total</p>
+            <p class="text-sm text-admin-text-secondary">Cliente desde el {{ $cliente->created_at?->format('d/m/Y') }} · {{ $realCount }} {{ $realCount === 1 ? 'pedido' : 'pedidos' }} · S/ {{ number_format($total, 2) }} en total @if ($orders->count() > $realCount) <span class="font-bold text-admin-warning">({{ $orders->count() - $realCount }} de prueba, no cuentan)</span>@endif</p>
         </div>
 
         <div class="grid gap-4 lg:grid-cols-3">
@@ -28,6 +28,19 @@
                         <div><dt class="{{ $dt }}">Etiqueta</dt><dd class="{{ $dd }}">{{ $cliente->etiqueta }}</dd></div>
                     @endif
                 </dl>
+                @if ($orders->isNotEmpty())
+                    <form method="POST" action="{{ route('admin.clientes.test', $cliente) }}" class="mt-5 flex flex-col gap-2 border-t border-admin-border pt-4">
+                        @csrf @method('PATCH')
+                        @if ($orders->every(fn ($o) => $o->is_test))
+                            <input type="hidden" name="is_test" value="0">
+                            <button type="submit" class="border border-admin-border-strong px-4 py-2.5 text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Volver a contar sus pedidos</button>
+                        @else
+                            <input type="hidden" name="is_test" value="1">
+                            <input type="text" name="note" maxlength="160" placeholder="Motivo (opcional)" class="border border-admin-border-strong px-3 py-2 text-sm" aria-label="Motivo">
+                            <button type="submit" class="border border-admin-border-strong px-4 py-2.5 text-xs font-extrabold uppercase tracking-[1px] text-admin-text" onclick="return confirm('¿Marcar todos los pedidos de este cliente como prueba o interno? Dejan de contar en los reportes.')">Marcar todos sus pedidos como prueba</button>
+                        @endif
+                    </form>
+                @endif
                 @if ($cliente->email)
                     <a href="mailto:{{ $cliente->email }}" class="mt-5 inline-flex border border-admin-border-strong px-4 py-2.5 text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Escribir por correo</a>
                 @endif

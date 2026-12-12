@@ -36,7 +36,7 @@
             @if ($tab === 'compradores')
                 <table class="w-full min-w-[820px]">
                     <thead class="border-b border-admin-border bg-admin-subtle"><tr>
-                        @foreach (['Nombre', 'Documento', 'Celular', 'Correo', 'Pedidos', 'Comprado', 'Registro'] as $column)<th class="{{ $th }}">{{ $column }}</th>@endforeach
+                        @foreach (['Nombre', 'Documento', 'Celular', 'Correo', 'Pedidos', 'Total pedidos (todos)', 'Registro'] as $column)<th class="{{ $th }}">{{ $column }}</th>@endforeach
                     </tr></thead>
                     <tbody>
                         @forelse ($buyers as $buyer)

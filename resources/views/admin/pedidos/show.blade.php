@@ -32,6 +32,21 @@
         </form>
     </div>
 
+    {{-- Prueba o interno: el pedido sigue aquí, pero no cuenta en los reportes. --}}
+    <form method="POST" action="{{ route('admin.pedidos.test', $order) }}" class="mb-6 flex flex-col gap-3 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center {{ $order->is_test ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-600' }}">
+        @csrf @method('PATCH')
+        @if ($order->is_test)
+            <p class="flex-1"><b>Pedido de prueba o interno.</b> No cuenta en el dashboard, ventas por marca, compradores ni campañas.@if ($order->test_note) Nota: {{ $order->test_note }}.@endif</p>
+            <input type="hidden" name="is_test" value="0">
+            <button type="submit" class="rounded-xl border border-amber-400 px-4 py-2 text-xs font-bold uppercase tracking-wide">Volver a contarlo</button>
+        @else
+            <p class="flex-1">¿Es un pedido de prueba o interno? Márcalo para que no cuente en los reportes.</p>
+            <input type="hidden" name="is_test" value="1">
+            <input type="text" name="note" maxlength="160" placeholder="Motivo (opcional)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm" aria-label="Motivo">
+            <button type="submit" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold uppercase tracking-wide hover:bg-slate-50">Marcar como prueba</button>
+        @endif
+    </form>
+
     @if (session('status'))
         <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{{ session('status') }}</div>
     @endif
