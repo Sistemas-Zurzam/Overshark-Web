@@ -472,7 +472,7 @@ class Checkout
                 // Cuenta del comprador que inició sesión (la pone el servidor); nula en pedidos de invitados.
                 'customer_account_id' => $accountId,
                 // Enlace de campaña del que vino el pedido (embudo en Admin → Enlaces de campaña).
-                'campaign_link_id' => CampaignRemate::active()?->id,
+                'campaign_link_id' => CampaignStats::linkForOrder(),
                 'cliente_name' => trim($customer['nombres'].' '.$customer['apellidos']),
                 'cliente_cel' => $customer['phone'],
                 'email' => $customer['email'] ?? null,

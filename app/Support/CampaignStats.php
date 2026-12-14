@@ -60,6 +60,40 @@ final class CampaignStats
         }
     }
 
+    /** Desde cuándo los pedidos guardan su enlace de campaña (antes no hay dato de origen). */
+    public const TRACKING_SINCE = '2026-12-11';
+
+    /** Días en que una visita al enlace todavía cuenta para el pedido (si la sesión de la campaña ya venció). */
+    public const ATTRIBUTION_DAYS = 7;
+
+    /**
+     * Enlace de campaña del pedido: la campaña de la sesión o, si ya venció (más de 2 horas sin actividad, o volvió otro
+     * día), el último enlace que este navegador visitó en los últimos 7 días. Sin cookie ni visita: null (venta normal).
+     */
+    public static function linkForOrder(): ?int
+    {
+        if ($link = CampaignRemate::active()) {
+            return $link->id;
+        }
+
+        $visitor = (string) request()->cookie(self::COOKIE);
+        if (! preg_match('/^[A-Za-z0-9]{32}$/', $visitor)) {
+            return null;
+        }
+
+        try {
+            $id = DB::table('campaign_events')->where('visitor', $visitor)->where('step', 'visita')
+                ->where('created_at', '>=', now()->subDays(self::ATTRIBUTION_DAYS))
+                ->latest('created_at')->value('campaign_link_id');
+        } catch (\Throwable $error) {
+            report($error);
+
+            return null;
+        }
+
+        return $id ? (int) $id : null;
+    }
+
     /** Id anónimo del navegador: la cookie si ya la tiene; si no, uno nuevo que se guarda un año. */
     public static function visitor(): string
     {

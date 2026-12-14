@@ -122,6 +122,29 @@ class CampaignStatsTest extends TestCase
             ->assertSee($campaignOrder->number_zazu)->assertDontSee('OS-TIENDA-1');
         $this->admin()->get(route('admin.pedidos.index', ['campana' => 'no']))->assertOk()
             ->assertSee('OS-TIENDA-1')->assertDontSee($campaignOrder->number_zazu);
+
+        // El detalle del pedido dice de dónde vino.
+        $this->admin()->get(route('admin.pedidos.show', $campaignOrder))->assertOk()->assertSee('Origen: enlace de campaña «Meta»', false);
+        $this->admin()->get(route('admin.pedidos.show', $storeOrder))->assertOk()->assertSee('Origen: venta normal (sin enlace de campaña)');
+    }
+
+    public function test_an_order_keeps_the_campaign_when_the_session_expired_but_the_visit_was_recent(): void
+    {
+        $this->setUpShop();
+        $combo = Combo::query()->create(['name' => '5 clásicos', 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+        $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+        $visitor = str_repeat('v', 32);
+        DB::table('campaign_events')->insert(['campaign_link_id' => $link->id, 'visitor' => $visitor, 'step' => 'visita', 'created_at' => now()->subDays(2)]);
+
+        // Volvió dos días después (sin la sesión de la campaña) y compró en la tienda: el pedido es de la campaña.
+        $order = $this->withCookie(CampaignStats::COOKIE, $visitor)->buy();
+        $this->assertSame($link->id, (int) $order->campaign_link_id);
+
+        // Una visita de hace más de 7 días ya no cuenta; sin cookie, tampoco.
+        DB::table('campaign_events')->update(['created_at' => now()->subDays(8)]);
+        $this->assertNull($this->withCookie(CampaignStats::COOKIE, $visitor)->buy()->campaign_link_id);
+        $this->defaultCookies = [];
+        $this->assertNull($this->buy()->campaign_link_id);
     }
 
     public function test_the_store_checkout_is_not_counted_in_any_campaign(): void

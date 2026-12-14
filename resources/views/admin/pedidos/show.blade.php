@@ -16,6 +16,19 @@
             @if ($order->nota_venta)
                 <p class="mt-1 text-sm font-bold text-slate-700">Nota de venta del CRM · pedido web {{ $order->number_zazu }}</p>
             @endif
+            {{-- Origen: enlace de campaña (/c/{slug}) del que vino el pedido; se guarda desde el 11/12/2026. --}}
+            @php
+                $campaign = $order->campaign_link_id ? \App\Models\CampaignLink::query()->find($order->campaign_link_id) : null;
+            @endphp
+            <p class="mt-1 text-sm font-bold {{ $order->campaign_link_id ? 'text-admin-accent' : 'text-slate-500' }}">
+                @if ($order->campaign_link_id)
+                    Origen: enlace de campaña «{{ $campaign?->name ?? 'eliminado' }}»@if ($campaign) · <span class="font-medium">/c/{{ $campaign->slug }}</span>@endif
+                @elseif ($order->created_at?->gte(\App\Support\CampaignStats::TRACKING_SINCE))
+                    Origen: venta normal (sin enlace de campaña)
+                @else
+                    Origen: sin dato (pedido anterior al 11/12/2026)
+                @endif
+            </p>
         </div>
         <form method="POST" action="{{ route('admin.pedidos.status', $order) }}" class="flex gap-2">
             @csrf @method('PATCH')
