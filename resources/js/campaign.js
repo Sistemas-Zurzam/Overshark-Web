@@ -128,10 +128,13 @@ if (landing) {
         const sizes = [...new Set(unit.variants.map((v) => v.talla))].sort(bySize);
         const free = unit.variants.filter((v) => v.color === unit.color).map((v) => v.talla);
 
+        const label = (color) => color.charAt(0).toUpperCase() + color.slice(1).toLowerCase();
         landing.querySelector('[data-cp-active-n]').textContent = String(active + 1);
-        landing.querySelector('[data-cp-color-name]').textContent = unit.color ? shown.color : 'elige uno';
         const hint = landing.querySelector('[data-cp-hint]');
-        hint.textContent = isReady(unit) ? 'Lista' : !unit.color && !unit.size ? 'Por elegir' : !unit.color ? 'Falta color' : 'Falta talla';
+        hint.textContent = isReady(unit) ? `${label(unit.color)} · Talla ${unit.size}`
+            : unit.color ? `${label(unit.color)} · Elige talla`
+            : unit.size ? `Talla ${unit.size} · Elige color`
+            : `Muestra: ${shown.color.toLowerCase()}`;
         hint.classList.toggle('is-todo', Boolean(unit.color || unit.size) && !isReady(unit));
         landing.querySelector('[data-cp-colors]').innerHTML = colors.map((v) => `
             <button type="button" class="cp-dbtn os-focus" role="radio" aria-checked="${v.color === unit.color}" data-color="${esc(v.color)}" aria-label="${esc(v.color)}" title="${esc(v.color)}">
@@ -139,28 +142,45 @@ if (landing) {
         landing.querySelector('[data-cp-sizes]').innerHTML = sizes.map((size) => `
             <button type="button" class="cp-pill os-focus" role="radio" aria-checked="${size === unit.size}" data-size="${esc(size)}" ${unit.color && !free.includes(size) ? 'disabled' : ''}>${esc(size)}</button>`).join('');
 
-        if (unit.color || shown) {
+        if (shown) {
             hero.src = shown.image;
+            hero.alt = `Textura waffle en ${shown.color.toLowerCase()}`;
             hero.parentElement.style.backgroundColor = shown.hex;
-            landing.querySelector('[data-cp-chip]').textContent = shown.color.toUpperCase();
+            const front = landing.querySelector('[data-cp-front]');
+            if (shown.front && front.getAttribute('src') !== shown.front) {
+                front.src = shown.front;
+            }
+            front.alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
+            landing.querySelector('[data-cp-back]').setAttribute('style', shown.back || '');
+            landing.querySelectorAll('[data-cp-zoom]').forEach((button) => { button.hidden = !shown.front; });
         }
 
         landing.querySelectorAll('[data-cp-slot]').forEach((slot, i) => {
             const u = units[i];
             const v = u.variants.find((x) => x.color === u.color);
+            const dot = slot.querySelector('[data-cp-slot-dot]');
             slot.classList.toggle('is-on', i === active);
-            slot.querySelector('[data-cp-slot-dot]').style.backgroundImage = 'none';
-            slot.querySelector('[data-cp-slot-dot]').style.backgroundColor = v ? v.hex : '#e5e1d6';
-            slot.querySelector('[data-cp-slot-label]').textContent = isReady(u) ? `${i + 1} · ${u.size}` : String(i + 1);
+            slot.classList.toggle('is-done', isReady(u));
+            dot.hidden = !v;
+            dot.style.background = v ? `${v.hex} url('${v.swatch || v.image}') center/cover` : '';
+            slot.querySelector('[data-cp-slot-label]').textContent = String(i + 1);
             slot.setAttribute('aria-selected', String(i === active));
+            slot.setAttribute('aria-label', `Prenda ${i + 1}, ${isReady(u) ? 'lista' : 'por elegir'}`);
         });
 
         const ready = units.filter(isReady).length;
-        landing.querySelectorAll('[data-cp-ready], [data-cp-count]').forEach((el) => { el.textContent = `Llevas ${ready} de ${units.length}`; });
+        landing.querySelectorAll('[data-cp-ready], [data-cp-count]').forEach((el) => { el.textContent = `${ready} de ${units.length} prendas listas`; });
         const missing = units.length - ready;
         const submit = landing.querySelector('[data-cp-submit]');
         submit.classList.toggle('is-off', missing > 0 || Boolean(giftOn && gift && !gift.size));
-        submit.textContent = missing > 0 ? `ELIGE ${missing} MÁS` : 'CONTINUAR';
+        submit.textContent = missing === 0 ? 'CONTINUAR' : isReady(unit) ? 'SIGUIENTE PRENDA' : 'COMPLETAR PRENDA';
+
+        // Resumen «Tu combo»: color y talla de cada prenda.
+        landing.querySelector('[data-cp-summary]').innerHTML = units.map((u, i) => {
+            const v = current(u);
+            return `<li class="${i === active ? 'is-on' : ''}"><i style="background:${esc(v ? v.hex : '#e5e1d6')}"></i><span>Prenda ${i + 1}</span>`
+                + `<span>${v ? `${esc(label(v.color))} · ${esc(v.talla)}` : u.color ? `${esc(label(u.color))} · Falta talla` : 'Por elegir'}</span></li>`;
+        }).join('');
 
         if (gift && giftOn) {
             landing.querySelector('[data-cp-gift]').hidden = false;
@@ -250,9 +270,35 @@ if (landing) {
         document.body.style.overflow = 'hidden';
         guide.querySelector('[data-cp-guide-close]')?.focus();
     });
+    // Fotos del modelo ampliadas (frente y espalda del color que se ve en la tarjeta).
+    const model = landing.querySelector('[data-cp-model]');
+    const closeModel = () => {
+        model.hidden = true;
+        document.body.style.overflow = '';
+    };
+    landing.querySelectorAll('[data-cp-zoom]').forEach((button) => button.addEventListener('click', () => {
+        const unit = units[active];
+        const shown = unit.variants.find((v) => v.color === unit.color) ?? unit.variants[0];
+        model.querySelector('[data-cp-model-title]').textContent = `Color ${shown.color.toLowerCase()}`;
+        model.querySelector('[data-cp-model-front]').src = shown.front;
+        model.querySelector('[data-cp-model-front]').alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
+        model.querySelector('[data-cp-model-back]').setAttribute('style', shown.back || '');
+        model.hidden = false;
+        document.body.style.overflow = 'hidden';
+        model.querySelector('[data-cp-model-close]')?.focus();
+    }));
+    model?.addEventListener('click', (event) => {
+        if (event.target === model || event.target.closest('[data-cp-model-close]')) {
+            closeModel();
+        }
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && guide && !guide.hidden) {
             closeGuide();
+        }
+        if (event.key === 'Escape' && model && !model.hidden) {
+            closeModel();
         }
     });
 

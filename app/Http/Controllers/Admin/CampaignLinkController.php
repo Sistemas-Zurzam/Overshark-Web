@@ -13,17 +13,46 @@ use Illuminate\View\View;
 /** Admin → Ventas → Enlaces de campaña: un enlace «/c/{slug}» por campaña (p. ej. para Meta) que lleva a un combo. */
 class CampaignLinkController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $links = CampaignLink::query()->with('combo:id,name,price,status')->latest()->get();
+        // Fechas del embudo (?desde=2026-12-12&hasta=2026-12-14); sin fechas, todo.
+        $from = $this->day($request->query('desde'))?->startOfDay();
+        $to = $this->day($request->query('hasta'))?->endOfDay();
+        if ($from && $to && $from->gt($to)) {
+            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        }
+
+        // Ver solo algunos enlaces (?enlaces[]=3&enlaces[]=7); sin elegir, todos.
+        $selected = collect((array) $request->query('enlaces', []))
+            ->filter(fn ($id) => is_string($id) && ctype_digit($id))->map(fn ($id) => (int) $id)
+            ->intersect($links->pluck('id'))->unique()->values();
+        $shown = $selected->isEmpty() ? $links : $links->whereIn('id', $selected)->values();
 
         return view('admin.campanas.index', [
-            'links' => $links,
+            'links' => $shown,
+            'allLinks' => $links,
+            'selected' => $selected->all(),
             // Embudo de cada enlace: personas por paso, acciones extra, pedidos y ventas.
-            'stats' => \App\Support\CampaignStats::forLinks($links),
+            'stats' => \App\Support\CampaignStats::forLinks($shown, $from, $to),
+            'from' => $from,
+            'to' => $to,
             'combos' => Combo::query()->where('is_draft', false)->orderBy('name')->get(['id', 'name', 'price']),
             'productNames' => Producto::query()->inStore()->where('price', '>', 0)->distinct()->orderBy('name')->pluck('name'),
         ]);
+    }
+
+    /** Fecha Y-m-d del filtro o null si no es válida. */
+    private function day(mixed $value): ?\Illuminate\Support\Carbon
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        try {
+            return \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $value);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function store(Request $request): RedirectResponse

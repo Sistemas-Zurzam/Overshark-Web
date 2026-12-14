@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Admin\Order;
 use App\Models\CampaignLink;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -78,12 +79,13 @@ final class CampaignStats
     }
 
     /**
-     * Números de cada enlace: personas por paso y por acción extra, pedidos, confirmados y ventas (S/).
+     * Números de cada enlace: personas por paso y por acción extra, pedidos, confirmados y ventas (S/). Con fechas, solo
+     * los pasos dados y los pedidos creados en ese rango (cada paso guarda la primera vez que la persona lo dio).
      *
      * @param  Collection<int, CampaignLink>  $links
      * @return array<int, array{steps: array<string, int>, extras: array<string, int>, orders: int, confirmed: int, sales: float, since: ?string}>
      */
-    public static function forLinks(Collection $links): array
+    public static function forLinks(Collection $links, ?CarbonInterface $from = null, ?CarbonInterface $to = null): array
     {
         $ids = $links->pluck('id')->all();
         if ($ids === []) {
@@ -91,10 +93,14 @@ final class CampaignStats
         }
 
         $events = DB::table('campaign_events')->whereIn('campaign_link_id', $ids)
+            ->when($from, fn ($query) => $query->where('created_at', '>=', $from))
+            ->when($to, fn ($query) => $query->where('created_at', '<=', $to))
             ->selectRaw('campaign_link_id, step, COUNT(*) as people, MIN(created_at) as since')
             ->groupBy('campaign_link_id', 'step')->get()->groupBy('campaign_link_id');
 
         $orders = Order::query()->real()->whereIn('campaign_link_id', $ids)->with('statusOrder:id,name')
+            ->when($from, fn ($query) => $query->where('created_at', '>=', $from))
+            ->when($to, fn ($query) => $query->where('created_at', '<=', $to))
             ->get(['id', 'campaign_link_id', 'status_order_id', 'precio_total'])->groupBy('campaign_link_id');
 
         $stats = [];

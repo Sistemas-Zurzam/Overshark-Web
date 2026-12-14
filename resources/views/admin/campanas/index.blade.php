@@ -48,9 +48,45 @@
         </section>
 
         <section class="border border-admin-border bg-admin-surface">
-            <div class="border-b border-admin-border px-5 py-4 lg:px-6">
-                <h2 class="text-lg font-black uppercase text-admin-text">Enlaces ({{ $links->count() }})</h2>
-            </div>
+            @php
+                $field = 'h-10 rounded-sm border border-admin-border-strong bg-admin-surface px-3 text-sm font-medium normal-case tracking-normal text-admin-text outline-none';
+                $chip = 'flex h-10 items-center border border-admin-border-strong px-3 text-xs font-extrabold uppercase tracking-[1px] text-admin-text';
+                // Atajos de fecha que conservan los enlaces elegidos.
+                $range = fn (string $desde) => route('admin.campanas.index', array_filter(['desde' => $desde, 'hasta' => now()->format('Y-m-d'), 'enlaces' => $selected]));
+            @endphp
+            {{-- Filtros del embudo: fechas (pasos dados y pedidos creados en ese rango) y qué enlaces ver. --}}
+            <form action="{{ route('admin.campanas.index') }}" method="GET" class="flex flex-col gap-3 border-b border-admin-border px-5 py-4 lg:px-6" aria-label="Filtros del embudo">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                    <h2 class="whitespace-nowrap text-lg font-black uppercase text-admin-text">Enlaces ({{ $selected ? $links->count().' de '.$allLinks->count() : $allLinks->count() }})</h2>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <label class="flex flex-col gap-1 text-[11px] font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Desde
+                            <input type="date" name="desde" value="{{ $from?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" class="{{ $field }}">
+                        </label>
+                        <label class="flex flex-col gap-1 text-[11px] font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Hasta
+                            <input type="date" name="hasta" value="{{ $to?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" class="{{ $field }}">
+                        </label>
+                        <button type="submit" class="h-10 bg-admin-text px-4 text-xs font-extrabold uppercase tracking-[1px] text-white">Filtrar</button>
+                        <a href="{{ $range(now()->format('Y-m-d')) }}" class="{{ $chip }}">Hoy</a>
+                        <a href="{{ $range(now()->subDays(6)->format('Y-m-d')) }}" class="{{ $chip }}">7 días</a>
+                        @if ($from || $to || $selected)
+                            <a href="{{ route('admin.campanas.index') }}" class="flex h-10 items-center px-2 text-xs font-extrabold uppercase tracking-[1px] text-admin-accent underline">Ver todo</a>
+                        @endif
+                    </div>
+                </div>
+                @if ($allLinks->count() > 1)
+                    {{-- Marca los enlaces que quieres comparar y toca «Filtrar»; sin marcar ninguno se ven todos. --}}
+                    <fieldset class="flex flex-wrap items-center gap-2">
+                        <legend class="sr-only">Ver solo estos enlaces</legend>
+                        <span class="text-[11px] font-extrabold uppercase tracking-[1px] text-admin-text-secondary" aria-hidden="true">Ver solo:</span>
+                        @foreach ($allLinks as $option)
+                            <label class="flex cursor-pointer items-center gap-2 rounded-full border border-admin-border-strong px-3 py-1.5 text-xs font-bold text-admin-text has-[:checked]:border-admin-accent has-[:checked]:bg-admin-accent-soft has-[:checked]:text-admin-accent">
+                                <input type="checkbox" name="enlaces[]" value="{{ $option->id }}" @checked(in_array($option->id, $selected, true)) class="size-3.5 accent-[var(--color-admin-accent,#c8141b)]">
+                                {{ $option->name }}@unless ($option->active)<span class="font-medium text-admin-text-secondary">(desactivado)</span>@endunless
+                            </label>
+                        @endforeach
+                    </fieldset>
+                @endif
+            </form>
             @forelse ($links as $link)
                 <div class="flex flex-col gap-3 border-b border-admin-border px-5 py-4 last:border-b-0 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-6">
                     <div class="min-w-0">
@@ -83,9 +119,14 @@
                             <div class="flex flex-wrap items-baseline justify-between gap-2">
                                 <p class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text">Embudo de la campaña</p>
                                 <p class="text-xs text-admin-text-secondary">
-                                    {{ $linkStats['since'] ? 'Desde el '.\Illuminate\Support\Carbon::parse($linkStats['since'])->format('d/m/Y') : 'Aún sin visitas medidas' }}
+                                    @if ($from || $to)
+                                        {{ $from ? 'Del '.$from->format('d/m/Y') : 'Hasta' }}{{ $to ? ($from ? ' al ' : ' el ').$to->format('d/m/Y') : ' a hoy' }}
+                                    @else
+                                        {{ $linkStats['since'] ? 'Desde el '.\Illuminate\Support\Carbon::parse($linkStats['since'])->format('d/m/Y') : 'Aún sin visitas medidas' }}
+                                    @endif
                                     · Ventas confirmadas: <b class="text-admin-text">{{ $money($linkStats['sales']) }}</b>
                                     ({{ $linkStats['confirmed'] }} de {{ $linkStats['orders'] }} {{ $linkStats['orders'] === 1 ? 'pedido' : 'pedidos' }})
+                                    · <a href="{{ route('admin.pedidos.index', ['campana' => $link->id]) }}" class="font-bold text-admin-accent underline">Ver pedidos</a>
                                 </p>
                             </div>
                             <ol class="mt-3 flex flex-col gap-1.5">
@@ -112,7 +153,7 @@
                                     <span>{{ $extraLabel }}: <b class="text-admin-text">{{ $linkStats['extras'][$extra] }}</b></span>
                                 @endforeach
                             </p>
-                            <p class="mt-1 text-xs text-admin-text-secondary">Personas distintas (un navegador = una persona). El % es cuántos pasaron del paso anterior. «Tocó Pagar» = pedido creado; «Pedido confirmado» incluye pagados, separos pagados y contraentrega.</p>
+                            <p class="mt-1 text-xs text-admin-text-secondary">Personas distintas (un navegador = una persona). El % es cuántos pasaron del paso anterior. «Tocó Pagar» = pedido creado; «Pedido confirmado» incluye pagados, separos pagados y contraentrega. Con fechas, cada persona cuenta el día en que dio ese paso por primera vez.</p>
                         </section>
                     @endif
                     <details class="basis-full border-t border-admin-border pt-3">

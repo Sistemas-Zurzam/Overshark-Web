@@ -87,6 +87,14 @@
                     <option value="30" @selected($filters['periodo'] === '30')>Últimos 30 días</option>
                     <option value="mes" @selected($filters['periodo'] === 'mes')>Este mes</option>
                 </select>
+                <select name="campana" onchange="this.form.submit()" aria-label="Origen del pedido" class="h-10 w-full shrink-0 rounded-sm border border-admin-border-strong bg-admin-surface px-3 text-sm font-medium text-admin-text-muted outline-none lg:w-45">
+                    <option value="">Campaña: todas</option>
+                    <option value="si" @selected($filters['campana'] === 'si')>Solo de campaña</option>
+                    <option value="no" @selected($filters['campana'] === 'no')>Sin campaña (tienda)</option>
+                    @foreach ($campaignLinks as $campaignId => $campaignName)
+                        <option value="{{ $campaignId }}" @selected($filters['campana'] === (string) $campaignId)>Campaña: {{ $campaignName }}</option>
+                    @endforeach
+                </select>
             </form>
 
             <div class="overflow-x-auto">
@@ -111,6 +119,9 @@
                             @endif
                             @if ($order->nota_venta)
                                 <span class="block text-xs font-medium text-admin-text-muted">{{ $order->number_zazu }}</span>
+                            @endif
+                            @if ($order->campaign_link_id)
+                                <span class="mt-1 block w-fit max-w-full truncate rounded-sm bg-admin-accent-soft px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[1px] text-admin-accent" title="Vino del enlace de campaña">{{ $campaignLinks[$order->campaign_link_id] ?? 'Campaña' }}</span>
                             @endif
                         </div>
                         <div class="w-46 pr-2">

@@ -79,6 +79,51 @@ class CampaignStatsTest extends TestCase
             ->assertSee('50%');
     }
 
+    public function test_the_funnel_can_be_filtered_by_dates_and_orders_by_campaign(): void
+    {
+        $combo = Combo::query()->create(['name' => '5 clásicos', 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+        $link = CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $combo->id, 'active' => true]);
+        DB::table('campaign_events')->insert([
+            ['campaign_link_id' => $link->id, 'visitor' => str_repeat('a', 32), 'step' => 'visita', 'created_at' => '2026-12-10 10:00:00'],
+            ['campaign_link_id' => $link->id, 'visitor' => str_repeat('b', 32), 'step' => 'visita', 'created_at' => '2026-12-13 10:00:00'],
+            ['campaign_link_id' => $link->id, 'visitor' => str_repeat('c', 32), 'step' => 'visita', 'created_at' => '2026-12-13 23:30:00'],
+        ]);
+
+        $stats = CampaignStats::forLinks(collect([$link]), \Illuminate\Support\Carbon::parse('2026-12-12')->startOfDay(), \Illuminate\Support\Carbon::parse('2026-12-13')->endOfDay())[$link->id];
+        $this->assertSame(2, $stats['steps']['visita']);
+        $this->assertSame(3, CampaignStats::forLinks(collect([$link]))[$link->id]['steps']['visita']);
+
+        $this->admin()->get(route('admin.campanas.index', ['desde' => '2026-12-12', 'hasta' => '2026-12-13']))->assertOk()
+            ->assertSee('Del 12/12/2026 al 13/12/2026')
+            ->assertSee('Ver todo');
+
+        // Con muchos enlaces se eligen solo los que interesan.
+        CampaignLink::query()->create(['name' => 'TikTok diciembre', 'slug' => 'tiktok', 'combo_id' => $combo->id, 'active' => true]);
+        $this->admin()->get(route('admin.campanas.index', ['enlaces' => [(string) $link->id]]))->assertOk()
+            ->assertSee('Enlaces (1 de 2)')
+            ->assertSee('Embudo de Meta', false)
+            ->assertDontSee('Embudo de TikTok diciembre', false);
+
+        // Pedidos: el filtro «Campaña» separa los que vinieron de un enlace.
+        $this->setUpShop();
+        $this->get('/c/meta')->assertOk();
+        $this->addToCart();
+        $page = $this->get(route('web.checkout.personal'))->assertOk();
+        $this->post(route('web.checkout.personal.store'), array_merge($this->customerData(), [
+            'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1,
+            'expected_total' => number_format($page->viewData('total'), 2, '.', ''),
+        ]))->assertSessionHasNoErrors();
+        $campaignOrder = Order::query()->firstOrFail();
+        $this->assertSame($link->id, (int) $campaignOrder->campaign_link_id);
+        $storeOrder = $campaignOrder->replicate(['checkout_token']);
+        $storeOrder->fill(['number_zazu' => 'OS-TIENDA-1', 'campaign_link_id' => null])->save();
+
+        $this->admin()->get(route('admin.pedidos.index', ['campana' => $link->id]))->assertOk()
+            ->assertSee($campaignOrder->number_zazu)->assertDontSee('OS-TIENDA-1');
+        $this->admin()->get(route('admin.pedidos.index', ['campana' => 'no']))->assertOk()
+            ->assertSee('OS-TIENDA-1')->assertDontSee($campaignOrder->number_zazu);
+    }
+
     public function test_the_store_checkout_is_not_counted_in_any_campaign(): void
     {
         $this->setUpShop();

@@ -84,6 +84,8 @@ class OrderController extends Controller
             'statusGroups' => self::STATUS_GROUPS,
             'metodosPago' => $this->metodosPagoDisponibles(),
             'marcaOptions' => $this->marcaOptions(),
+            // Enlaces de campaña para el filtro «Campaña» y la etiqueta de cada pedido.
+            'campaignLinks' => \App\Models\CampaignLink::query()->orderBy('name')->pluck('name', 'id'),
         ]);
     }
 
@@ -217,6 +219,8 @@ class OrderController extends Controller
             'pago' => trim((string) $request->query('pago', '')),
             'marca' => trim((string) $request->query('marca', '')),
             'periodo' => in_array($request->query('periodo'), ['7', '30', 'mes'], true) ? $request->query('periodo') : '',
+            // Origen: '' todos, 'si' cualquier enlace de campaña, 'no' sin campaña, o el id de un enlace.
+            'campana' => preg_match('/^(si|no|\d+)$/', (string) $request->query('campana', '')) ? (string) $request->query('campana') : '',
         ];
     }
 
@@ -241,6 +245,9 @@ class OrderController extends Controller
                 ->orWhere('cliente_doc_identidad', 'like', "%{$filters['search']}%")))
             ->when($filters['pago'] !== '', fn ($query) => $query->where('metodo_pago_nombre', $filters['pago']))
             ->when($periodStart !== null, fn ($query) => $query->where('created_at', '>=', $periodStart))
+            ->when($filters['campana'] === 'si', fn ($query) => $query->whereNotNull('campaign_link_id'))
+            ->when($filters['campana'] === 'no', fn ($query) => $query->whereNull('campaign_link_id'))
+            ->when(ctype_digit($filters['campana']), fn ($query) => $query->where('campaign_link_id', (int) $filters['campana']))
             ->latest()
             ->get();
 
