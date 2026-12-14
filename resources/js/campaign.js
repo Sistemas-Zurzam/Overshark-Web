@@ -5,6 +5,36 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const bySize = (a, b) => (sizeOrder.indexOf(a.toUpperCase()) + 1 || 99) - (sizeOrder.indexOf(b.toUpperCase()) + 1 || 99);
 
+// Fotos de cada color (tela, frente y la hoja de espaldas): se bajan en segundo plano y la foto se cambia cuando ya
+// está lista, así el cambio de color es inmediato y nunca queda un cuadro en blanco.
+const loaded = new Map();
+const warm = (url) => {
+    if (!url) {
+        return Promise.resolve();
+    }
+    if (!loaded.has(url)) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = url;
+        loaded.set(url, (img.decode ? img.decode() : Promise.resolve()).catch(() => {}));
+    }
+    return loaded.get(url);
+};
+const urlOf = (style) => /url\(['"]?([^'")]+)/.exec(style || '')?.[1] || '';
+const swap = (img, url) => {
+    if (!url || img.getAttribute('src') === url) {
+        img.dataset.want = url || '';
+        return;
+    }
+    img.dataset.want = url;
+    warm(url).then(() => { if (img.dataset.want === url) img.src = url; });
+};
+const warmAll = (variants) => {
+    const urls = [...new Set(variants.flatMap((v) => [v.front, v.image, v.fabric, urlOf(v.back)]).filter(Boolean))];
+    const go = () => urls.forEach(warm);
+    'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
+};
+
 // ── Reloj del regalo (chip de la cabecera) ─────────────────────────────────────────────────────────
 // Solo presión: el regalo nunca se pierde. 5 minutos (verde) y luego 3 minutos finales en rojo; al llegar a 0 queda
 // en rojo sin número. «left» cuenta los dos tramos juntos; «extra» son los 3 minutos finales.
@@ -143,13 +173,11 @@ if (landing) {
             <button type="button" class="cp-pill os-focus" role="radio" aria-checked="${size === unit.size}" data-size="${esc(size)}" ${unit.color && !free.includes(size) ? 'disabled' : ''}>${esc(size)}</button>`).join('');
 
         if (shown) {
-            hero.src = shown.image;
+            swap(hero, shown.image);
             hero.alt = `Textura waffle en ${shown.color.toLowerCase()}`;
             hero.parentElement.style.backgroundColor = shown.hex;
             const front = landing.querySelector('[data-cp-front]');
-            if (shown.front && front.getAttribute('src') !== shown.front) {
-                front.src = shown.front;
-            }
+            swap(front, shown.front);
             front.alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
             landing.querySelector('[data-cp-back]').setAttribute('style', shown.back || '');
             landing.querySelectorAll('[data-cp-zoom]').forEach((button) => { button.hidden = !shown.front; });
@@ -330,4 +358,5 @@ if (landing) {
     });
 
     render();
+    warmAll(units.flatMap((unit) => unit.variants));
 }

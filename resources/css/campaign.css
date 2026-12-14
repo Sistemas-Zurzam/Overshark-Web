@@ -248,9 +248,14 @@ button.cps-no { background: none; border: 0; font-family: inherit; cursor: point
 .ckf-upk .pkc b { color: #141414; font-weight: 800; }
 .ckf-upk .pkh { font-size: 12px; text-align: right; color: #c8141b; }
 .ckf-upk .pkh.is-done { color: #141414; }
-.ckf-upend { position: relative; height: 120px; display: flex; align-items: center; justify-content: center; background: #e9e5dc center / contain no-repeat; transition: background-color .25s; }
-.ckf-upend .ph { border: 1px dashed #141414; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 6px 10px; margin-bottom: 26px; }
-.ckf-upend .chip { position: absolute; left: 10px; bottom: 10px; background: #111; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 6px 10px; text-transform: uppercase; }
+.ckf-units-part { display: flex; flex-direction: column; gap: 10px; }
+.ckf-units-part:empty { display: none; }
+/* Tela, frente y espalda del color, como en la landing (.cp-media). */
+.ckf-media { height: clamp(170px, 46vw, 210px); margin: 0 -12px; }
+.ckf-media.is-single { grid-template-columns: 1fr; }
+.ckf-media .cp-view { cursor: default; }
+.ckf-media .cp-view[hidden] { display: none; }
+.ckf-uslot.is-done { background: #f8e3df; }
 .ckf-udots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .ckf-udbtn { height: 44px; background: none; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .ckf-udbtn .ckf-udot { width: 32px; height: 32px; }

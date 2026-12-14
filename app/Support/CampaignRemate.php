@@ -114,6 +114,8 @@ final class CampaignRemate
                 ->map(function (array $row) use (&$photos) {
                     $variant = $row['variant'];
                     $photos[$variant->color] ??= self::productPhoto($variant);
+                    // Polo waffle: las mismas tres vistas de la landing (tela, modelo de frente y espalda referencial).
+                    $waffle = self::isWaffle($variant->name);
 
                     return [
                         'id' => (int) $variant->id,
@@ -121,6 +123,10 @@ final class CampaignRemate
                         'talla' => (string) $variant->talla,
                         'hex' => self::colorHex($variant->color) ?? GarmentSwatch::hex($variant->color),
                         'image' => $photos[$variant->color],
+                        'swatch' => $waffle ? self::colorSwatch($variant->color) : null,
+                        'fabric' => $waffle ? self::colorImage($variant->color) : null,
+                        'front' => $waffle ? self::colorFront($variant->color) : null,
+                        'back' => $waffle ? self::colorBackStyle($variant->color) : null,
                         'free' => $row['free'],
                     ];
                 })->values()->all();
@@ -367,6 +373,12 @@ final class CampaignRemate
     public static function colorSwatch(?string $color): ?string
     {
         return self::colorFile($color, 'images/campana/waffle/mini/%s.jpg');
+    }
+
+    /** El polo clásico de tela waffle (el de la landing), que tiene fotos de tela, frente y espalda por color. */
+    public static function isWaffle(?string $product): bool
+    {
+        return (bool) preg_match('/\b(clasico|waffle|wafle)\b/', \Illuminate\Support\Str::slug((string) $product, ' '));
     }
 
     /** Foto del modelo de frente con el polo de ese color («palo rosa» → frente/rosa.jpg). */
