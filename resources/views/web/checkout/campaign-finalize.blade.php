@@ -481,6 +481,28 @@
                 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                 const order = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
                 const bySize = (a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99);
+                // Fotos de cada color: se bajan en segundo plano y se cambian cuando ya están listas (cambio inmediato).
+                const loaded = new Map();
+                const warm = (url) => {
+                    if (!url) return Promise.resolve();
+                    if (!loaded.has(url)) {
+                        const img = new Image();
+                        img.decoding = 'async';
+                        img.src = url;
+                        loaded.set(url, (img.decode ? img.decode() : Promise.resolve()).catch(() => {}));
+                    }
+                    return loaded.get(url);
+                };
+                const swap = (img, url) => {
+                    img.dataset.want = url || '';
+                    if (!url || img.getAttribute('src') === url) return;
+                    warm(url).then(() => { if (img.dataset.want === url) img.src = url; });
+                };
+                const warmAll = (variants) => {
+                    const urls = [...new Set(variants.flatMap((v) => [v.fabric, v.front, v.image, /url\(['"]?([^'")]+)/.exec(v.back || '')?.[1]]).filter(Boolean))];
+                    const go = () => urls.forEach(warm);
+                    'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
+                };
                 let stored = {};
                 try { stored = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch { stored = {}; }
 
@@ -528,26 +550,54 @@
                     const unit = item.units[item.active];
                     const colors = [...new Map(item.variants.map((v) => [v.color, v])).values()];
                     const sizes = [...new Set(item.variants.map((v) => v.talla))].sort(bySize);
-                    const shown = colors.find((v) => v.color === unit.color);
+                    // Sin color elegido se muestra el primero de muestra (como en la landing).
+                    const shown = colors.find((v) => v.color === unit.color) ?? colors[0];
                     const done = isDone(item, unit);
                     const hint = done ? 'Lista' : !unit.color && !unit.size ? 'Por elegir' : !unit.color ? 'Falta color' : 'Falta talla';
                     const name = item.row.dataset.name;
+                    const dot = (v) => `${esc(v.hex)}${v.swatch ? ` url('${esc(v.swatch)}') center/cover` : ''}`;
 
-                    box.innerHTML = `
-                        <div class="ckf-uslots" role="tablist" aria-label="Prendas de ${esc(name)}">${item.units.map((u, i) => `
-                            <button type="button" class="ckf-uslot os-focus${item.bad && !isDone(item, u) ? ' is-bad' : ''}" role="tab" aria-selected="${i === item.active}" data-unit="${i}" aria-label="Prenda ${i + 1}">
-                                <i class="ckf-udot" style="background:${esc(colors.find((v) => v.color === u.color)?.hex || '#e9e5dc')}"></i>
-                                <span>${i + 1}${isDone(item, u) ? ` · ${esc(u.size)}` : ''}</span>
-                            </button>`).join('')}
+                    // Las tres vistas (tela, frente y espalda, como en la landing) se crean una vez: al cambiar de color solo
+                    // cambia la foto, ya descargada, así no parpadea.
+                    if (!box.querySelector('[data-remate-media]')) {
+                        box.innerHTML = `<div data-remate-top class="ckf-units-part"></div>
+                            <div class="cp-media ckf-media" data-remate-media>
+                                <div class="cp-fabric" data-m-fabric-box><img alt="" data-m-fabric width="400" height="400"><span class="cp-cap" aria-hidden="true" data-m-fabric-cap>Textura</span></div>
+                                <div class="cp-view" data-m-view><img alt="" data-m-front width="300" height="400"><span class="cp-cap" aria-hidden="true">Frente</span></div>
+                                <div class="cp-view" data-m-view><i class="cp-back" data-m-back></i><span class="cp-cap" aria-hidden="true">Espalda <small>Referencial</small></span></div>
+                            </div>
+                            <div data-remate-body class="ckf-units-part"></div>`;
+                        warmAll(item.variants);
+                    }
+                    const media = box.querySelector('[data-remate-media]');
+                    const views = Boolean(shown.fabric && shown.front);
+                    media.classList.toggle('is-single', !views);
+                    media.querySelectorAll('[data-m-view]').forEach((view) => { view.hidden = !views; });
+                    media.querySelector('[data-m-fabric-cap]').textContent = views ? 'Textura' : `${name} · ${shown.color}`;
+                    media.querySelector('[data-m-fabric-box]').style.backgroundColor = shown.hex;
+                    const fabric = media.querySelector('[data-m-fabric]');
+                    swap(fabric, views ? shown.fabric : shown.image);
+                    fabric.alt = views ? `Textura en ${shown.color.toLowerCase()}` : `${name} en ${shown.color.toLowerCase()}`;
+                    const front = media.querySelector('[data-m-front]');
+                    swap(front, shown.front);
+                    front.alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
+                    media.querySelector('[data-m-back]').setAttribute('style', shown.back || '');
+
+                    box.querySelector('[data-remate-top]').innerHTML = `
+                        <div class="ckf-uslots" role="tablist" aria-label="Prendas de ${esc(name)}">${item.units.map((u, i) => {
+                            const picked = colors.find((v) => v.color === u.color);
+                            return `
+                            <button type="button" class="ckf-uslot os-focus${item.bad && !isDone(item, u) ? ' is-bad' : ''}${isDone(item, u) ? ' is-done' : ''}" role="tab" aria-selected="${i === item.active}" data-unit="${i}" aria-label="Prenda ${i + 1}">
+                                <i class="ckf-udot" style="background:${picked ? dot(picked) : '#e9e5dc'}"></i>
+                                <span>${i + 1}${isDone(item, u) ? ` · ${esc(u.size)} ✓` : ''}</span>
+                            </button>`;
+                        }).join('')}
                         </div>
-                        <div class="ckf-upk"><span class="bt">PRENDA ${item.active + 1}</span><span class="pkc">COLOR: <b>${unit.color ? esc(unit.color) : 'elige uno'}</b></span><span class="pkh${done ? ' is-done' : ''}">${hint}</span></div>
-                        <div class="ckf-upend" style="${shown ? `background-color:${esc(shown.hex)};${shown.image ? `background-image:url('${esc(shown.image)}');background-size:cover` : ''}` : ''}">
-                            ${shown?.image ? '' : '<span class="ph">ELIGE UN COLOR</span>'}
-                            <span class="chip">${esc(name)}${unit.color ? ` · ${esc(unit.color)}` : ''}</span>
-                        </div>
+                        <div class="ckf-upk"><span class="bt">PRENDA ${item.active + 1}</span><span class="pkc">COLOR: <b>${unit.color ? esc(unit.color) : 'elige uno'}</b></span><span class="pkh${done ? ' is-done' : ''}">${hint}</span></div>`;
+                    box.querySelector('[data-remate-body]').innerHTML = `
                         <div class="ckf-udots" role="radiogroup" aria-label="Color">${colors.map((v) => `
                             <button type="button" class="ckf-udbtn os-focus" role="radio" aria-checked="${v.color === unit.color}" data-ucolor="${esc(v.color)}" aria-label="${esc(v.color)}" title="${esc(v.color)}">
-                                <i class="ckf-udot" style="background:${esc(v.hex)}"></i></button>`).join('')}
+                                <i class="ckf-udot" style="background:${dot(v)}"></i></button>`).join('')}
                         </div>
                         <p class="ckf-label">TALLA</p>
                         <div class="ckf-upills" role="radiogroup" aria-label="Talla">${sizes.map((size) => `

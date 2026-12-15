@@ -12,6 +12,7 @@ use App\Models\Admin\StatusOrder;
 use App\Models\Admin\TipoDocumento;
 use App\Models\Admin\TipoEnvio;
 use App\Models\Admin\TipoRegistro;
+use App\Models\CustomerAccount;
 use App\Services\Payments\IzipayGateway;
 use App\Services\Payments\PaymentSimulator;
 use Illuminate\Support\Collection;
@@ -410,17 +411,23 @@ class Checkout
             $documentType = TipoDocumento::query()->firstOrCreate(['code' => $customer['doc_type']], ['name' => $customer['doc_type']]);
             $register = TipoRegistro::query()->firstOrCreate(['name' => 'Web']);
             // El correo es opcional: sin él, la clienta se reconoce por su celular.
-            $client = Cliente::query()->updateOrCreate(
-                filled($customer['email'] ?? null) ? ['email' => $customer['email']] : ['cel' => $customer['phone']],
-                [
-                    'name' => $customer['nombres'],
-                    'apellidos' => $customer['apellidos'],
-                    'cel' => $customer['phone'],
-                    'documento_identidad' => $customer['doc_number'],
-                    'tipo_documento_id' => $documentType->id,
-                    'tipo_registro_id' => $register->id,
-                ],
-            );
+            $email = filled($customer['email'] ?? null) ? mb_strtolower(trim((string) $customer['email'])) : null;
+            $existing = $email !== null
+                ? Cliente::query()->whereRaw('lower(email) = ?', [$email])->first()
+                : Cliente::query()->where('cel', $customer['phone'])->first();
+            $attributes = [
+                'email' => $email ?? $existing?->email,
+                'name' => $customer['nombres'],
+                'apellidos' => $customer['apellidos'],
+                'cel' => $customer['phone'],
+                'documento_identidad' => $customer['doc_number'],
+                'tipo_documento_id' => $documentType->id,
+                'tipo_registro_id' => $register->id,
+            ];
+            $client = $existing ? tap($existing)->update($attributes) : Cliente::query()->create($attributes);
+
+            // Pedido de invitado: si hay una cuenta con el correo ya verificado, el pedido queda en su cuenta.
+            $accountId ??= $email !== null ? CustomerAccount::verifiedByEmail($email)?->id : null;
 
             $subtotal = self::linesSubtotal($lines);
             $regular = round((float) $lines->sum(fn (array $line) => $line['regular'] ?? $line['price'] * $line['qty']), 2);
@@ -466,6 +473,8 @@ class Checkout
                 'cliente_id' => $client->id,
                 // Cuenta del comprador que inició sesión (la pone el servidor); nula en pedidos de invitados.
                 'customer_account_id' => $accountId,
+                // Enlace de campaña del que vino el pedido (embudo en Admin → Enlaces de campaña).
+                'campaign_link_id' => CampaignStats::linkForOrder(),
                 'cliente_name' => trim($customer['nombres'].' '.$customer['apellidos']),
                 'cliente_cel' => $customer['phone'],
                 'email' => $customer['email'] ?? null,
@@ -481,6 +490,9 @@ class Checkout
                 'distrito_id' => $customer['distrito_id'] ?? null,
                 'direccion' => $customer['address'] ?? null,
                 'referencia' => $customer['reference'] ?? null,
+                // Punto marcado en el mapa (solo delivery a domicilio; opcional): va al CRM como coordenadas.
+                'delivery_lat' => $customer['delivery'] === 'domicilio' && filled($customer['delivery_lat'] ?? null) ? round((float) $customer['delivery_lat'], 7) : null,
+                'delivery_lng' => $customer['delivery'] === 'domicilio' && filled($customer['delivery_lng'] ?? null) ? round((float) $customer['delivery_lng'], 7) : null,
                 'tipo_comprobante' => $customer['invoice'],
                 'ruc' => $customer['ruc'] ?? null,
                 'razon_social' => $customer['razon_social'] ?? null,

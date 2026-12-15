@@ -114,6 +114,8 @@ final class CampaignRemate
                 ->map(function (array $row) use (&$photos) {
                     $variant = $row['variant'];
                     $photos[$variant->color] ??= self::productPhoto($variant);
+                    // Polo waffle: las mismas tres vistas de la landing (tela, modelo de frente y espalda referencial).
+                    $waffle = self::isWaffle($variant->name);
 
                     return [
                         'id' => (int) $variant->id,
@@ -121,6 +123,10 @@ final class CampaignRemate
                         'talla' => (string) $variant->talla,
                         'hex' => self::colorHex($variant->color) ?? GarmentSwatch::hex($variant->color),
                         'image' => $photos[$variant->color],
+                        'swatch' => $waffle ? self::colorSwatch($variant->color) : null,
+                        'fabric' => $waffle ? self::colorImage($variant->color) : null,
+                        'front' => $waffle ? self::colorFront($variant->color) : null,
+                        'back' => $waffle ? self::colorBackStyle($variant->color) : null,
                         'free' => $row['free'],
                     ];
                 })->values()->all();
@@ -367,6 +373,37 @@ final class CampaignRemate
     public static function colorSwatch(?string $color): ?string
     {
         return self::colorFile($color, 'images/campana/waffle/mini/%s.jpg');
+    }
+
+    /** El polo clásico de tela waffle (el de la landing), que tiene fotos de tela, frente y espalda por color. */
+    public static function isWaffle(?string $product): bool
+    {
+        return (bool) preg_match('/\b(clasico|waffle|wafle)\b/', \Illuminate\Support\Str::slug((string) $product, ' '));
+    }
+
+    /** Foto del modelo de frente con el polo de ese color («palo rosa» → frente/rosa.jpg). */
+    public static function colorFront(?string $color): ?string
+    {
+        return self::colorFile($color, 'images/campana/waffle/frente/%s.jpg');
+    }
+
+    /**
+     * Espalda referencial del modelo: espalda.jpg es una hoja de 4 × 3 fotos; devuelve el estilo CSS que muestra la del
+     * color (fondo y posición), o null si el color no está en la hoja.
+     */
+    public static function colorBackStyle(?string $color): ?string
+    {
+        $order = ['azul', 'cemento', 'melange', 'rosa', 'pacay', 'topo', 'vino', 'beige', 'botella', 'denim', 'negro', 'perla'];
+        $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
+        foreach (array_reverse($words) as $word) {
+            $cell = array_search($word, $order, true);
+            if ($cell !== false) {
+                return sprintf("background-image:url('%s');background-position:%s%% %s%%", asset('images/campana/waffle/espalda.jpg'),
+                    round(($cell % 4) / 3 * 100, 4), round(intdiv($cell, 4) / 2 * 100, 4));
+            }
+        }
+
+        return null;
     }
 
     /** Tono de la tela waffle (paleta de DEMO4.0) para el punto de cada prenda; null si el color no es de la tela. */

@@ -22,9 +22,9 @@
     $pedidosTrend = $trendFor((float) $pedidos30, (float) $pedidosPrev30, 'Sin pedidos en el periodo', 'Primeros pedidos del periodo');
 
     $kpis = [
-        ['label' => 'Ventas (30 días)', 'value' => 'S/ '.number_format((float) $ventas30, 2), 'trend' => $ventasTrend['text'], 'muted' => $ventasTrend['muted']],
+        ['label' => 'Ventas pagadas (30 días)', 'value' => 'S/ '.number_format((float) $ventas30, 2), 'trend' => $ventasTrend['text'], 'muted' => $ventasTrend['muted']],
         ['label' => 'Pedidos', 'value' => (string) $pedidos30, 'trend' => $pedidosTrend['text'], 'muted' => $pedidosTrend['muted']],
-        ['label' => 'Clientes registrados', 'value' => (string) $clientesCount, 'trend' => null, 'muted' => false],
+        ['label' => 'Compradores', 'value' => (string) $clientesCount, 'trend' => $cuentasWebCount.' '.\Illuminate\Support\Str::plural('cuenta', $cuentasWebCount).' web', 'muted' => true],
         ['label' => 'Productos publicados', 'value' => (string) $productosCount, 'trend' => 'En '.$marcasCount.' '.\Illuminate\Support\Str::plural('marca', $marcasCount), 'muted' => false],
     ];
 

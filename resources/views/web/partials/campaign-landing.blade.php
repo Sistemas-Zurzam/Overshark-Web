@@ -1,4 +1,5 @@
-{{-- Landing de campaña (diseño DEMO4.0): título, precio, 5 prendas, tarjeta de color y talla, regalo y barra de compra.
+{{-- Landing de campaña (diseño «Combo a la vista»): portada con precio, 5 prendas, tela + modelo de frente y espalda,
+     color y talla, regalo, resumen «Tu combo» y barra de compra.
      Datos de combo-show.blade.php ($combo, $comboSlots, $units, $photo, $campaignLink). Lógica: resources/js/campaign.js. --}}
 @php
     $money = fn (float $amount) => 'S/ '.number_format($amount, 2);
@@ -18,6 +19,8 @@
             'hex' => \App\Support\CampaignRemate::colorHex($variant->color) ?? \App\Support\GarmentSwatch::hex($variant->color),
             'image' => \App\Support\CampaignRemate::colorImage($variant->color) ?? $photo($variant),
             'swatch' => \App\Support\CampaignRemate::colorSwatch($variant->color),
+            'front' => \App\Support\CampaignRemate::colorFront($variant->color) ?? $photo($variant),
+            'back' => \App\Support\CampaignRemate::colorBackStyle($variant->color),
         ])->values()->all();
         for ($u = 0; $u < max(1, (int) ($slot['quantity'] ?? 1)); $u++) {
             $slotUnits[] = $variantData;
@@ -35,23 +38,24 @@
 @endphp
 <div class="cp" data-campaign-landing data-total="{{ count($slotUnits) }}" data-gift='@json($giftData)' data-gift-active="{{ $giftActive ? 1 : 0 }}">
     <div class="cp-pad">
-        <h1 class="cp-t1">{{ $campaignLink?->headline ?: $combo->name }}</h1>
-        @if ($campaignLink?->rating)
-            <p class="cp-rating">
-                <svg role="img" aria-label="Calificación de clientes: {{ number_format($campaignLink->rating, 1) }} de 5" width="86" height="16" viewBox="0 0 86 16" fill="#B7791F">
-                    @for ($i = 0; $i < 5; $i++)<polygon transform="translate({{ $i * 17.5 }} 0)" points="8,1 10.1,5.6 15,6.2 11.4,9.6 12.4,14.5 8,12 3.6,14.5 4.6,9.6 1,6.2 5.9,5.6"/>@endfor
-                </svg>
-                <span><b>{{ number_format($campaignLink->rating, 1) }}</b>@if ($campaignLink->sold) · {{ number_format($campaignLink->sold) }} combos vendidos @endif</span>
-            </p>
-        @endif
-        <p class="cp-price"><b>{{ $short($comboPrice) }}</b>
-            @if ($regular > $comboPrice)
-                <s>{{ $short($regular) }}</s>
-                <em class="cp-tag">AHORRAS {{ $short($regular - $comboPrice) }}</em>
+        {{-- Portada oscura con la tela de fondo: nombre, calificación, precio y ahorro (diseño «Combo a la vista»). --}}
+        <header class="cp-hero">
+            <img class="cp-hero-bg" src="{{ asset('images/campana/waffle/portada.jpg') }}" alt="" width="960" height="768">
+            <h1 class="cp-t1">{{ $campaignLink?->headline ?: $combo->name }}</h1>
+            @if ($campaignLink?->rating)
+                <p class="cp-rating">
+                    <span class="cp-stars" style="--fill: {{ round(100 - $campaignLink->rating / 5 * 100, 1) }}%" role="img" aria-label="Calificación de clientes: {{ number_format($campaignLink->rating, 1) }} de 5">★★★★★</span>
+                    <span><b>{{ number_format($campaignLink->rating, 1) }} de 5 estrellas</b>@if ($campaignLink->sold) · {{ number_format($campaignLink->sold) }} combos vendidos @endif</span>
+                </p>
             @endif
-            <button type="button" class="cp-guide os-focus" data-cp-guide-open>Guía de tallas</button>
-        </p>
-        <p class="cp-each">{{ count($slotUnits) }} prendas · sale a S/ {{ number_format($comboPrice / max(1, count($slotUnits)), 2) }} c/u</p>
+            <p class="cp-price"><b>{{ $money($comboPrice) }}</b>
+                @if ($regular > $comboPrice)
+                    <s><span class="sr-only">Precio regular </span>{{ $money($regular) }}</s>
+                    <em class="cp-tag">Ahorras {{ $money($regular - $comboPrice) }}</em>
+                @endif
+            </p>
+            <p class="cp-each">{{ count($slotUnits) }} prendas · S/ {{ number_format($comboPrice / max(1, count($slotUnits)), 2) }} c/u</p>
+        </header>
         @if ($campaignLink?->intro)
             <p class="cp-intro">{{ $campaignLink->intro }}</p>
         @endif
@@ -63,7 +67,11 @@
             Regalo activado: 1 prenda extra, gratis
         </div>
 
-        <div class="cp-head"><h2 class="cp-t2">ELIGE TUS {{ count($slotUnits) }} PRENDAS</h2><span data-cp-ready>Llevas 0 de {{ count($slotUnits) }}</span></div>
+        <div class="cp-head">
+            <h2 class="cp-t2">Arma tu combo</h2>
+            <button type="button" class="cp-guide os-focus" data-cp-guide-open aria-haspopup="dialog">Tabla de medidas</button>
+            <p class="cp-ready" aria-live="polite" data-cp-ready>0 de {{ count($slotUnits) }} prendas listas</p>
+        </div>
         <div class="cp-slots" role="tablist" aria-label="Tus prendas">
             @foreach ($slotUnits as $i => $variants)
                 <button type="button" class="cp-slot os-focus" data-cp-slot="{{ $i }}" role="tab" aria-label="Prenda {{ $i + 1 }}">
@@ -74,31 +82,63 @@
         </div>
 
         <section class="cp-card" aria-label="Color y talla">
-            <div class="cp-pk"><span class="cp-bt">PRENDA <span data-cp-active-n>1</span></span><span class="cp-pkc">COLOR: <b data-cp-color-name>elige uno</b></span><span class="cp-pkh" data-cp-hint>Por elegir</span></div>
-            <div class="cp-fabric" style="background-color: {{ $first['hex'] ?? '#ddd' }}">
-                <img src="{{ $first['image'] ?? '' }}" alt="" data-cp-hero width="400" height="150">
-                <span class="cp-chip" data-cp-chip>{{ $first ? mb_strtoupper($first['color']) : '' }}</span>
+            {{-- Tres vistas del color elegido: tela, modelo de frente y espalda (referencial). Tocar el modelo lo amplía. --}}
+            <div class="cp-media">
+                <div class="cp-fabric" style="background-color: {{ $first['hex'] ?? '#ddd' }}">
+                    <img src="{{ $first['image'] ?? '' }}" alt="" data-cp-hero width="400" height="400">
+                    <span class="cp-cap" aria-hidden="true">Textura</span>
+                </div>
+                <button type="button" class="cp-view os-focus" data-cp-zoom aria-haspopup="dialog" aria-label="Ampliar foto del modelo de frente">
+                    <img src="{{ $first['front'] ?? '' }}" alt="" data-cp-front width="300" height="400">
+                    <span class="cp-cap" aria-hidden="true">Frente</span>
+                </button>
+                <button type="button" class="cp-view os-focus" data-cp-zoom aria-haspopup="dialog" aria-label="Ampliar espalda referencial">
+                    <i class="cp-back" data-cp-back style="{{ $first['back'] ?? '' }}"></i>
+                    <span class="cp-cap" aria-hidden="true">Espalda <small>Referencial</small></span>
+                </button>
             </div>
-            <div class="cp-dots" data-cp-colors role="radiogroup" aria-label="Color"></div>
-            <p class="cp-lab">TALLA</p>
-            <div class="cp-pills" data-cp-sizes role="radiogroup" aria-label="Talla"></div>
+            <div class="cp-card-in">
+                <div class="cp-pk"><span class="cp-bt">Prenda <span data-cp-active-n>1</span></span><span class="cp-pkh" data-cp-hint>Por elegir</span></div>
+                <div class="cp-dots" data-cp-colors role="radiogroup" aria-label="Color"></div>
+                <p class="cp-lab">TALLA</p>
+                <div class="cp-pills" data-cp-sizes role="radiogroup" aria-label="Talla"></div>
+            </div>
         </section>
 
         @if ($giftData)
             <section class="cp-card cp-gift" data-cp-gift @unless ($giftActive) hidden @endunless aria-label="Prenda de regalo">
                 <div class="cp-gift-row">
                     <span class="cp-gift-pattern" aria-hidden="true"></span>
-                    <div><p class="cp-bt">PRENDA {{ count($slotUnits) + 1 }} · REGALO</p><p class="cp-gift-copy">Elige la talla de tu regalo. El color es sorpresa.</p></div>
+                    <div><p class="cp-bt">Prenda {{ count($slotUnits) + 1 }} · Regalo</p><p class="cp-gift-copy">Elige la talla de tu regalo. El color es sorpresa.</p></div>
                 </div>
                 <div class="cp-pills" data-cp-gift-sizes role="radiogroup" aria-label="Talla del regalo"></div>
             </section>
         @endif
 
-        <ul class="cp-trust">
-            <li>CAMBIO<br>EN 7 DÍAS</li>
-            <li>ENVÍO<br>{{ $shipFrom > 0 ? 'DESDE '.$short($shipFrom) : 'A TODO EL PERÚ' }}</li>
-            <li>PAGO<br>SEGURO</li>
-        </ul>
+        <section class="cp-sum" aria-label="Tu combo">
+            <h2>Tu combo</h2>
+            <ol data-cp-summary>
+                @foreach ($slotUnits as $i => $variants)
+                    <li><i></i><span>Prenda {{ $i + 1 }}</span><span>Por elegir</span></li>
+                @endforeach
+            </ol>
+        </section>
+    </div>
+
+    {{-- Fotos ampliadas del modelo: frente y espalda del color de la prenda activa. --}}
+    <div class="cp-ov" data-cp-model hidden>
+        <div class="cp-sheet cp-model" role="dialog" aria-modal="true" aria-labelledby="cp-model-title">
+            <div class="cp-sheet-top">
+                <h2 class="cp-model-t" id="cp-model-title" data-cp-model-title>Modelo</h2>
+                <button type="button" class="cp-x os-focus" data-cp-model-close aria-label="Cerrar fotos del modelo">
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <div class="cp-model-grid">
+                <figure><div class="cp-model-art"><img alt="Vista frontal del modelo" data-cp-model-front></div><figcaption>Frente</figcaption></figure>
+                <figure><div class="cp-model-art"><i class="cp-back" role="img" aria-label="Vista de espalda referencial" data-cp-model-back></i></div><figcaption>Espalda <small>Imagen referencial</small></figcaption></figure>
+            </div>
+        </div>
     </div>
 
     {{-- La guía sale siempre. Medidas del enlace (Admin → Enlaces de campaña); si no hay, la imagen de guía del producto;
@@ -165,7 +205,7 @@
     <script type="application/json" data-cp-units>@json($slotUnits)</script>
 
     <div class="cp-bar">
-        <div><small data-cp-count>Llevas 0 de {{ count($slotUnits) }}</small><strong>{{ $money($comboPrice) }}</strong></div>
-        <button type="submit" form="cp-form" class="cp-buy os-focus" data-cp-submit>ELIGE {{ count($slotUnits) }} MÁS</button>
+        <div><small data-cp-count>0 de {{ count($slotUnits) }} prendas listas</small><strong>{{ $money($comboPrice) }}</strong></div>
+        <button type="submit" form="cp-form" class="cp-buy os-focus" data-cp-submit>COMPLETAR PRENDA</button>
     </div>
 </div>

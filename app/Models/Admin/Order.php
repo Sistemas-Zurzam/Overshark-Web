@@ -14,7 +14,8 @@ class Order extends Model
         'email', 'subtotal', 'descuento', 'ofertas', 'envio', 'entrega', 'agencia', 'referencia', 'tipo_comprobante', 'ruc', 'razon_social',
         'metodo_pago_nombre', 'comprobante_pago', 'checkout_token', 'separo', 'pago_monto', 'pago_referencia', 'payment_gateway',
         'fraud_alert_at', 'fraud_alert_detail', 'fraud_alert_reviewed_at',
-        'pago_qr', 'pago_qr_expira', 'pago_reportado_at', 'pago_confirmado_por', 'pago_confirmado_at', 'acepta_whatsapp', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id',
+        'pago_qr', 'pago_qr_expira', 'pago_reportado_at', 'pago_confirmado_por', 'pago_confirmado_at', 'acepta_whatsapp', 'agencia_shalom_id', 'nota_venta', 'crm_sale_id', 'fecha_envio', 'customer_account_id', 'campaign_link_id', 'delivery_lat', 'delivery_lng',
+        'is_test', 'test_note', 'test_marked_at',
         'zazu_reservation_id', 'zazu_reservation_alert',
     ];
 
@@ -33,10 +34,18 @@ class Order extends Model
             'pago_reportado_at' => 'datetime',
             'pago_confirmado_at' => 'datetime',
             'acepta_whatsapp' => 'boolean',
+            'is_test' => 'boolean',
+            'test_marked_at' => 'datetime',
             'fecha_envio' => 'date',
             'fraud_alert_at' => 'datetime',
             'fraud_alert_reviewed_at' => 'datetime',
         ];
+    }
+
+    /** Pedidos reales: sin los marcados como prueba o internos desde el panel. Los reportes usan este filtro. */
+    public function scopeReal($query)
+    {
+        return $query->where($query->getModel()->getTable().'.is_test', false);
     }
 
     /** Pedido contraentrega (con o sin separo). */

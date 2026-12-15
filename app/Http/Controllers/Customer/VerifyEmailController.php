@@ -19,6 +19,7 @@ class VerifyEmailController extends Controller
         if (! $account->hasVerifiedEmail()) {
             $account->markEmailAsVerified();
         }
+        $account->adoptGuestOrders();
 
         return redirect()->route('customer.account')->with('status', 'Tu correo quedó verificado.');
     }

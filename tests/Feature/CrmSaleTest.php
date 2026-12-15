@@ -146,7 +146,9 @@ class CrmSaleTest extends TestCase
         $this->assertSame('web', $request['source']);
         $this->assertSame($order->number_zazu, $request['external_reference']);
         $this->assertSame(['name' => 'Ana Ríos', 'phone' => '987654321', 'document_type' => 'DNI', 'document' => '12345678'], $request['customer']);
-        $this->assertSame(['type' => 'delivery', 'address' => 'Av. Larco 123', 'reference' => 'Frente al parque', 'district' => 'MIRAFLORES', 'province' => 'LIMA', 'department' => 'LIMA'], $request['delivery']);
+        $this->assertSame(['type' => 'delivery', 'address' => 'Av. Larco 123', 'reference' => 'Frente al parque', 'district' => 'MIRAFLORES', 'province' => 'LIMA', 'department' => 'LIMA', 'latitude' => -12.1211, 'longitude' => -77.0297], $request['delivery']);
+        // El punto del mapa queda en el pedido (y va al CRM para el motorizado).
+        $this->assertEquals([-12.1211, -77.0297], [(float) $order->fresh()->delivery_lat, (float) $order->fresh()->delivery_lng]);
         $this->assertEquals([['sku' => 'OVER_REF0100', 'quantity' => 2, 'unit_price' => 40, 'cross' => false]], $request['items']);
         $this->assertEquals(15, $request['shipping_cost']);
         $this->assertEquals([['method' => 'Tarjeta', 'amount' => 95, 'reference' => 'txn_'.$order->id.'_test', 'paid_at' => now()->toDateString()]], $request['payments']);

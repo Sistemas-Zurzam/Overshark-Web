@@ -40,16 +40,17 @@ Route::middleware('jwt.auth')->group(function () {
         $periodStart = $now->copy()->subDays(30);
         $prevPeriodStart = $now->copy()->subDays(60);
 
-        $paidOrdersBetween = fn ($from, $to) => Order::query()
+        $paidOrdersBetween = fn ($from, $to) => Order::query()->real()
             ->whereBetween('created_at', [$from, $to])
             ->whereHas('statusOrder', fn ($query) => $query->whereIn('name', OrderPayments::PAID_STATUSES));
 
         return view('admin.dashboard', [
             'ventas30' => (clone $paidOrdersBetween($periodStart, $now))->sum('pago_monto'),
             'ventasPrev30' => (clone $paidOrdersBetween($prevPeriodStart, $periodStart))->sum('pago_monto'),
-            'pedidos30' => Order::query()->whereBetween('created_at', [$periodStart, $now])->count(),
-            'pedidosPrev30' => Order::query()->whereBetween('created_at', [$prevPeriodStart, $periodStart])->count(),
+            'pedidos30' => Order::query()->real()->whereBetween('created_at', [$periodStart, $now])->count(),
+            'pedidosPrev30' => Order::query()->real()->whereBetween('created_at', [$prevPeriodStart, $periodStart])->count(),
             'clientesCount' => Cliente::query()->count(),
+            'cuentasWebCount' => \App\Models\CustomerAccount::query()->count(),
             'productosCount' => Producto::query()->count(),
             'marcasCount' => Brand::query()->active()->count(),
             'reclamosPendientes' => LibroReclamacion::query()->whereNull('responded_at')->count(),
@@ -63,6 +64,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/pedidos/exportar-csv', [OrderController::class, 'exportCsv'])->name('pedidos.export');
     Route::get('/pedidos/{order}', [OrderController::class, 'show'])->name('pedidos.show');
     Route::patch('/pedidos/{order}/estado', [OrderController::class, 'updateStatus'])->name('pedidos.status');
+    Route::patch('/pedidos/{order}/prueba', [OrderController::class, 'markTest'])->name('pedidos.test');
     Route::post('/pedidos/{order}/confirmar-pago', [OrderController::class, 'confirmPayment'])->name('pedidos.payment.confirm');
     Route::post('/pedidos/{order}/rechazar-pago', [OrderController::class, 'rejectPayment'])->name('pedidos.payment.reject');
     Route::patch('/pedidos/{order}/alerta-fraude', [OrderController::class, 'reviewFraudAlert'])->name('pedidos.fraud-alert.review');
@@ -71,6 +73,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::post('/pedidos/{order}/correo/reenviar', [OrderController::class, 'resendEmail'])->name('pedidos.email.resend');
     Route::get('/clientes', [ClienteController::class, 'index'])->name('clientes.index');
     Route::get('/clientes/{cliente}', [ClienteController::class, 'show'])->name('clientes.show');
+    Route::patch('/clientes/{cliente}/prueba', [ClienteController::class, 'markTest'])->name('clientes.test');
     Route::post('/clientes/cuentas/{account}/verificacion', [ClienteController::class, 'resendVerification'])->middleware('throttle:10,1')->name('clientes.verification.send');
     Route::get('/agencias-shalom', [CourierController::class, 'index'])->name('agencias.index');
     Route::get('/reclamos', [LibroReclamacionController::class, 'index'])->name('reclamos.index');
