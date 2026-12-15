@@ -44,7 +44,7 @@ class SiteContent
             ],
             'proveedor' => ['razon_social' => '', 'ruc' => '', 'domicilio' => '', 'canal' => ''],
             'contacto' => [
-                'email' => 'ventas@overshark.com',
+                'email' => 'atencioncliente@livex-agency.com.pe',
                 'horario' => '9am a 6pm L-V',
                 'whatsapp' => '',
                 'whatsapp_message' => '',

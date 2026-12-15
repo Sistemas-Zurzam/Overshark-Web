@@ -84,14 +84,17 @@ if (details) {
         if ((coverage.holes || []).some((hole) => pointInRing(lat, lng, hole))) return false;
         return !exclusions.some((polygon) => pointInRing(lat, lng, polygon));
     };
-    const setCoverageStatus = (message, covered = null, offerAgency = false) => {
+    // offerAgency: muestra «Enviar por courier». outside: además el aviso de fuera de cobertura junto a la dirección.
+    const setCoverageStatus = (message, covered = null, offerAgency = false, outside = false) => {
         coverageStatus.textContent = message;
         coverageStatus.classList.toggle('text-[#147d5b]', covered === true);
         coverageStatus.classList.toggle('text-[#a3261c]', covered === false);
         coverageStatus.classList.toggle('text-[#65717c]', covered === null);
         switchAgencyButton.hidden = !offerAgency;
-        switchHint.classList.toggle('hidden', !offerAgency);
+        switchHint.classList.toggle('hidden', !outside);
     };
+    // Delivery solo dentro de la cobertura: fuera de ella se avisa y se ofrece el envío por courier (agencia Shalom).
+    const OUTSIDE = 'El punto está fuera del área verde de delivery.';
     const setDeliveryPoint = (latlng) => {
         const lat = Number(latlng.lat.toFixed(7));
         const lng = Number(latlng.lng.toFixed(7));
@@ -99,16 +102,13 @@ if (details) {
         deliveryLng.value = lng;
         coverageMarker.setPosition({ lat, lng });
         const covered = isCovered(lat, lng);
-        setCoverageStatus(
-            covered ? 'Dirección ubicada dentro de la cobertura de delivery.' : 'Dirección fuera de cobertura. Cambia a agencia Shalom o recojo en almacén.',
-            covered,
-            !covered,
-        );
+        setCoverageStatus(covered ? 'Dirección ubicada dentro de la cobertura de delivery.' : OUTSIDE, covered, !covered, !covered);
+        return covered;
     };
     const clearDeliveryPoint = () => {
         deliveryLat.value = '';
         deliveryLng.value = '';
-        setCoverageStatus('Opcional: marca tu dirección en el mapa. Si no, basta con la dirección escrita.');
+        setCoverageStatus('Ubica tu dirección: toca el punto en el mapa o búscala con el botón de arriba. Si no, al continuar la buscamos por ti.');
     };
     const initCoverageMap = () => {
         if (coverageMap || !coverageMapElement) return Promise.resolve();
@@ -155,12 +155,13 @@ if (details) {
         return coverageMapPromise;
     };
 
+    // Busca la dirección escrita y pone el punto. Devuelve 'covered', 'outside', 'notfound' o 'error'.
     const searchDeliveryAddress = async () => {
         const address = addressInput.value.trim();
         if (!address) {
             setCoverageStatus('Escribe tu dirección exacta antes de buscarla.', false);
             addressInput.focus();
-            return;
+            return 'notfound';
         }
 
         const department = currentDepartment();
@@ -172,7 +173,7 @@ if (details) {
 
         try {
             await initCoverageMap();
-            if (!coverageMap) return;
+            if (!coverageMap) return 'error';
 
             const { Geocoder } = await window.google.maps.importLibrary('geocoding');
             const geocoder = new Geocoder();
@@ -182,17 +183,18 @@ if (details) {
                 region: 'PE',
             });
             if (!results.length) {
-                setCoverageStatus('Google Maps no encontró esa dirección. Prueba agregando calle, número y distrito.', false);
-                return;
+                setCoverageStatus('No encontramos esa dirección en el mapa. Toca el punto exacto en el mapa o elige envío por courier (agencia Shalom).', false, true);
+                return 'notfound';
             }
 
             const point = results[0].geometry.location.toJSON();
             coverageMap.setCenter(point);
             coverageMap.setZoom(16);
-            setDeliveryPoint(point);
+            return setDeliveryPoint(point) ? 'covered' : 'outside';
         } catch (error) {
             console.error('No se pudo buscar la dirección de delivery:', error);
-            setCoverageStatus('No pudimos buscar la dirección. Revisa que Geocoding API esté habilitada para esta clave.', false);
+            setCoverageStatus('No pudimos ubicar tu dirección. Toca el punto exacto en el mapa o elige envío por courier (agencia Shalom).', false, true);
+            return 'error';
         } finally {
             addressSearchButton.disabled = false;
         }
@@ -419,14 +421,32 @@ if (details) {
         $('[data-ck-razon]').required = isInvoice;
     }));
 
-    details.addEventListener('submit', (event) => {
+    // Delivery solo con la dirección ubicada dentro de la cobertura (el servidor también lo comprueba). Sin punto, se busca
+    // la dirección escrita y, si queda dentro, se continúa solo; fuera o sin encontrarla, se sugiere el courier.
+    let locating = false;
+    details.addEventListener('submit', async (event) => {
         if (!homeRadio.checked) return;
-        // El punto del mapa es opcional: sin él vale la dirección escrita (el equipo la confirma por WhatsApp).
-        if (!deliveryLat.value || !deliveryLng.value) return;
-        if (!isCovered(Number(deliveryLat.value), Number(deliveryLng.value))) {
-            event.preventDefault();
-            setCoverageStatus('La dirección está fuera de cobertura. Elige agencia Shalom o recojo en almacén.', false, true);
-            coveragePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const hasPoint = deliveryLat.value !== '' && deliveryLng.value !== '';
+        if (hasPoint && isCovered(Number(deliveryLat.value), Number(deliveryLng.value))) return;
+        event.preventDefault();
+        const blocked = () => coveragePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (hasPoint) {
+            setCoverageStatus(OUTSIDE, false, true, true);
+            blocked();
+            return;
+        }
+        if (locating || !addressInput.value.trim()) {
+            if (!locating) setCoverageStatus('Escribe tu dirección y ubícala en el mapa.', false);
+            blocked();
+            return;
+        }
+        locating = true;
+        const result = await searchDeliveryAddress();
+        locating = false;
+        if (result === 'covered') {
+            details.requestSubmit();
+        } else {
+            blocked();
         }
     });
     // Evita el doble envío y vuelve a habilitar el botón si la clienta regresa con Atrás.
@@ -484,6 +504,10 @@ if (payment) {
     payment.querySelectorAll('[data-ck-pay-now], [data-ck-method]').forEach((radio) => radio.addEventListener('change', render));
     terms?.addEventListener('change', render);
     payment.addEventListener('submit', (event) => {
+        // Otro paso frenó el envío (p. ej. la dirección aún se está ubicando en el mapa): el botón queda listo.
+        if (event.defaultPrevented) {
+            return;
+        }
         if (submit.disabled) {
             event.preventDefault();
             return;

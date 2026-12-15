@@ -48,7 +48,7 @@ class SiteContentTest extends TestCase
 
         $this->get(route('web.contact'))
             ->assertOk()
-            ->assertSee('ventas@overshark.com')
+            ->assertSee('atencioncliente@livex-agency.com.pe')
             ->assertSee('9am a 6pm L-V')
             ->assertSee('<dt>Delivery en Lima</dt><dd>S/ 15</dd>', false)
             ->assertSee('<dt>Envío por agencia Shalom</dt><dd>S/ 14</dd>', false)
@@ -91,7 +91,7 @@ class SiteContentTest extends TestCase
 
     public function test_only_what_differs_from_the_default_is_stored(): void
     {
-        $this->save(['envio' => ['home' => '15', 'agency' => '11'], 'contacto' => ['email' => 'ventas@overshark.com', 'horario' => '10am a 7pm']]);
+        $this->save(['envio' => ['home' => '15', 'agency' => '11'], 'contacto' => ['email' => 'atencioncliente@livex-agency.com.pe', 'horario' => '10am a 7pm']]);
 
         $saved = PageContent::contentFor(SiteContent::SLUG);
         $this->assertArrayNotHasKey('home', $saved['envio']);

@@ -110,11 +110,16 @@ final class CampaignRemate
             // Cada color con su foto y sus tallas libres: la clienta elige color y talla de cada unidad (diseño DEMO4.0).
             // $used no cuenta el remate propio, así que sus unidades ya en el carrito siguen libres para ella.
             $photos = [];
+            $galleries = [];
             $variants = $rows
-                ->map(function (array $row) use (&$photos) {
+                ->map(function (array $row) use (&$photos, &$galleries) {
                     $variant = $row['variant'];
                     $photos[$variant->color] ??= self::productPhoto($variant);
+                    $galleries[$variant->color] ??= self::colorGallery($variant);
+                    $gallery = $galleries[$variant->color];
                     // Polo waffle: las mismas tres vistas de la landing (tela, modelo de frente y espalda referencial).
+                    // Otras prendas: su foto de frente, la tela de cerca (la misma foto ampliada) y la espalda si su
+                    // galería del color tiene una segunda foto.
                     $waffle = self::isWaffle($variant->name);
 
                     return [
@@ -125,8 +130,9 @@ final class CampaignRemate
                         'image' => $photos[$variant->color],
                         'swatch' => $waffle ? self::colorSwatch($variant->color) : null,
                         'fabric' => $waffle ? self::colorImage($variant->color) : null,
-                        'front' => $waffle ? self::colorFront($variant->color) : null,
+                        'front' => $waffle ? self::colorFront($variant->color) : ($photos[$variant->color] ?: null),
                         'back' => $waffle ? self::colorBackStyle($variant->color) : null,
+                        'back_image' => $waffle ? null : ($gallery[1] ?? null),
                         'free' => $row['free'],
                     ];
                 })->values()->all();
@@ -159,6 +165,13 @@ final class CampaignRemate
             ->where('product_name', $variant->name)->where('color', $variant->color)->first();
 
         return (string) ($gallery?->imageUrls()[0] ?? $variant->imageUrl() ?? '');
+    }
+
+    /** Todas las fotos del color de la prenda (Admin → fotos por color), en su orden. */
+    private static function colorGallery(Producto $variant): array
+    {
+        return \App\Models\Admin\ProductoColorImage::query()
+            ->where('product_name', $variant->name)->where('color', $variant->color)->first()?->imageUrls() ?? [];
     }
 
     /**

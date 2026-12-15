@@ -38,8 +38,8 @@
             <div>
                 <h2>Envíos a todo el Perú</h2>
                 <ul>
-                    <li>{{ \App\Support\SiteContent::t('Lima: delivery {lima}') }}</li>
-                    <li>{{ \App\Support\SiteContent::t('Agencia Shalom: {agencia}') }}</li>
+                    <li>Lima: delivery a domicilio</li>
+                    <li>Provincias: agencia Shalom</li>
                     <li>Recojo en almacén: gratis</li>
                 </ul>
             </div>

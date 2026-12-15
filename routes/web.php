@@ -748,17 +748,15 @@ Route::post('/checkout/datos-personales', function (Request $request) use ($plac
         'razon_social.required_if' => 'Para factura necesitamos la razón social.',
     ]);
 
+    // Delivery a domicilio solo dentro de la cobertura: la dirección tiene que estar ubicada en el mapa (el navegador busca la
+    // dirección escrita o la clienta marca el punto) y ese punto, dentro del área. Fuera de ella: courier (agencia Shalom).
     if ($validated['delivery'] === 'domicilio') {
         $hasPoint = filled($validated['delivery_lat'] ?? null) && filled($validated['delivery_lng'] ?? null);
-        // Con punto en el mapa: debe estar dentro de la cobertura. Sin punto (dirección escrita a mano): el distrito
-        // debe ser de Lima o Callao; el equipo confirma la dirección por WhatsApp.
-        if ($hasPoint && ! \App\Support\DeliveryCoverage::contains((float) $validated['delivery_lat'], (float) $validated['delivery_lng'])) {
-            return back()->withInput()->withErrors(['delivery' => 'La dirección marcada está fuera de la cobertura de delivery. Elige recojo en agencia Shalom o en almacén.']);
+        if (! $hasPoint) {
+            return back()->withInput()->withErrors(['delivery' => 'Ubica tu dirección en el mapa para confirmar que llega el delivery. Si no la encuentras, elige envío por courier (agencia Shalom).']);
         }
-        $province = DB::table('distritos')->join('provincias', 'provincias.id', '=', 'distritos.provincia_id')
-            ->where('distritos.id', $validated['distrito_id'])->value('provincias.name');
-        if (! $hasPoint && ! in_array(mb_strtoupper(trim((string) $province)), ['LIMA', 'CALLAO'], true)) {
-            return back()->withInput()->withErrors(['delivery' => 'El delivery a domicilio es solo para Lima y Callao. Elige recojo en agencia Shalom o en almacén.']);
+        if (! \App\Support\DeliveryCoverage::contains((float) $validated['delivery_lat'], (float) $validated['delivery_lng'])) {
+            return back()->withInput()->withErrors(['delivery' => 'Tu dirección está fuera de la cobertura de delivery. Te lo enviamos por courier: elige una agencia Shalom cerca de ti.']);
         }
     }
 

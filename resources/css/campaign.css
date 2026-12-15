@@ -253,8 +253,11 @@ button.cps-no { background: none; border: 0; font-family: inherit; cursor: point
 /* Tela, frente y espalda del color, como en la landing (.cp-media). */
 .ckf-media { height: clamp(170px, 46vw, 210px); margin: 0 -12px; }
 .ckf-media.is-single { grid-template-columns: 1fr; }
+.ckf-media.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ckf-media .cp-view { cursor: default; }
-.ckf-media .cp-view[hidden] { display: none; }
+.ckf-media .cp-view[hidden], .ckf-media [hidden] { display: none; }
+/* Sin foto de la tela: la de frente, ampliada sobre el pecho, hace de «Textura». */
+.ckf-media .cp-fabric img.is-zoom { transform: scale(2.6); object-position: 50% 45%; }
 .ckf-uslot.is-done { background: #f8e3df; }
 .ckf-udots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .ckf-udbtn { height: 44px; background: none; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }

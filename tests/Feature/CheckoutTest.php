@@ -107,10 +107,14 @@ class CheckoutTest extends TestCase
         $this->post(route('web.checkout.personal.store'), $this->customer(['distrito_id' => $this->wanchaq->id, 'delivery_lat' => -13.5226, 'delivery_lng' => -71.9673]))
             ->assertSessionHasErrors('delivery');
 
-        // Sin punto en el mapa (dirección escrita a mano): vale en Lima, no fuera de Lima y Callao.
-        $this->post(route('web.checkout.personal.store'), $this->customer(['distrito_id' => $this->wanchaq->id, 'delivery_lat' => null, 'delivery_lng' => null]))
-            ->assertSessionHasErrors(['delivery' => 'El delivery a domicilio es solo para Lima y Callao. Elige recojo en agencia Shalom o en almacén.']);
-        $this->post(route('web.checkout.personal.store'), $this->customer(['delivery_lat' => null, 'delivery_lng' => null, 'reference' => 'Casa de mi mamá, puerta verde']))
+        // Delivery solo dentro de la cobertura: sin ubicar la dirección en el mapa no pasa, aunque el distrito sea de Lima,
+        // y un punto de Lima fuera del área (Ancón) tampoco: se sugiere el courier.
+        $this->post(route('web.checkout.personal.store'), $this->customer(['delivery_lat' => null, 'delivery_lng' => null]))
+            ->assertSessionHasErrors(['delivery' => 'Ubica tu dirección en el mapa para confirmar que llega el delivery. Si no la encuentras, elige envío por courier (agencia Shalom).']);
+        $this->assertFalse(\App\Support\DeliveryCoverage::contains(-11.7735, -77.1750));
+        $this->post(route('web.checkout.personal.store'), $this->customer(['delivery_lat' => -11.7735, 'delivery_lng' => -77.1750]))
+            ->assertSessionHasErrors(['delivery' => 'Tu dirección está fuera de la cobertura de delivery. Te lo enviamos por courier: elige una agencia Shalom cerca de ti.']);
+        $this->post(route('web.checkout.personal.store'), $this->customer(['reference' => 'Casa de mi mamá, puerta verde']))
             ->assertSessionHasNoErrors()->assertRedirect(route('web.checkout.payment'));
         $this->assertSame('Casa de mi mamá, puerta verde', session('checkout.customer.reference'));
 

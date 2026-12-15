@@ -254,7 +254,7 @@
                             <input id="ckf-reference" type="text" name="reference" value="{{ $value('reference') }}" placeholder="Ej.: frente al parque" class="ckf-fld">
                         </div>
                         <button type="button" @class(['ckf-link self-start', 'hidden' => $delivery !== 'domicilio']) data-delivery-address-search>Buscar mi dirección en el mapa</button>
-                        <p class="hidden ckf-err" data-delivery-switch-hint>La dirección está fuera de cobertura. Elige una agencia Shalom o recojo en almacén.</p>
+                        <p class="hidden ckf-err" data-delivery-switch-hint>Tu dirección está fuera de la cobertura de delivery. Te lo enviamos por courier: elige una agencia Shalom cerca de ti.</p>
                     </div>
 
                     {{-- El delivery solo llega dentro del área de cobertura: el punto del mapa se comprueba también en el servidor. --}}
@@ -263,9 +263,9 @@
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
                             Usar mi ubicación
                         </button>
-                        <p class="ckf-note" data-delivery-coverage-status aria-live="polite">Opcional: con un toque llenamos tu ubicación. ¿Lo recibes en otro lugar? Escribe la dirección y referencia arriba.</p>
+                        <p class="ckf-note" data-delivery-coverage-status aria-live="polite">Con un toque llenamos tu ubicación. ¿Lo recibes en otro lugar? Escribe la dirección arriba y búscala en el mapa. Solo llegamos dentro del área verde.</p>
                         <div class="ckf-map" data-delivery-map aria-label="Mapa: mueve el pin a tu dirección exacta"></div>
-                        <button type="button" class="ckf-blk" data-delivery-switch-agency hidden>Cambiar a agencia Shalom</button>
+                        <button type="button" class="ckf-blk" data-delivery-switch-agency hidden>Enviar por courier (agencia Shalom)</button>
                         <input type="hidden" name="delivery_lat" value="{{ $value('delivery_lat') }}" data-delivery-lat>
                         <input type="hidden" name="delivery_lng" value="{{ $value('delivery_lng') }}" data-delivery-lng>
                         @if (auth('customer')->check())
@@ -499,7 +499,7 @@
                     warm(url).then(() => { if (img.dataset.want === url) img.src = url; });
                 };
                 const warmAll = (variants) => {
-                    const urls = [...new Set(variants.flatMap((v) => [v.fabric, v.front, v.image, /url\(['"]?([^'")]+)/.exec(v.back || '')?.[1]]).filter(Boolean))];
+                    const urls = [...new Set(variants.flatMap((v) => [v.fabric, v.front, v.image, v.back_image, /url\(['"]?([^'")]+)/.exec(v.back || '')?.[1]]).filter(Boolean))];
                     const go = () => urls.forEach(warm);
                     'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
                 };
@@ -564,24 +564,37 @@
                             <div class="cp-media ckf-media" data-remate-media>
                                 <div class="cp-fabric" data-m-fabric-box><img alt="" data-m-fabric width="400" height="400"><span class="cp-cap" aria-hidden="true" data-m-fabric-cap>Textura</span></div>
                                 <div class="cp-view" data-m-view><img alt="" data-m-front width="300" height="400"><span class="cp-cap" aria-hidden="true">Frente</span></div>
-                                <div class="cp-view" data-m-view><i class="cp-back" data-m-back></i><span class="cp-cap" aria-hidden="true">Espalda <small>Referencial</small></span></div>
+                                <div class="cp-view" data-m-back-box><i class="cp-back" data-m-back></i><img alt="" data-m-back-img width="300" height="400"><span class="cp-cap" aria-hidden="true">Espalda<small data-m-back-ref> Referencial</small></span></div>
                             </div>
                             <div data-remate-body class="ckf-units-part"></div>`;
                         warmAll(item.variants);
                     }
+                    // Tela: la foto de la tela (waffle) o, si no hay, la foto de frente ampliada. Espalda: la hoja de
+                    // espaldas (waffle) o la segunda foto del color; sin espalda quedan dos vistas.
                     const media = box.querySelector('[data-remate-media]');
-                    const views = Boolean(shown.fabric && shown.front);
-                    media.classList.toggle('is-single', !views);
-                    media.querySelectorAll('[data-m-view]').forEach((view) => { view.hidden = !views; });
-                    media.querySelector('[data-m-fabric-cap]').textContent = views ? 'Textura' : `${name} · ${shown.color}`;
+                    const color = shown.color.toLowerCase();
+                    const front = shown.front || shown.image;
+                    const hasBack = Boolean(shown.back || shown.back_image);
+                    media.classList.toggle('is-single', !front);
+                    media.classList.toggle('is-two', Boolean(front) && !hasBack);
+                    media.querySelectorAll('[data-m-view]').forEach((view) => { view.hidden = !front; });
+                    media.querySelector('[data-m-back-box]').hidden = !front || !hasBack;
                     media.querySelector('[data-m-fabric-box]').style.backgroundColor = shown.hex;
                     const fabric = media.querySelector('[data-m-fabric]');
-                    swap(fabric, views ? shown.fabric : shown.image);
-                    fabric.alt = views ? `Textura en ${shown.color.toLowerCase()}` : `${name} en ${shown.color.toLowerCase()}`;
-                    const front = media.querySelector('[data-m-front]');
-                    swap(front, shown.front);
-                    front.alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
-                    media.querySelector('[data-m-back]').setAttribute('style', shown.back || '');
+                    fabric.classList.toggle('is-zoom', !shown.fabric);
+                    swap(fabric, shown.fabric || front);
+                    fabric.alt = `Textura en ${color}`;
+                    const frontImg = media.querySelector('[data-m-front]');
+                    swap(frontImg, front);
+                    frontImg.alt = `${name} de frente en ${color}`;
+                    const back = media.querySelector('[data-m-back]');
+                    back.hidden = !shown.back;
+                    back.setAttribute('style', shown.back || '');
+                    const backImg = media.querySelector('[data-m-back-img]');
+                    backImg.hidden = !shown.back_image;
+                    swap(backImg, shown.back_image);
+                    backImg.alt = `${name} de espalda en ${color}`;
+                    media.querySelector('[data-m-back-ref]').hidden = !shown.back;
 
                     box.querySelector('[data-remate-top]').innerHTML = `
                         <div class="ckf-uslots" role="tablist" aria-label="Prendas de ${esc(name)}">${item.units.map((u, i) => {

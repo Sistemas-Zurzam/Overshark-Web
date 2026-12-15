@@ -146,7 +146,7 @@
                         <input type="text" name="reference" value="{{ $value('reference') }}" placeholder="Cerca de…" class="os-form__input">
                     </label>
                     <button type="button" @class(['os-focus self-start py-3 text-[13px] font-extrabold text-[#9e1610] underline', 'hidden' => $delivery !== 'domicilio']) data-delivery-address-search>Marcar mi ubicación en el mapa</button>
-                    <p class="hidden text-[13px] font-bold text-[#b42318]" data-delivery-switch-hint>La dirección está fuera de cobertura. Elige una agencia Shalom o recojo en almacén.</p>
+                    <p class="hidden text-[13px] font-bold text-[#b42318]" data-delivery-switch-hint>Tu dirección está fuera de la cobertura de delivery. Te lo enviamos por courier: elige una agencia Shalom cerca de ti.</p>
                 </div>
                 {{-- El delivery solo llega dentro del área de cobertura: el punto del mapa se comprueba también en el servidor. --}}
                 <section @class(['flex flex-col gap-3 bg-[#f3f1ec] p-4', 'hidden' => $delivery !== 'domicilio']) data-delivery-coverage>
@@ -157,8 +157,8 @@
                     <div class="h-[300px] overflow-hidden" data-delivery-map aria-label="Mapa de cobertura de delivery"></div>
                     <div class="flex flex-wrap items-center gap-3">
                         <button type="button" class="os-focus border-[1.5px] border-[#171515] bg-white px-4 py-2 text-[12px] font-extrabold uppercase" data-delivery-locate>Usar mi ubicación</button>
-                        <button type="button" class="os-focus bg-[#171515] px-4 py-2 text-[12px] font-extrabold uppercase text-white" data-delivery-switch-agency hidden>Cambiar a agencia Shalom</button>
-                        <p class="text-[13px] font-bold text-[#5f5c57]" data-delivery-coverage-status aria-live="polite">Opcional: marca tu dirección en el mapa. Si no, basta con la dirección escrita.</p>
+                        <button type="button" class="os-focus bg-[#171515] px-4 py-2 text-[12px] font-extrabold uppercase text-white" data-delivery-switch-agency hidden>Enviar por courier (agencia Shalom)</button>
+                        <p class="text-[13px] font-bold text-[#5f5c57]" data-delivery-coverage-status aria-live="polite">Ubica tu dirección: toca el punto en el mapa o usa «Marcar mi ubicación en el mapa». Solo llegamos dentro del área verde.</p>
                     </div>
                     <input type="hidden" name="delivery_lat" value="{{ $value('delivery_lat') }}" data-delivery-lat>
                     <input type="hidden" name="delivery_lng" value="{{ $value('delivery_lng') }}" data-delivery-lng>
