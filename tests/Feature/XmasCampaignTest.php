@@ -11,73 +11,33 @@ class XmasCampaignTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function combo(string $brand, array $items, float $price = 99, bool $active = true): Combo
+    public function test_each_home_shows_the_santa_christmas_banner_with_its_own_video_and_theme(): void
     {
-        return Combo::query()->create([
-            'name' => 'Combo '.$items[0]['zazu'], 'brand' => $brand, 'price' => $price, 'imagen' => 'images/default-hero-banner.png',
-            'items' => $items, 'status' => $active,
-        ]);
-    }
-
-    private function product(string $name, ?int $company = 1): void
-    {
-        Producto::query()->create(['name' => $name, 'default_code' => $name.'-M', 'talla' => 'M', 'color' => 'NEGRO', 'stock' => 20, 'price' => 30, 'zazu_company_id' => $company]);
-    }
-
-    public function test_the_men_home_shows_the_christmas_carousel_linked_to_the_real_combos(): void
-    {
-        $this->product('SLIM FIT');
-        $this->product('CLASICO');
-        $slim = $this->combo('Overshark', [['zazu' => 'SLIM FIT', 'cantidad' => 5]], 95);
-        $this->combo('Overshark', [['zazu' => 'CLASICO', 'cantidad' => 9]], 99, false);
-
         $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
-            ->assertSee('class="os-xmas ', false)
-            ->assertSee('images/navidad/fondo-5-slim-fit-escritorio.webp', false)
-            ->assertSee('5 polos slim fit x')
-            ->assertSee('S/ 95.00')
-            ->assertSee('href="'.route('web.combos.show', $slim).'"', false)
-            ->assertSee('Ver combo Slim Fit')
-            // La portada permanece visible; los combos no disponibles llevan a las prendas sin anunciar su precio.
-            ->assertSee('9 polos clásicos jersey')
-            ->assertSee('2 mom jeans + 2 slim fit')
-            ->assertSee('Ver prendas')
-            ->assertDontSee('Black <span>Friday</span>', false);
-    }
-
-    public function test_girls_and_bravos_homes_use_their_own_christmas_colors(): void
-    {
-        $this->product('BABY TY');
-        $this->product('POLERA NERU');
-        Combo::query()->create([
-            'name' => 'Elige 9', 'brand' => 'Girls', 'price' => 99, 'imagen' => 'images/default-hero-banner.png',
-            'items' => [['zazu' => 'BABY TY', 'cantidad' => 1]], 'selection_mode' => 'choice', 'selection_limit' => 9, 'status' => true,
-        ]);
-        $this->combo('Bravos', [['zazu' => 'POLERA NERU', 'cantidad' => 3]]);
+            ->assertSee('class="os-xmas santa"', false)
+            ->assertSee('images/navidad/papa-noel/overshark.mp4', false)
+            ->assertSee('images/navidad/papa-noel/luces-de-diciembre.mp3', false)
+            ->assertSee('Regala')
+            ->assertSee('Ir a tienda')
+            ->assertSee('data-theme="os"', false)
+            ->assertDontSee('data-xmas-slide', false);
 
         $this->withSession(['storefront.line' => 'mujer'])->get('/')->assertOk()
-            ->assertSee('os-xmas--light', false)
-            ->assertSee('9 baby tees manga corta x');
+            ->assertSee('images/navidad/papa-noel/girls.mp4', false)
+            ->assertSee('data-theme="girls"', false);
 
         $this->get(route('web.brands.show', 'bravos'))->assertOk()
-            ->assertSee('os-xmas--bravos', false)
-            ->assertSee('3 poleras Neru x')
-            ->assertDontSee('id="bravos-title"', false);
+            ->assertSee('images/navidad/papa-noel/bravos.mp4', false)
+            ->assertSee('data-theme="bravos"', false);
     }
 
-    public function test_without_matching_combos_the_hero_still_shows_without_an_unavailable_price(): void
+    public function test_the_santa_banner_disappears_when_the_season_is_turned_off(): void
     {
-        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
-            ->assertSee('class="os-xmas ', false)
-            ->assertSee('images/navidad/fondo-5-slim-fit-escritorio.webp', false)
-            ->assertSee('Ver prendas')
-            ->assertDontSee('S/ 99.00')
-            ->assertDontSee('Black <span>Friday</span>', false)
-            ->assertSee('Compra por prenda o en combo');
+        $content = \App\Support\StorePages::content('portada-os');
+        $content['temporada']['activo'] = false;
+        \App\Models\PageContent::query()->updateOrCreate(['slug' => 'portada-os'], ['content' => $content]);
 
-        $this->withSession(['storefront.line' => 'mujer'])->get('/')->assertOk()
-            ->assertSee('os-xmas--light', false)
-            ->assertSee('images/navidad/fondo-girls-corta-9-escritorio.webp', false)
-            ->assertSee('Ver prendas');
+        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
+            ->assertDontSee('class="os-xmas santa"', false);
     }
 }

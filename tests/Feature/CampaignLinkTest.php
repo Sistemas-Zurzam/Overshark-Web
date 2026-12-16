@@ -122,6 +122,21 @@ class CampaignLinkTest extends TestCase
         $this->get('/c/no-existe')->assertNotFound();
     }
 
+    public function test_entering_the_store_closes_the_campaign_and_gives_back_the_store_cart(): void
+    {
+        $link = CampaignLink::query()->create(['name' => 'Activo', 'slug' => 'activo', 'combo_id' => $this->combo()->id, 'active' => true]);
+
+        $this->withSession([\App\Support\CampaignRemate::SESSION => $link->id, \App\Support\CampaignRemate::STASH => ['tienda-1' => ['qty' => 1]]])
+            ->get('/')->assertOk()
+            ->assertDontSee('data-cp-header', false)
+            ->assertSessionMissing(\App\Support\CampaignRemate::SESSION)
+            ->assertSessionHas('cart.items', ['tienda-1' => ['qty' => 1]]);
+
+        // La landing de campaña sí se queda en campaña.
+        $this->withSession([\App\Support\CampaignRemate::SESSION => $link->id])->get('/c/activo')->assertOk()
+            ->assertSessionHas(\App\Support\CampaignRemate::SESSION, $link->id);
+    }
+
     public function test_repeated_names_get_a_new_slug(): void
     {
         $combo = $this->combo();

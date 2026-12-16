@@ -12,6 +12,12 @@ use Illuminate\Support\Collection;
  */
 class XmasCampaign
 {
+    /** ¿Está activa la temporada de Navidad de la marca? (Admin → Tienda online → Portadas → «temporada»). */
+    public static function active(string $brand): bool
+    {
+        return (bool) (StorePages::content('portada-'.BrandHome::key($brand))['temporada']['activo'] ?? false);
+    }
+
     /** @return Collection<int, array{desktop: string, mobile: string, greeting: string, big: string, tag: string, desc: string, cta: string, fit: float, price: ?float, url: string}> */
     public static function slides(string $brand): Collection
     {

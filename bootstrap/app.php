@@ -33,7 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['checkout/pedido/*/pagado', 'webhooks/izipay']);
 
         // Encabezados de seguridad en toda la web, el panel incluido.
-        $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
+        $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class, \App\Http\Middleware\LeaveCampaignOnStorefront::class]);
 
         // Cookies de Meta y TikTok (las crean sus píxeles, no Laravel): se leen tal cual para enviar sus eventos desde el servidor.
         $middleware->encryptCookies(except: ['_fbp', '_fbc', '_ttp']);

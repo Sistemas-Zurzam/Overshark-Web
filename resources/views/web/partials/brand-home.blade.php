@@ -9,14 +9,13 @@
 @php
     $bh = \App\Support\BrandHome::for($brand);
     $bhMoney = fn (float $amount) => \App\Support\BrandHome::money($amount);
-    $bhXmas = \App\Support\XmasCampaign::slides($brand);
+    $bhXmas = \App\Support\XmasCampaign::active($brand);
     $bhIcons = [
         'truck' => '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
         'cash' => '<rect x="3" y="7" width="18" height="11" rx="1.5"/><circle cx="12" cy="12.5" r="2.6"/>',
         'chat' => '<path d="M5 5h14v10H10l-4 4v-4H5z"/>',
     ];
     $bhHome = ['os' => '', 'girls' => ' girls-home', 'bravos' => ' bravos-home'][$bh['key']];
-    $bhModifier = ['os' => '', 'girls' => 'os-xmas--light', 'bravos' => 'os-xmas--bravos'][$bh['key']];
     // Con dos looks se repiten para que siempre haya una modelo a cada lado.
     $bhModels = $bh['looks']->count() === 2 ? $bh['looks']->concat($bh['looks'])->values() : $bh['looks'];
     $bhOutfit = $bh['outfit'];
@@ -37,9 +36,10 @@
 <div class="bh" data-theme="{{ $bh['key'] }}">
     <div class="os-home{{ $bhHome }}">
         @if (($banners ?? collect())->isNotEmpty())
-        @elseif ($bhXmas->isNotEmpty())
+        @elseif ($bhXmas)
+            {{-- Navidad: Papá Noel con video por marca (resources/css/navidad.css · resources/js/navidad.js). --}}
             <div class="os-banner">
-                @include('web.partials.xmas-carousel', ['slides' => $bhXmas, 'label' => 'Combos de '.$bh['name'], 'heading' => $bh['name'], 'modifier' => $bhModifier])
+                @include('web.partials.xmas-santa', ['brandKey' => $bh['key'], 'catalogUrl' => $bh['catalogUrl']])
             </div>
         @else
             <h1 class="sr-only">{{ $bh['name'] }}</h1>

@@ -90,15 +90,9 @@ class StorePagesTest extends TestCase
         Storage::disk('public')->assertExists($uploaded);
 
         $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
-            ->assertSee('Felices Fiestas')
-            ->assertSeeInOrder(['9 polos clásicos jersey x', '5 waffle por'])
-            ->assertSee('href="'.route('web.combos.show', $clasico).'"', false)
-            ->assertSee('href="'.route('web.combos.show', $waffle).'"', false)
-            ->assertSee('/storage/'.$uploaded, false)
-            ->assertSee('S/ 89.00')
+            // La portada de temporada es ahora el banner de Papá Noel (fijo); el resto de textos del panel sí llegan.
             ->assertSee('Devoluciones fáciles')
-            ->assertSee('Camisas de lino')
-            ->assertDontSee('5 polos slim fit x');
+            ->assertSee('Camisas de lino');
     }
 
     public function test_sections_can_be_turned_off_and_trust_texts_use_the_shipping_prices(): void
