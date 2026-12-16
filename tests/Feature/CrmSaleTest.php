@@ -157,7 +157,7 @@ class CrmSaleTest extends TestCase
         $this->assertSame(['NV-00014', 14], [$order->nota_venta, $order->crm_sale_id]);
         $task = $order->tasks()->where('task', 'crm_venta')->first();
         $this->assertSame(OrderTask::DONE, $task->status);
-        $this->assertSame('Venta NV-00014 registrada en el CRM (Separo verificado, pago pagado) · en Zazu como NV-00014.', $task->message);
+        $this->assertSame('Venta NV-00014 registrada en el CRM (Separo verificado, pago pagado) · en Zazu como NV-00014 · coordenadas enviadas (-12.1211, -77.0297).', $task->message);
 
         $this->withoutMiddleware(AuthenticateJwt::class)->actingAs(User::factory()->create());
         $this->get(route('admin.pedidos.show', $order))->assertOk()->assertSee('NV-00014')->assertSee("pedido web {$order->number_zazu}");
@@ -189,6 +189,20 @@ class CrmSaleTest extends TestCase
         $this->assertStringContainsString('no existe en el catálogo del CRM', $task->message);
         Queue::assertPushed(RunOrderTask::class, fn (RunOrderTask $job) => $job->orderId === $order->id && $job->task === 'crm_venta');
         $this->followingRedirects()->get(route('web.checkout.done', $order))->assertSee("Pedido {$order->number_zazu}");
+    }
+
+    public function test_an_order_without_a_map_point_says_so_in_the_crm_task_and_in_the_admin(): void
+    {
+        // Los pedidos hechos antes de que el punto fuera obligatorio no lo traen: se simula quitándolo del pedido ya pagado.
+        $order = $this->buy();
+        $order->update(['delivery_lat' => null, 'delivery_lng' => null, 'nota_venta' => null, 'crm_sale_id' => null]);
+        Http::fake(['crm.test/*' => Http::response(['id' => 15, 'number' => 'NV-00015', 'status_label' => 'Separo verificado', 'payment_status' => 'pagado'])]);
+
+        $result = app(\App\Services\Orders\Tasks\RegisterCrmSale::class)->handle($order->fresh());
+
+        $this->assertStringContainsString('SIN coordenadas', $result['message']);
+        $sent = Http::recorded()->last()[0];
+        $this->assertArrayNotHasKey('latitude', $sent['delivery']);
     }
 
     public function test_cash_on_delivery_to_a_shalom_agency_sends_the_agency_and_only_the_deposit_as_paid(): void

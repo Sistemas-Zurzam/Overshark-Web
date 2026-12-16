@@ -124,6 +124,16 @@
                     <div><dt class="text-xs font-bold uppercase text-slate-500">Contacto</dt><dd>{{ $order->cliente_cel }} · {{ $order->email }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase text-slate-500">Entrega</dt><dd>{{ \App\Support\Shipping::deliveryLabel($order->entrega, $order->agencia, $order->direccion) }}</dd></div>
                     @if ($place)<div><dt class="text-xs font-bold uppercase text-slate-500">Distrito</dt><dd>{{ $place }}</dd></div>@endif
+                    @if ($order->entrega === 'domicilio')
+                        <div>
+                            <dt class="text-xs font-bold uppercase text-slate-500">Punto en el mapa</dt>
+                            @if ($order->delivery_lat !== null && $order->delivery_lng !== null)
+                                <dd>{{ $order->delivery_lat }}, {{ $order->delivery_lng }} · <a href="https://www.google.com/maps?q={{ $order->delivery_lat }},{{ $order->delivery_lng }}" target="_blank" rel="noopener" class="font-bold text-sky-700 underline">Ver en Google Maps</a></dd>
+                            @else
+                                <dd class="font-bold text-red-600">Sin punto: la clienta no lo marcó, el CRM y Zazu no recibieron coordenadas.</dd>
+                            @endif
+                        </div>
+                    @endif
                     @if ($order->referencia)<div><dt class="text-xs font-bold uppercase text-slate-500">Referencia</dt><dd>{{ $order->referencia }}</dd></div>@endif
                     <div><dt class="text-xs font-bold uppercase text-slate-500">Comprobante</dt><dd>{{ ucfirst((string) $order->tipo_comprobante) }}@if ($order->ruc) · RUC {{ $order->ruc }} · {{ $order->razon_social }}@endif</dd></div>
                 </dl>

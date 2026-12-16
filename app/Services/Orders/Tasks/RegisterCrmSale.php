@@ -16,6 +16,18 @@ class RegisterCrmSale implements OrderTaskHandler
 {
     public function __construct(private readonly CrmSales $crm) {}
 
+    /** En delivery a domicilio, deja dicho si la venta salió con el punto del mapa (si no, el CRM tiene que ubicar la dirección). */
+    private static function pointNote(Order $order): string
+    {
+        if ($order->entrega !== 'domicilio') {
+            return '';
+        }
+
+        return $order->delivery_lat !== null && $order->delivery_lng !== null
+            ? " · coordenadas enviadas ({$order->delivery_lat}, {$order->delivery_lng})"
+            : ' · SIN coordenadas: el pedido no trae el punto del mapa';
+    }
+
     public function handle(Order $order): array
     {
         if (CrmSales::isEnabled()) {
@@ -27,7 +39,8 @@ class RegisterCrmSale implements OrderTaskHandler
             return [
                 'status' => OrderTask::DONE,
                 'message' => "Venta {$sale['number']} registrada en el CRM ({$sale['status_label']}, pago {$sale['payment_status']})"
-                    .($zazu ? " · en Zazu como {$zazu}" : '').'.',
+                    .($zazu ? " · en Zazu como {$zazu}" : '')
+                    .self::pointNote($order).'.',
                 'data' => $sale,
             ];
         }
