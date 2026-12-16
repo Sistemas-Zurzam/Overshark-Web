@@ -406,6 +406,10 @@ final class CampaignRemate
      */
     public static function colorBackStyle(?string $color): ?string
     {
+        // Colores agregados después de la hoja (plomo): su propia foto en espalda/{color}.jpg.
+        if ($own = self::colorFile($color, 'images/campana/waffle/espalda/%s.jpg')) {
+            return sprintf("background-image:url('%s');background-size:cover;background-position:50%% 30%%", $own);
+        }
         $order = ['azul', 'cemento', 'melange', 'rosa', 'pacay', 'topo', 'vino', 'beige', 'botella', 'denim', 'negro', 'perla'];
         $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
         foreach (array_reverse($words) as $word) {
@@ -425,7 +429,7 @@ final class CampaignRemate
         $palette = [
             'azul' => '#212231', 'beige' => '#DDC6A5', 'botella' => '#213A24', 'cemento' => '#95BD9D', 'denim' => '#829EAC',
             'melange' => '#9EA2A0', 'negro' => '#1A1B17', 'rosa' => '#EEC5BF', 'pacay' => '#9AA683', 'perla' => '#F1F1EF',
-            'plomo' => '#2F2C2B', 'topo' => '#9E7D65', 'vino' => '#5D0F1E',
+            'plomo' => '#70737C', 'topo' => '#9E7D65', 'vino' => '#5D0F1E',
         ];
         $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
         foreach (array_reverse($words) as $word) {

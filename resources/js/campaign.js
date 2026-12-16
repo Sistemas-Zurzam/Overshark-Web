@@ -179,8 +179,12 @@ if (landing) {
             const front = landing.querySelector('[data-cp-front]');
             swap(front, shown.front);
             front.alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
-            landing.querySelector('[data-cp-back]').setAttribute('style', shown.back || '');
-            landing.querySelectorAll('[data-cp-zoom]').forEach((button) => { button.hidden = !shown.front; });
+            const back = landing.querySelector('[data-cp-back]');
+            back.setAttribute('style', shown.back || '');
+            // Sin foto de espalda de ese color, no queda un cuadro vacío: se muestran tela y frente.
+            landing.querySelectorAll('[data-cp-zoom]').forEach((button) => {
+                button.hidden = !shown.front || (button.contains(back) && !shown.back);
+            });
         }
 
         landing.querySelectorAll('[data-cp-slot]').forEach((slot, i) => {

@@ -72,6 +72,8 @@ button.cph-ic { background: none; border: 0; padding: 0; cursor: pointer; }
 .cp-fabric, .cp-view { position: relative; overflow: hidden; min-width: 0; background: #d6d5d3; transition: background-color .25s; }
 .cp-view { display: block; border: 0; padding: 0; cursor: zoom-in; }
 .cp-view[hidden] { display: none; }
+/* Con una vista oculta (color sin espalda), las que quedan se reparten el ancho. */
+.cp-media:has(> .cp-view[hidden]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .cp-fabric img, .cp-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .cp-view img { object-position: center 30%; }
 /* La espalda sale de una hoja de 4 × 3 fotos cuadradas: un cuadro centrado del alto de la vista muestra la del color. */
