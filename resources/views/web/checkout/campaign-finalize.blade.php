@@ -275,9 +275,11 @@
                     </div>
 
                     <div class="ckf-field hidden" data-ck-agency-field>
-                        <label id="ckf-agency-label">Agencia Shalom de recojo</label>
-                        <input type="search" class="ckf-fld" placeholder="Distrito, avenida o nombre de la agencia" aria-label="Buscar agencia Shalom" autocomplete="off" data-ck-agency-search>
-                        <select name="agency" @class(['ckf-fld ckf-fld--sm', 'is-invalid' => $hasError('agency')]) aria-labelledby="ckf-agency-label" data-ck-agency data-selected="{{ old('agency', $customer['agency_id'] ?? '') }}">
+                        <p class="ckf-bt">3 agencias Shalom cerca de ti</p>
+                        <label for="ckf-agency-search">Buscar agencia</label>
+                        <input id="ckf-agency-search" type="search" class="ckf-fld" placeholder="Distrito, avenida o nombre de la agencia" autocomplete="off" data-ck-agency-search>
+                        <div class="ckf-agency-options" role="radiogroup" aria-label="Agencias Shalom sugeridas" data-ck-agency-options aria-live="polite"></div>
+                        <select name="agency" hidden @class(['ckf-fld ckf-fld--sm', 'is-invalid' => $hasError('agency')]) aria-label="Agencia Shalom de recojo" data-ck-agency data-selected="{{ old('agency', $customer['agency_id'] ?? '') }}">
                             <option value="">Elige primero tu distrito</option>
                         </select>
                         <p class="ckf-note" data-ck-agency-detail aria-live="polite"></p>
@@ -313,7 +315,7 @@
             </section>
 
             {{-- Pago: las formas de pago dependen de la entrega (se muestra el grupo de la entrega elegida). --}}
-            <section class="ckf-sec">
+            <section class="ckf-sec ckf-payment">
                 <h2 class="ckf-anton ckf-h2">Pago</h2>
                 @foreach ($payByDelivery as $payDelivery => $pay)
                     @php
@@ -321,16 +323,25 @@
                     @endphp
                     <div class="ckf-sec" data-ckf-pay-for="{{ $payDelivery }}" @unless ($groupOn) hidden @endunless>
                         @foreach ($pay['options'] as $option => $info)
-                            <label class="ckf-opt">
+                            <label class="ckf-opt ckf-pay-opt">
                                 <input type="radio" name="pay_now" value="{{ $option }}" class="ckf-radio" data-ck-pay-now data-amount="{{ number_format($info['amount'], 2, '.', '') }}"
                                     @checked($groupOn && $selectedPayNow === $option) @disabled(! $groupOn)>
                                 <span style="flex:1;min-width:0">
-                                    <span class="ckf-opt-title">{{ $info['title'] }}</span>
-                                    <span class="ckf-opt-desc">{{ $info['detail'] }}</span>
+                                    <span class="ckf-opt-title">{{ $option === \App\Support\Checkout::PAY_DEPOSIT ? 'Contraentrega' : $info['title'] }}</span>
+                                    <span class="ckf-opt-desc">{{ $option === \App\Support\Checkout::PAY_DEPOSIT ? 'Pagas un adelanto ahora y el saldo al recibir' : $info['detail'] }}</span>
                                 </span>
-                                <span class="ckf-opt-right">{{ $info['amount'] > 0 ? $money($info['amount']) : 'Al recibir' }}</span>
+                                <span class="ckf-pay-end"><span class="ckf-opt-right">{{ $info['amount'] > 0 ? $money($info['amount']) : 'Al recibir' }}</span><small>{{ $option === \App\Support\Checkout::PAY_FULL ? 'PRIORIDAD 24 H' : '24 A 72 H' }}</small></span>
                             </label>
                         @endforeach
+                        @if (isset($pay['options'][\App\Support\Checkout::PAY_DEPOSIT]))
+                            @php $deposit = (float) $pay['options'][\App\Support\Checkout::PAY_DEPOSIT]['amount']; @endphp
+                            <div class="ckf-cod-info">
+                                <p class="ckf-bt">Así funciona contraentrega</p>
+                                <div><span>Pagas ahora (adelanto)</span><b>{{ $money($deposit) }}</b></div>
+                                <div><span>Pagas al recibir</span><b>{{ $money(max(0, $pay['total'] - $deposit)) }}</b></div>
+                                <p class="ckf-note">Te enviamos la confirmación por WhatsApp. La agencia te avisará cuando tu pedido esté listo para recoger.</p>
+                            </div>
+                        @endif
                     </div>
                 @endforeach
 

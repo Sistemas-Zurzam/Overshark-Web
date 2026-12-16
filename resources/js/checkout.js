@@ -320,6 +320,7 @@ if (details) {
     // El buscador filtra por distrito, avenida o nombre; debajo se muestra la dirección de la elegida.
     const agencySearch = $('[data-ck-agency-search]');
     const agencyDetail = $('[data-ck-agency-detail]');
+    const agencyOptions = $('[data-ck-agency-options]');
     let agencyRequest = 0;
     let agencyList = [];
 
@@ -327,9 +328,23 @@ if (details) {
         const chosen = agencyList.find((a) => String(a.id) === agency.value);
         agencyDetail.textContent = chosen ? `Dirección: ${chosen.address}` : '';
         if (agency.value) agency.dataset.selected = agency.value;
+        agencyOptions?.querySelectorAll('[data-ck-agency-option]').forEach((option) => {
+            option.setAttribute('aria-checked', String(option.dataset.ckAgencyOption === agency.value));
+        });
     };
 
     const agencyOption = (a) => `<option value="${a.id}"${String(a.id) === agency.dataset.selected ? ' selected' : ''}>${esc(title(a.name))}${a.zone ? ` · ${esc(title(a.zone))}` : ''}</option>`;
+    const renderAgencyCards = (agencies) => {
+        if (!agencyOptions) return;
+        const selected = agencies.find((a) => String(a.id) === agency.dataset.selected);
+        const firstThree = agencies.slice(0, 3);
+        const suggested = selected && !firstThree.some((a) => a.id === selected.id)
+            ? [selected, ...agencies.filter((a) => a.id !== selected.id).slice(0, 2)]
+            : firstThree;
+        agencyOptions.innerHTML = suggested.length
+            ? suggested.map((a) => `<button type="button" class="ckf-agency-option" role="radio" aria-checked="false" data-ck-agency-option="${a.id}"><span class="ckf-agency-dot" aria-hidden="true"></span><span><b>${esc(title(a.name))}</b><small>${esc(title(a.address))}</small></span></button>`).join('')
+            : `<p class="ckf-note">${agencySearch.value.trim() ? 'Ninguna agencia coincide con tu búsqueda.' : 'No hay agencias Shalom en tu zona.'}</p>`;
+    };
 
     const loadAgencies = async () => {
         const dep = currentDepartment();
@@ -338,9 +353,11 @@ if (details) {
         if (!dist) {
             agency.innerHTML = '<option value="">Elige primero tu distrito</option>';
             agencyDetail.textContent = '';
+            if (agencyOptions) agencyOptions.innerHTML = '';
             return;
         }
         const request = ++agencyRequest;
+        if (agencyOptions) agencyOptions.innerHTML = '<p class="ckf-note">Buscando agencias Shalom…</p>';
         agency.innerHTML = '<option value="">Buscando agencias Shalom…</option>';
         const params = new URLSearchParams({ departamento: dep.name, provincia: prov.name, distrito: dist.name, q: agencySearch.value.trim() });
         try {
@@ -353,9 +370,11 @@ if (details) {
             agency.innerHTML = agencies.length
                 ? `<option value="">Elige una agencia Shalom (${agencies.length})</option>${near.length ? `<optgroup label="En ${esc(title(dist.name))}">${near.map(agencyOption).join('')}</optgroup>` : ''}${others.length ? `<optgroup label="${near.length ? 'Otras agencias cercanas' : `Agencias en ${esc(title(prov.name))}`}">${others.map(agencyOption).join('')}</optgroup>` : ''}`
                 : `<option value="">${agencySearch.value.trim() ? 'Ninguna agencia coincide con tu búsqueda.' : 'No hay agencias Shalom en tu zona. Escríbenos por WhatsApp.'}</option>`;
+            renderAgencyCards(agencies);
             showAgencyDetail();
         } catch {
             agency.innerHTML = '<option value="">No pudimos cargar las agencias. Intenta de nuevo.</option>';
+            if (agencyOptions) agencyOptions.innerHTML = '<p class="ckf-err">No pudimos cargar las agencias. Intenta de nuevo.</p>';
         }
     };
 
@@ -365,6 +384,12 @@ if (details) {
         searchTimer = setTimeout(loadAgencies, 250);
     });
     agency.addEventListener('change', showAgencyDetail);
+    agencyOptions?.addEventListener('click', (event) => {
+        const option = event.target.closest('[data-ck-agency-option]');
+        if (!option) return;
+        agency.value = option.dataset.ckAgencyOption;
+        agency.dispatchEvent(new Event('change', { bubbles: true }));
+    });
 
     const syncDelivery = () => {
         homeRadio.disabled = false;

@@ -7,6 +7,16 @@
     $shipFrom = \App\Support\Shipping::cheapest();
     $sizeChart = $campaignLink?->sizeChart() ?? [];
     $sizeGuide = $comboSlots->flatMap(fn (array $slot) => $slot['variants'])->map(fn ($variant) => $variant->sizeGuideImageUrl())->filter()->first();
+    $femalePhoto = function (?string $color, string $side): ?string {
+        $words = preg_split('/\s+/', \Illuminate\Support\Str::slug((string) $color, ' ')) ?: [];
+        foreach (array_reverse($words) as $word) {
+            $path = "images/campana/waffle/mujer/{$side}/{$word}.jpg";
+            if ($word !== '' && is_file(public_path($path))) {
+                return asset($path);
+            }
+        }
+        return null;
+    };
     $comboPrice = (float) $combo->price;
     $regular = (float) $comboSlots->sum(fn (array $slot) => max(1, (int) ($slot['quantity'] ?? 1)) * (float) ($slot['variants']->min('price') ?? 0));
     $slotUnits = [];
@@ -21,12 +31,15 @@
             'swatch' => \App\Support\CampaignRemate::colorSwatch($variant->color),
             'front' => \App\Support\CampaignRemate::colorFront($variant->color) ?? $photo($variant),
             'back' => \App\Support\CampaignRemate::colorBackStyle($variant->color),
+            'femaleFront' => $femalePhoto($variant->color, 'frente'),
+            'femaleBack' => ($back = $femalePhoto($variant->color, 'espalda')) ? "background-image:url('{$back}');background-size:cover;background-position:50% 30%" : null,
         ])->values()->all();
         for ($u = 0; $u < max(1, (int) ($slot['quantity'] ?? 1)); $u++) {
             $slotUnits[] = $variantData;
         }
     }
     $first = $slotUnits[0][0] ?? null;
+    $hasFemaleViews = collect($slotUnits)->flatMap(fn (array $variants) => $variants)->contains(fn (array $variant) => ! empty($variant['femaleFront']));
     $gift = \App\Support\PilotOffers::offer('salida', false);
     // El regalo aceptado no vence (el reloj es solo presión).
     $giftActive = \App\Support\CampaignRemate::giftActive();
@@ -69,9 +82,16 @@
 
         <div class="cp-head">
             <h2 class="cp-t2">Arma tu combo</h2>
+            <p class="cp-ready" aria-live="polite" data-cp-ready>0 de {{ count($slotUnits) }} listas</p>
             <button type="button" class="cp-guide os-focus" data-cp-guide-open aria-haspopup="dialog">Tabla de medidas</button>
-            <p class="cp-ready" aria-live="polite" data-cp-ready>0 de {{ count($slotUnits) }} prendas listas</p>
         </div>
+        @if ($hasFemaleViews)
+            <div class="cp-genders" role="group" aria-label="Ver el polo en modelo hombre o mujer">
+                <span>VER EN</span>
+                <button type="button" class="cp-gender os-focus" data-cp-gender="h" aria-pressed="true">HOMBRE</button>
+                <button type="button" class="cp-gender os-focus" data-cp-gender="m" aria-pressed="false">MUJER</button>
+            </div>
+        @endif
         <div class="cp-slots" role="tablist" aria-label="Tus prendas">
             @foreach ($slotUnits as $i => $variants)
                 <button type="button" class="cp-slot os-focus" data-cp-slot="{{ $i }}" role="tab" aria-label="Prenda {{ $i + 1 }}">

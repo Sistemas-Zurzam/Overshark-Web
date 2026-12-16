@@ -51,8 +51,8 @@ class CampaignGiftTest extends TestCase
         $this->get('/c/meta')->assertOk()
             ->assertSee('data-campaign-landing', false)
             ->assertSee('data-cp-slot="1"', false)
-            ->assertSee('ESPERA, ANTES DE IRTE', false)
-            ->assertSee('3 PRENDAS', false)
+            ->assertSee('NO TE VAYAS SIN TU REGALO', false)
+            ->assertSee('LLEVA 3,', false)
             ->assertSee('data-gift-chip', false);
     }
 

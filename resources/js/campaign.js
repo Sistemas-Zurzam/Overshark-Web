@@ -30,7 +30,7 @@ const swap = (img, url) => {
     warm(url).then(() => { if (img.dataset.want === url) img.src = url; });
 };
 const warmAll = (variants) => {
-    const urls = [...new Set(variants.flatMap((v) => [v.front, v.image, v.fabric, urlOf(v.back)]).filter(Boolean))];
+    const urls = [...new Set(variants.flatMap((v) => [v.front, v.image, v.fabric, urlOf(v.back), v.femaleFront, urlOf(v.femaleBack)]).filter(Boolean))];
     const go = () => urls.forEach(warm);
     'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
 };
@@ -126,6 +126,7 @@ if (landing) {
     gift = JSON.parse(landing.dataset.gift || 'null');
     let giftOn = landing.dataset.giftActive === '1';
     let active = 0;
+    let viewGender = 'h';
     const key = `os-campana:${location.pathname}`;
     const hero = landing.querySelector('[data-cp-hero]');
     const form = landing.querySelector('[data-cp-form]');
@@ -168,7 +169,7 @@ if (landing) {
         hint.classList.toggle('is-todo', Boolean(unit.color || unit.size) && !isReady(unit));
         landing.querySelector('[data-cp-colors]').innerHTML = colors.map((v) => `
             <button type="button" class="cp-dbtn os-focus" role="radio" aria-checked="${v.color === unit.color}" data-color="${esc(v.color)}" aria-label="${esc(v.color)}" title="${esc(v.color)}">
-                <i class="cp-dot" style="background:${esc(v.hex)} url('${esc(v.swatch || v.image)}') center/cover"></i></button>`).join('');
+                <i class="cp-dot" style="background:${esc(v.hex)} url('${esc(v.swatch || v.image)}') center/cover"></i><span>${esc(label(v.color))}</span></button>`).join('');
         landing.querySelector('[data-cp-sizes]').innerHTML = sizes.map((size) => `
             <button type="button" class="cp-pill os-focus" role="radio" aria-checked="${size === unit.size}" data-size="${esc(size)}" ${unit.color && !free.includes(size) ? 'disabled' : ''}>${esc(size)}</button>`).join('');
 
@@ -177,15 +178,20 @@ if (landing) {
             hero.alt = `Textura waffle en ${shown.color.toLowerCase()}`;
             hero.parentElement.style.backgroundColor = shown.hex;
             const front = landing.querySelector('[data-cp-front]');
-            swap(front, shown.front);
+            const modelFront = viewGender === 'm' && shown.femaleFront ? shown.femaleFront : shown.front;
+            const modelBack = viewGender === 'm' && shown.femaleBack ? shown.femaleBack : shown.back;
+            swap(front, modelFront);
             front.alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
             const back = landing.querySelector('[data-cp-back]');
-            back.setAttribute('style', shown.back || '');
+            back.setAttribute('style', modelBack || '');
             // Sin foto de espalda de ese color, no queda un cuadro vacío: se muestran tela y frente.
             landing.querySelectorAll('[data-cp-zoom]').forEach((button) => {
-                button.hidden = !shown.front || (button.contains(back) && !shown.back);
+                button.hidden = !modelFront || (button.contains(back) && !modelBack);
             });
         }
+        landing.querySelectorAll('[data-cp-gender]').forEach((button) => {
+            button.setAttribute('aria-pressed', String(button.dataset.cpGender === viewGender));
+        });
 
         landing.querySelectorAll('[data-cp-slot]').forEach((slot, i) => {
             const u = units[i];
@@ -234,7 +240,10 @@ if (landing) {
         const color = event.target.closest('[data-color]');
         const size = event.target.closest('[data-size]');
         const giftSize = event.target.closest('[data-gift-size]');
-        if (slot) {
+        const gender = event.target.closest('[data-cp-gender]');
+        if (gender) {
+            viewGender = gender.dataset.cpGender;
+        } else if (slot) {
             active = Number(slot.dataset.cpSlot);
         } else if (color) {
             units[active].color = color.dataset.color;
@@ -312,9 +321,9 @@ if (landing) {
         const unit = units[active];
         const shown = unit.variants.find((v) => v.color === unit.color) ?? unit.variants[0];
         model.querySelector('[data-cp-model-title]').textContent = `Color ${shown.color.toLowerCase()}`;
-        model.querySelector('[data-cp-model-front]').src = shown.front;
+        model.querySelector('[data-cp-model-front]').src = viewGender === 'm' && shown.femaleFront ? shown.femaleFront : shown.front;
         model.querySelector('[data-cp-model-front]').alt = `Modelo de frente con el polo en ${shown.color.toLowerCase()}`;
-        model.querySelector('[data-cp-model-back]').setAttribute('style', shown.back || '');
+        model.querySelector('[data-cp-model-back]').setAttribute('style', (viewGender === 'm' && shown.femaleBack ? shown.femaleBack : shown.back) || '');
         model.hidden = false;
         document.body.style.overflow = 'hidden';
         model.querySelector('[data-cp-model-close]')?.focus();
