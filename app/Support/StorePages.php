@@ -88,7 +88,8 @@ class StorePages
 
         return [
             ['key' => 'temporada', 'title' => 'Carrusel de temporada', 'help' => 'Primera sección de la portada: una foto de fondo por diapositiva y el texto encima (cambia cada 6 segundos). Cada diapositiva lleva a su combo y muestra su precio; si el combo está inactivo o sin stock, no se muestra. Si la marca tiene banners activos en Admin → Banners, los banners la reemplazan.', 'fields' => [
-                ['key' => 'activo', 'label' => 'Mostrar el carrusel', 'type' => 'toggle'],
+                ['key' => 'activo', 'label' => 'Mostrar el banner de Navidad (Papá Noel)', 'type' => 'toggle'],
+                ['key' => 'oferta', 'label' => 'Oferta bajo «Regala Navidad»', 'type' => 'text', 'max' => 60, 'help' => 'Ej. «Hasta 50% de descuento». Escríbela solo cuando la campaña esté confirmada. Vacío = no se muestra ninguna oferta.'],
                 ['key' => 'saludo', 'label' => 'Saludo en letra manuscrita', 'type' => 'text', 'max' => 40, 'help' => 'Ej. «Feliz Navidad». Se muestra con una estrella al lado. Vacío = sin saludo.'],
                 ['key' => 'slides', 'label' => 'Diapositivas', 'type' => 'list', 'item' => 'Diapositiva', 'fields' => [
                     ['key' => 'imagen_escritorio', 'label' => 'Foto de fondo · computadora (1600 × 533)', 'type' => 'image'],
@@ -287,7 +288,7 @@ class StorePages
                 ['jersey', 'Clásico Jersey', 'CLASICO', 'DENIM', 'Jersey de algodón', 'Corte regular', 'Suave y liviano. El polo de todos los días, fácil de combinar.'],
                 ['waffle', 'Clásico Waffle', 'WAFFLE', 'PERLA', 'Waffle', 'Corte regular', 'Tejido con textura en relieve que da cuerpo sin dar calor.'],
                 ['slim', 'Slim Fit', 'SLIM FIT', 'NEGRO', 'Jersey con elastano', 'Ajustado al cuerpo', 'Se ciñe al torso y a los brazos. También en combo de 5.'],
-                ['camisero-waffle', 'Camisero Waffle', 'WAFFLE CAMISERO', 'NEGRO', 'Waffle', 'Corte regular con cuello', 'Cuello camisero y botones al frente. Se ve arreglado sin esfuerzo.'],
+                ['camisero-waffle', 'Camisero Waffle', 'WAFFLE CAMISERO', 'NEGRO', 'Waffle', 'Corte regular con cuello', 'Cuello camisero abierto en V, sin botones.'],
                 ['camisero-pique', 'Camisero Piqué', 'CAMISERO PIKE', 'BLANCO', 'Piqué', 'Corte regular con cuello', 'El clásico polo con cuello en piqué, firme y fresco.'],
                 ['chino-waffle', 'Cuello Chino Waffle', 'CUELLO CHINO WAFFLE', 'VERDE', 'Waffle', 'Corte regular, cuello chino', 'Cuello mao sin solapa y tejido waffle. También en combo.'],
                 ['chino-pique', 'Cuello Chino Piqué', 'CUELLO CHINO', 'BEIGE', 'Piqué', 'Corte regular, cuello chino', 'Cuello mao en piqué, limpio y moderno.'],
@@ -318,7 +319,7 @@ class StorePages
             'os' => [
                 ['Camisas', 'Frescas y con caída natural.', 'cat-camisas.jpg', $shop.'&categoria=camisas'],
                 ['Polos', 'El básico de todos los días.', 'os-clasico.jpg', $shop.'&categoria=polos'],
-                ['Jeans', 'Para combinar con todo.', 'os-mom-jean.jpg', $shop.'&categoria=jeans'],
+                ['Jeans', 'Para combinar con todo.', 'os-jeans-azul-cristal.webp', $shop.'&categoria=jeans'],
             ],
             'girls' => [
                 ['Baby tees', 'Corto y ajustado, para todo.', 'g-baby.jpg', $shop.'&categoria=baby-tees'],
@@ -373,6 +374,7 @@ class StorePages
             'temporada' => [
                 'activo' => true,
                 'saludo' => 'Feliz Navidad',
+                'oferta' => '',
                 'slides' => array_map(fn (array $s) => [
                     'imagen_escritorio' => 'images/navidad/fondo-'.$s[0].'-escritorio.webp',
                     'imagen_celular' => 'images/navidad/fondo-'.$s[0].'-movil.webp',
@@ -430,7 +432,7 @@ class StorePages
                 'items' => [
                     ['marca' => 'os', 'categoria' => 'Hombre', 'texto' => 'Polos, camiseros y denim para todos los días.', 'foto' => $img('familia/hero-campana-jersey.jpg'), 'logo' => $img('familia/nav-logo-overshark.png')],
                     ['marca' => 'girls', 'categoria' => 'Mujer', 'texto' => 'Baby tees y tops para combinar con tus prendas favoritas.', 'foto' => $img('familia/hero-manga-corta.webp'), 'logo' => $img('familia/nav-logo-girls.png')],
-                    ['marca' => 'bravos', 'categoria' => 'Urbano', 'texto' => 'Poleras y pantalones de silueta amplia.', 'foto' => $img('familia/bravos.jpg'), 'logo' => $img('familia/nav-logo-bravos.png')],
+                    ['marca' => 'bravos', 'categoria' => 'Urbano', 'texto' => 'Poleras y pantalones de silueta amplia.', 'foto' => $img('familia/bravos-neru-boxy.webp'), 'logo' => $img('familia/nav-logo-bravos.png')],
                 ],
             ],
         ];

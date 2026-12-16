@@ -49,7 +49,6 @@ body:has(.bh .os-xmas-wrap) :is(.os-brands__item.is-active,.os-mnav__bar>a)::aft
 .bh:has(.os-xmas-wrap) :is(.os-cat-image,.os-offer-image,.feat-media){position:relative}
 .bh:has(.os-xmas-wrap) :is(.os-cat-image,.os-offer-image,.brand-family-card)::before{
  content:"";position:absolute;inset:0 auto auto 0;width:clamp(46px,6.3vw,96px);aspect-ratio:1;background:var(--xm-bow) center/contain no-repeat;pointer-events:none;z-index:2}
-.bh:has(.os-xmas-wrap) .os-offer-image::before{left:auto;right:0;scale:-1 1}
 .bh:has(.os-xmas-wrap) :is(.os-campaign,.brand-family,.girls-outfit-teaser){background-color:var(--pine);color:#fff8eb}
 .bh:has(.os-xmas-wrap) :is(.os-campaign,.brand-family,.girls-outfit-teaser){position:relative}
 .bh:has(.os-xmas-wrap) :is(.os-campaign,.brand-family,.girls-outfit-teaser)::before{
@@ -76,7 +75,6 @@ body:has(.bh .os-xmas-wrap) .os-m-footer::before{width:calc(100% + 48px);margin:
 .bh:has(.os-xmas-wrap) .os-benefits{background:var(--pine);color:var(--paper)}
 .bh:has(.os-xmas-wrap) .os-benefits i{font-size:0}
 .bh:has(.os-xmas-wrap) .os-benefits i::before{content:"✦";font-size:12px;color:var(--foil)}
-.bh[data-theme=bravos]:has(.os-xmas-wrap) .os-offer-image::before{top:auto;bottom:0;rotate:180deg;scale:1;width:54px}
 @media(min-width:1024px){
  .bh[data-theme=os]:has(.os-xmas-wrap) .os-offers:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
  .bh[data-theme=os]:has(.os-xmas-wrap) .os-offers:has(>:nth-child(2):last-child) .os-offer{display:grid;grid-template-columns:54% 46%;align-items:center}

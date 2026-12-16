@@ -39,7 +39,7 @@
         @elseif ($bhXmas)
             {{-- Navidad: Papá Noel con video por marca (resources/css/navidad.css · resources/js/navidad.js). --}}
             <div class="os-banner">
-                @include('web.partials.xmas-santa', ['brandKey' => $bh['key'], 'catalogUrl' => $bh['catalogUrl']])
+                @include('web.partials.xmas-santa', ['brandKey' => $bh['key'], 'catalogUrl' => $bh['catalogUrl'], 'offer' => \App\Support\XmasCampaign::offer($brand)])
             </div>
         @else
             <h1 class="sr-only">{{ $bh['name'] }}</h1>
@@ -86,7 +86,7 @@
                     <div class="os-cat-grid">
                         @foreach ($bh['categories'] as $category)
                             <a class="os-cat" href="{{ $category['url'] }}">
-                                <span class="os-cat-image"><img src="{{ $category['image'] }}" alt="" loading="lazy"></span>
+                                <span @class(['os-cat-image', 'jeans-cristal' => str_contains((string) $category['image'], 'os-jeans-azul-cristal')])><img src="{{ $category['image'] }}" alt="" loading="lazy"></span>
                                 <span class="os-cat-copy"><strong>{{ $category['title'] }}</strong><span>{{ $category['text'] }}</span>@if (filled($category['button']))<span class="button">{{ $category['button'] }}</span>@endif</span>
                             </a>
                         @endforeach
@@ -154,6 +154,11 @@
                     <div class="section-head"><h2>{{ $bh['featuredTitle'] }}</h2>@if (filled($bh['featuredLink']))<a href="{{ $bh['catalogUrl'] }}" class="text-link">{{ $bh['featuredLink'] }}</a>@endif</div>
                     <div class="feat-grid">
                         @foreach ($bh['featured'] as $card)
+                            @if ($bh['key'] === 'os' && $card['sku'] === 'WAFFLE CAMISERO')
+                                {{-- Camisero Waffle: un solo cuadrante de la lámina 2 × 2 por vez; los 12 tonos se eligen sin salir de la portada. --}}
+                                @include('web.partials.camisero-waffle-card', ['card' => $card, 'bhMoney' => $bhMoney])
+                                @continue
+                            @endif
                             <a class="feat-card" href="{{ $card['url'] }}">
                                 <span class="feat-media">
                                     <img src="{{ $card['photos'][0] }}" alt="{{ $card['name'] }}" loading="lazy" width="720" height="960">

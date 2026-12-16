@@ -977,3 +977,17 @@
   .bh .combo-show-colorname{display:none}
   .bh .combo-show-colors span{width:1.2rem;height:1.2rem;border-radius:var(--radius-circle)}
 }
+
+/* Camisero Waffle destacado: una foto con los 12 tonos (láminas 2 × 2, un cuadrante por vez). Al pasar el cursor se ve Vino
+   (o Negro si ya se eligió Vino). Marcado: web/partials/camisero-waffle-card.blade.php · cambio de tono: brand-home.js. */
+.bh #camisero-waffle { min-width: 0; scroll-margin-top: 100px; }
+.bh #camisero-waffle .waffle-view { position: absolute; inset: 0; background: var(--cw-0) 0.4% 0.3% / 201% 201% no-repeat; }
+.bh #camisero-waffle .waffle-view::after { content: ""; position: absolute; inset: 0; opacity: 0; background: var(--cw-2) 99.6% 99.7% / 201% 201% no-repeat; transition: opacity .3s ease; }
+.bh #camisero-waffle:has(select option:last-child:checked) .waffle-view::after { background-image: var(--cw-0); background-position: .4% .3%; }
+.bh #camisero-waffle select { width: 100%; min-width: 0; cursor: pointer; color: inherit; background: transparent; border: 0; border-bottom: 1px solid #ac9280; padding: 4px 0; font-size: clamp(11px, 1vw, 14px); }
+.bh #camisero-waffle a { color: inherit; text-decoration: none; }
+@media (any-hover: hover) { .bh #camisero-waffle .feat-media:hover .waffle-view::after { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bh #camisero-waffle .waffle-view::after { transition: none; } }
+
+/* Foto de categoría sin recorte (jeans de cintura a zapatillas). */
+.bh .os-cat-image.jeans-cristal img { object-fit: contain; object-position: center; }

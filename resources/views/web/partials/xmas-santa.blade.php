@@ -3,7 +3,7 @@
     cierre, y el titular «Regala Navidad». Las luces, la nieve, los adornos, la música y el botón de pausa los pone
     resources/js/navidad.js; los colores por marca salen de .bh[data-theme] en resources/css/navidad.css.
     Se muestra cuando la temporada está activa (Admin → Tienda online → Portadas) y no hay banners propios.
-    Recibe: $brandKey ('os' | 'girls' | 'bravos') y $catalogUrl (a dónde lleva el botón).
+    Recibe: $brandKey ('os' | 'girls' | 'bravos'), $catalogUrl (a dónde lleva el botón) y $offer (oferta opcional bajo el titular).
 --}}
 @php
     $santa = [
@@ -27,9 +27,9 @@
             <video muted playsinline loop preload="metadata" poster="{{ $santaPath($santa['file'].'-final.jpg') }}" aria-label="Papá Noel saca una prenda de una caja de regalo" src="{{ $santaPath($santa['file'].'.mp4') }}"></video>
             <img src="{{ $santaPath($santa['file'].'-final.jpg') }}" alt="Papá Noel muestra la prenda">
         </div>
-        <div class="santa-info">
-            <strong>✦ &nbsp; {{ $santa['name'] }} &nbsp; ✦</strong>
-            <h1>Regala<br><em>Navidad</em></h1>
+        <div class="santa-info{{ filled($offer ?? null) ? ' santa-oferta' : '' }}">
+            <h1><span class="sr-only">{{ $santa['name'] }}: </span>Regala<br><em>Navidad</em></h1>
+            @if (filled($offer ?? null))<strong>{{ $offer }}</strong>@endif
             <a href="{{ $catalogUrl }}">Ir a tienda &nbsp; →</a>
         </div>
     </article>

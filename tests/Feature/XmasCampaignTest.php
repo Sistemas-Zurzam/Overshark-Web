@@ -40,4 +40,19 @@ class XmasCampaignTest extends TestCase
         $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
             ->assertDontSee('class="os-xmas santa"', false);
     }
+
+    public function test_the_offer_line_only_shows_once_it_is_written_in_the_admin(): void
+    {
+        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
+            ->assertDontSee('santa-oferta', false)
+            ->assertDontSee('% de descuento');
+
+        $content = \App\Support\StorePages::content('portada-os');
+        $content['temporada']['oferta'] = 'Hasta 50% de descuento';
+        \App\Models\PageContent::query()->updateOrCreate(['slug' => 'portada-os'], ['content' => $content]);
+
+        $this->withSession(['storefront.line' => 'hombre'])->get('/')->assertOk()
+            ->assertSee('santa-oferta', false)
+            ->assertSee('Hasta 50% de descuento');
+    }
 }

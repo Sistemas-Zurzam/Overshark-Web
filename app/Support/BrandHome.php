@@ -63,6 +63,7 @@ class BrandHome
             $product = $products->get($item['producto'] ?? '');
 
             return $product ? [
+                'sku' => (string) $item['producto'],
                 'name' => $item['nombre'] ?: ProductName::title($product->name),
                 'colors' => $item['colores'] ?? '',
                 'url' => route('web.products.show', $product->urlKey()),

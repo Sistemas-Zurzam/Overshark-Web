@@ -18,6 +18,12 @@ class XmasCampaign
         return (bool) (StorePages::content('portada-'.BrandHome::key($brand))['temporada']['activo'] ?? false);
     }
 
+    /** Oferta que se muestra bajo «Regala Navidad» (vacía hasta que la campaña esté confirmada). */
+    public static function offer(string $brand): string
+    {
+        return trim((string) (StorePages::content('portada-'.BrandHome::key($brand))['temporada']['oferta'] ?? ''));
+    }
+
     /** @return Collection<int, array{desktop: string, mobile: string, greeting: string, big: string, tag: string, desc: string, cta: string, fit: float, price: ?float, url: string}> */
     public static function slides(string $brand): Collection
     {

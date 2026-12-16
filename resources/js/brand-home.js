@@ -258,3 +258,16 @@ document.querySelectorAll('[data-catalog-toggle]').forEach((toggle) => {
 document.querySelectorAll('.bh input[data-auto-submit]').forEach((input) => {
     input.addEventListener('change', () => { if (input.validity.valid) input.form.requestSubmit(); });
 });
+
+// Camisero Waffle destacado: el tono elegido muestra su cuadrante (lámina 2 × 2: 4 tonos por lámina, de izquierda a derecha y de arriba abajo).
+document.querySelectorAll('[data-camisero-waffle]').forEach((card) => {
+    const select = card.querySelector('[data-cw-select]');
+    const view = card.querySelector('[data-cw-view]');
+    if (!select || !view) return;
+    select.addEventListener('change', () => {
+        const i = select.selectedIndex;
+        view.style.backgroundImage = `var(--cw-${Math.floor(i / 4)})`;
+        view.style.backgroundPosition = `${i % 2 ? '99.6%' : '0.4%'} ${i % 4 >= 2 ? '99.7%' : '0.3%'}`;
+        view.setAttribute('aria-label', view.getAttribute('aria-label').replace(/,[^,]*$/, `, ${select.value.split(' ·')[0]}`));
+    });
+});
