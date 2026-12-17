@@ -27,7 +27,7 @@
     <div class="flex max-w-[640px] flex-col gap-6 text-[#0b1015]">
         <p class="text-[15px] leading-[1.5]">
             Pedido #{{ $order->displayNumber() }} · Pagas <strong>S/ {{ number_format((float) $order->pago_monto, 2) }}</strong>@if ($order->isCashOnDelivery() && (float) $order->separo > 0) como separo; el saldo de S/ {{ number_format((float) $order->precio_total - (float) $order->separo, 2) }} lo pagas al recibir @endif.
-            Tu pedido se reserva hasta las {{ $order->pago_qr_expira?->format('H:i') }}.
+            Tu pedido se reserva hasta las {{ $order->pago_qr_expira?->timezone('America/Lima')->format('H:i') }}.
         </p>
 
         @if ($errors->any())

@@ -320,6 +320,27 @@ class CulqiCheckoutTest extends TestCase
         $this->assertFalse(CulqiGateway::previewing());
     }
 
+    public function test_the_payment_pages_and_the_admin_order_show_the_time_of_lima(): void
+    {
+        $this->enableCulqi();
+        $order = $this->placeOrder();
+        PaymentGateway::query()->where('provider', 'mercadopago')->sole()
+            ->update(['enabled' => true, 'environment' => 'production', 'credentials' => ['access_token' => 'APP_USR-1', 'public_key' => 'APP_USR-2']]);
+        // La base guarda UTC: 20:03 UTC son las 15:03 en Lima.
+        $order->update(['pago_qr_expira' => now()->addDay()->setTime(20, 3)]);
+
+        foreach (['izipay', 'mercadopago', 'culqi'] as $gateway) {
+            $order->update(['payment_gateway' => $gateway]);
+            $this->get(route('web.checkout.pay', $order))->assertOk()->assertSee('se reserva hasta las 15:03')->assertDontSee('20:03');
+        }
+
+        // En el detalle del pedido del panel también.
+        $order->update(['pago_reportado_at' => now()->setTime(21, 4), 'pago_confirmado_por' => 'Equipo', 'pago_confirmado_at' => now()->setTime(22, 5)]);
+        $this->withoutMiddleware(AuthenticateJwt::class)->actingAs(User::factory()->create());
+        $this->get(route('admin.pedidos.show', $order))->assertOk()->assertSee('15:03')->assertSee('16:04')->assertSee('17:05')
+            ->assertDontSee('20:03')->assertDontSee('21:04')->assertDontSee('22:05');
+    }
+
     public function test_only_the_buyer_session_can_charge_and_only_with_a_culqi_token(): void
     {
         $this->enableCulqi();

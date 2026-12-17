@@ -12,7 +12,7 @@
         <div>
             <p class="text-sm font-bold uppercase tracking-widest text-cyan-600">Pedido</p>
             <h1 class="mt-2 text-3xl font-black text-slate-950">{{ $order->displayNumber() }}</h1>
-            <p class="mt-2 text-slate-500">{{ $order->created_at?->format('d/m/Y H:i') }} · {{ $order->statusOrder?->name }}</p>
+            <p class="mt-2 text-slate-500">{{ $order->created_at?->timezone('America/Lima')->format('d/m/Y H:i') }} · {{ $order->statusOrder?->name }}</p>
             @if ($order->nota_venta)
                 <p class="mt-1 text-sm font-bold text-slate-700">Nota de venta del CRM · pedido web {{ $order->number_zazu }}</p>
             @endif
@@ -68,7 +68,7 @@
         <div class="mb-6 flex flex-col gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between" role="alert">
             <div>
                 <p class="font-black uppercase">Alerta de fraude de Mercado Pago · No despaches este pedido</p>
-                <p class="mt-1">Recibida el {{ $order->fraud_alert_at->format('d/m/Y H:i') }}. {{ $order->fraud_alert_detail }}</p>
+                <p class="mt-1">Recibida el {{ $order->fraud_alert_at->timezone('America/Lima')->format('d/m/Y H:i') }}. {{ $order->fraud_alert_detail }}</p>
                 <p class="mt-1">Revisa el pago en tu cuenta de Mercado Pago. Si no es legítimo, anula el pedido y devuelve el dinero desde Mercado Pago; luego márcala como revisada.</p>
             </div>
             <form method="POST" action="{{ route('admin.pedidos.fraud-alert.review', $order) }}" class="shrink-0">
@@ -77,7 +77,7 @@
             </form>
         </div>
     @elseif ($order->fraud_alert_at)
-        <p class="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">Alerta de fraude de Mercado Pago del {{ $order->fraud_alert_at->format('d/m/Y H:i') }}, revisada el {{ $order->fraud_alert_reviewed_at?->format('d/m/Y H:i') }}. {{ $order->fraud_alert_detail }}</p>
+        <p class="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">Alerta de fraude de Mercado Pago del {{ $order->fraud_alert_at->timezone('America/Lima')->format('d/m/Y H:i') }}, revisada el {{ $order->fraud_alert_reviewed_at?->timezone('America/Lima')->format('d/m/Y H:i') }}. {{ $order->fraud_alert_detail }}</p>
     @endif
 
     {{-- El pago llegó cuando la reserva de stock en Zazu ya había vencido y Zazu no tenía stock para apartarlo de nuevo. --}}
@@ -165,13 +165,13 @@
                     <p class="mt-2">Pagado en línea: <span class="font-bold">S/ {{ number_format((float) $order->pago_monto, 2) }}</span></p>
                 @endif
                 @if ($order->pago_qr_expira)
-                    <p class="mt-2 text-amber-700">Esperando el pago · se cancela a las {{ $order->pago_qr_expira->format('d/m H:i') }} si no se paga</p>
+                    <p class="mt-2 text-amber-700">Esperando el pago · se cancela a las {{ $order->pago_qr_expira->timezone('America/Lima')->format('d/m H:i') }} si no se paga</p>
                 @endif
                 @if ($order->pago_reportado_at)
-                    <p class="mt-2 text-amber-700">La clienta avisó «Ya pagué» el {{ $order->pago_reportado_at->format('d/m H:i') }}.</p>
+                    <p class="mt-2 text-amber-700">La clienta avisó «Ya pagué» el {{ $order->pago_reportado_at->timezone('America/Lima')->format('d/m H:i') }}.</p>
                 @endif
                 @if ($order->pago_confirmado_por)
-                    <p class="mt-2 text-slate-600">{{ str_contains($order->pago_confirmado_por, 'rechazó') ? '' : 'Pago confirmado por ' }}{{ $order->pago_confirmado_por }} · {{ $order->pago_confirmado_at?->format('d/m/Y H:i') }}</p>
+                    <p class="mt-2 text-slate-600">{{ str_contains($order->pago_confirmado_por, 'rechazó') ? '' : 'Pago confirmado por ' }}{{ $order->pago_confirmado_por }} · {{ $order->pago_confirmado_at?->timezone('America/Lima')->format('d/m/Y H:i') }}</p>
                 @endif
                 {{-- Yape/Plin o transferencia: el equipo revisa la cuenta y confirma; recién ahí la venta va al CRM. --}}
                 @if (in_array($order->statusName(), [\App\Support\Checkout::STATUS_VERIFYING, \App\Support\Checkout::STATUS_AWAITING_QR, \App\Support\Checkout::STATUS_PENDING], true) && ! in_array($order->payment_gateway, \App\Models\Admin\PaymentGateway::PROVIDERS, true) && (float) $order->pago_monto > 0)
