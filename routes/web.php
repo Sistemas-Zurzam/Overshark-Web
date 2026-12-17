@@ -197,6 +197,44 @@ Route::post('/combos/{combo}/carrito', function (Request $request, Combo $combo,
 })->name('web.combos.cart.store');
 
 Route::post('/carrito', function (Request $request) {
+    // Ficha de producto: la clienta armó varias prendas (una por color y talla) y las agrega juntas;
+    // el carrito aplica solo el combo al llegar a la cantidad.
+    if ($request->filled('picks')) {
+        $request->merge(['picks' => is_array($request->input('picks')) ? $request->input('picks') : (json_decode((string) $request->input('picks'), true) ?: [])]);
+        $data = $request->validate([
+            'producto_id' => ['required', 'integer', 'exists:productos,id'],
+            'picks' => ['required', 'array', 'min:1', 'max:40'],
+            'picks.*.color' => ['required', 'string', 'max:255'],
+            'picks.*.talla' => ['required', 'string', 'max:255'],
+            'picks.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+        ], ['producto_id.exists' => 'Este producto ya no está disponible.']);
+        $producto = Producto::query()->findOrFail($data['producto_id']);
+        $added = 0;
+        $missing = [];
+        foreach ($data['picks'] as $pick) {
+            $variant = Producto::query()->where('name', $producto->name)
+                ->when($producto->zazu_company_id !== null, fn ($query) => $query->where('zazu_company_id', $producto->zazu_company_id))
+                ->where('color', $pick['color'])->where('talla', $pick['talla'])
+                ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->first();
+            if (! $variant) {
+                $missing[] = mb_convert_case(mb_strtolower($pick['color']), MB_CASE_TITLE).' '.$pick['talla'];
+
+                continue;
+            }
+            $before = SessionCart::quantityOf($variant->id);
+            $added += SessionCart::addVariant($variant, (int) $pick['qty'], $producto) - $before;
+        }
+        if ($added <= 0) {
+            return back()->withErrors(['cart' => 'Esas prendas se acaban de agotar o ya las tienes todas en tu carrito.']);
+        }
+        $notice = $missing ? 'Se agotó: '.implode(', ', $missing).'. Agregamos el resto.' : null;
+        PixelEvents::flash('AddToCart', ['value' => (float) $producto->price * $added, 'items' => [['id' => $producto->id, 'name' => $producto->name, 'price' => (float) $producto->price, 'quantity' => $added]]]);
+
+        return $request->boolean('checkout')
+            ? redirect()->route('web.cart.index')->with('cart_notice', $notice)
+            : back()->with('status', "{$added} prendas agregadas al carrito.")->with('cart_notice', $notice)->with('cart_open', true);
+    }
+
     $validated = $request->validate([
         'producto_id' => ['required', 'integer', 'exists:productos,id'],
         'color' => ['required', 'string', 'max:255'],

@@ -292,6 +292,34 @@ class CampaignLinkTest extends TestCase
         $this->post(route('web.campaign.remate'), ['items' => [0 => ['units' => [$blancoL->id, $blancoL->id]]]])->assertSessionHasErrors('remate');
     }
 
+    public function test_the_remate_only_takes_garments_of_the_campaign_company(): void
+    {
+        // La misma prenda cargada en OVERSHARK PERU (1) y en BRAVOS (2); la campaña es de Overshark.
+        $overshark = $this->variant('AZUL', 'L', 5);
+        $bravos = \App\Models\Admin\Producto::query()->create(['name' => 'POLO JERSEY', 'color' => 'AZUL', 'talla' => 'L', 'stock' => 50, 'price' => 40, 'zazu_company_id' => 2, 'empresa_nombre' => 'BRAVOS']);
+        $link = $this->linkWithRemate();
+        $base = \App\Models\Admin\Producto::query()->create(['name' => 'WAFFLE', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 5, 'price' => 30, 'zazu_company_id' => 1, 'empresa_nombre' => 'OVERSHARK PERU S.A.C']);
+        $link->combo->productos()->attach($base->id, ['cantidad' => 5]);
+        $this->withSession([\App\Support\CampaignRemate::SESSION => $link->id]);
+
+        $this->assertSame([$overshark->id], collect(\App\Support\CampaignRemate::offer()[0]['variants'])->pluck('id')->all());
+        $this->post(route('web.campaign.remate'), ['items' => [0 => ['units' => [$bravos->id]]]])->assertSessionHasErrors('remate');
+        $this->post(route('web.campaign.remate'), ['items' => [0 => ['qty' => 2, 'talla' => 'L']]])->assertSessionHasNoErrors();
+        $line = collect(session('cart.items'))->first(fn ($item) => ($item['pack'] ?? false) === true);
+        $this->assertSame([$overshark->id, $overshark->id], array_column($line['selections'], 'variant_id'));
+    }
+
+    public function test_without_a_linked_product_the_combo_brand_picks_the_company(): void
+    {
+        \App\Models\Admin\Producto::query()->create(['name' => 'X', 'color' => 'A', 'talla' => 'M', 'stock' => 1, 'price' => 1, 'zazu_company_id' => 7, 'empresa_nombre' => 'OVERSHARK PERU S.A.C']);
+        \App\Models\Admin\Producto::query()->create(['name' => 'X', 'color' => 'A', 'talla' => 'M', 'stock' => 1, 'price' => 1, 'zazu_company_id' => 8, 'empresa_nombre' => 'BRAVOS']);
+        $link = $this->linkWithRemate();
+
+        $this->assertSame(7, \App\Support\CampaignRemate::companyId($link));
+        $link->combo->update(['brand' => 'Bravos']);
+        $this->assertSame(8, \App\Support\CampaignRemate::companyId($link->refresh()));
+    }
+
     public function test_the_remate_shows_the_product_photo_as_a_usable_url(): void
     {
         \App\Models\Admin\Producto::query()->create(['name' => 'POLO JERSEY', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 5, 'price' => 17, 'imagen' => 'productos/jersey.jpg', 'zazu_company_id' => 1]);

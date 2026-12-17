@@ -340,7 +340,7 @@ final class CampaignRemate
      */
     private static function variantRows(string $product, array $used): Collection
     {
-        return Producto::query()->inStore()
+        return self::ofCampaignCompany(Producto::query()->inStore())
             ->where('name', $product)
             ->where('price', '>', 0)->whereNotNull('color')->whereNotNull('talla')
             ->orderBy('color')->get()
@@ -350,6 +350,39 @@ final class CampaignRemate
             ])
             ->filter(fn (array $row) => $row['free'] > 0)
             ->values();
+    }
+
+    /**
+     * Empresa de Zazu de la campaña: la del producto vinculado a su combo o, sin vínculo, la de la marca del combo
+     * (Overshark → OVERSHARK PERU, Bravos → BRAVOS). La misma prenda puede estar cargada en las dos empresas
+     * con el mismo nombre; el remate y el regalo solo toman la de la campaña (antes un Camisero Pike salió de BRAVOS
+     * en una campaña de Overshark y el CRM lo rechazó).
+     */
+    public static function companyId(?CampaignLink $link = null): ?int
+    {
+        $combo = ($link ?? self::active())?->combo;
+        if (! $combo) {
+            return null;
+        }
+        $linked = $combo->productos()->whereNotNull('zazu_company_id')->value('zazu_company_id');
+        if ($linked !== null) {
+            return (int) $linked;
+        }
+        $bravos = str_contains(mb_strtoupper((string) $combo->brand), 'BRAVO');
+        $company = Producto::query()->whereNotNull('zazu_company_id')
+            ->where('empresa_nombre', $bravos ? 'like' : 'not like', '%BRAVO%')
+            ->where('empresa_nombre', 'not like', '%BOX%')
+            ->selectRaw('zazu_company_id, COUNT(*) as n')->groupBy('zazu_company_id')->orderByDesc('n')
+            ->value('zazu_company_id');
+
+        return $company !== null ? (int) $company : null;
+    }
+
+    private static function ofCampaignCompany(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        $company = self::companyId();
+
+        return $query->when($company !== null, fn ($q) => $q->where('zazu_company_id', $company));
     }
 
     /** Lo que ya está en el carrito de esta campaña, por prenda: cantidad y talla. */
@@ -560,7 +593,7 @@ final class CampaignRemate
             return;
         }
         $size = in_array(self::giftSize(), $offer['sizes'], true) ? self::giftSize() : (string) $offer['size'];
-        $variants = Producto::query()->where('name', $offer['card']['name'])->where('talla', $size)
+        $variants = self::ofCampaignCompany(Producto::query())->where('name', $offer['card']['name'])->where('talla', $size)
             ->inStore()->where('price', '>', 0)->where('stock', '>', 0)->whereNotNull('color')->get();
         if ($variants->isEmpty()) {
             return;

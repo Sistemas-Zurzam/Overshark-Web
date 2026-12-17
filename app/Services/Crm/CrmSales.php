@@ -124,7 +124,7 @@ class CrmSales
     }
 
     /**
-     * Prendas por SKU (los combos se abren en sus prendas con el precio repartido). Las de una empresa distinta
+     * Prendas por SKU (los combos se abren en sus prendas con el precio repartido). Las de una marca distinta
      * a la principal (la de mayor importe) van como Cross-Selling.
      */
     private function items(Order $order): array
@@ -167,7 +167,7 @@ class CrmSales
                     'sku' => $variant->default_code,
                     'quantity' => $unit['quantity'],
                     'unit_price' => $unit['price'],
-                    'empresa' => mb_strtoupper(trim((string) ($variant->empresa_nombre ?: 'OVERSHARK PERU S.A.C'))),
+                    'empresa' => self::brandOf($variant),
                 ];
             })
             // La misma prenda al mismo precio va en una sola línea.
@@ -183,6 +183,24 @@ class CrmSales
             'unit_price' => $line['unit_price'],
             'cross' => $line['empresa'] !== $main,
         ])->all();
+    }
+
+    /**
+     * Marca de la prenda tal como la ve el CRM (su Cross-Selling es por marca, no por empresa de Zazu). El SKU manda:
+     * la misma prenda puede estar en las dos empresas con el mismo SKU (OVER_REF0003 en OVERSHARK PERU y en BRAVOS),
+     * y para el CRM una OVER_… es Overshark aunque venga de la empresa BRAVOS.
+     */
+    private static function brandOf(Producto $variant): string
+    {
+        $sku = mb_strtoupper((string) $variant->default_code);
+        if (str_starts_with($sku, 'OVER')) {
+            return 'OVERSHARK';
+        }
+        if (str_starts_with($sku, 'REFBR') || str_starts_with($sku, 'BRAV')) {
+            return 'BRAVOS';
+        }
+
+        return str_contains(mb_strtoupper((string) ($variant->marca ?: $variant->empresa_nombre)), 'BRAVO') ? 'BRAVOS' : 'OVERSHARK';
     }
 
     /** Lo pagado en línea (el total o el separo) con el nombre del método en el CRM; contraentrega sin separo: nada. */

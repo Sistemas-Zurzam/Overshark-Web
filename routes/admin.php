@@ -65,6 +65,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/pedidos/{order}', [OrderController::class, 'show'])->name('pedidos.show');
     Route::patch('/pedidos/{order}/estado', [OrderController::class, 'updateStatus'])->name('pedidos.status');
     Route::patch('/pedidos/{order}/prueba', [OrderController::class, 'markTest'])->name('pedidos.test');
+    Route::patch('/pedidos/{order}/punto', [OrderController::class, 'updatePoint'])->name('pedidos.point');
     Route::post('/pedidos/{order}/confirmar-pago', [OrderController::class, 'confirmPayment'])->name('pedidos.payment.confirm');
     Route::post('/pedidos/{order}/rechazar-pago', [OrderController::class, 'rejectPayment'])->name('pedidos.payment.reject');
     Route::patch('/pedidos/{order}/alerta-fraude', [OrderController::class, 'reviewFraudAlert'])->name('pedidos.fraud-alert.review');

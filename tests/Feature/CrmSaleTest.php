@@ -277,6 +277,22 @@ class CrmSaleTest extends TestCase
         ], $request['items']);
     }
 
+    public function test_an_overshark_sku_from_the_bravos_company_is_not_cross_selling(): void
+    {
+        // La misma prenda (mismo SKU OVER_…) cargada en la empresa BRAVOS: para el CRM es Overshark.
+        $twin = Producto::query()->create([
+            'name' => 'CAMISERO PIKE', 'default_code' => 'OVER_REF0003', 'color' => 'AZUL', 'talla' => 'L', 'stock' => 9, 'price' => 15,
+            'zazu_company_id' => 2, 'empresa_nombre' => 'BRAVOS',
+        ]);
+        $this->buy(fillCart: function () use ($twin) {
+            $this->post(route('web.cart.store'), ['producto_id' => $this->polo->id, 'color' => 'NEGRO', 'talla' => 'M', 'qty' => 1]);
+            $this->post(route('web.cart.store'), ['producto_id' => $twin->id, 'color' => 'AZUL', 'talla' => 'L', 'qty' => 1]);
+        });
+
+        [$request] = $this->crmRequests();
+        $this->assertEquals([false, false], array_column($request['items'], 'cross'));
+    }
+
     public function test_crm_errors_are_retried_and_resending_keeps_the_same_sale(): void
     {
         config(['services.crm.send_sales' => false]);

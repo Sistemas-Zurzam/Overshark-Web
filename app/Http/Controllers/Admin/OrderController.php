@@ -188,6 +188,48 @@ class OrderController extends Controller
             : "Pedido {$order->displayNumber()} vuelve a contar en los reportes.");
     }
 
+    /**
+     * Punto de entrega del delivery puesto por el equipo (la clienta no lo marcó o lo marcó mal): acepta «-12.07, -77.04»
+     * o un enlace de Google Maps. Se guarda para el próximo envío al CRM («Reintentar»).
+     */
+    public function updatePoint(Request $request, Order $order): RedirectResponse
+    {
+        abort_unless($order->entrega === 'domicilio', 404);
+
+        $point = self::pointFrom((string) $request->input('point'));
+        if (! $point) {
+            return back()->withInput()->withErrors(['point' => 'Pega las coordenadas (ej. -12.0712, -77.0431) o el enlace de Google Maps del punto.']);
+        }
+        [$lat, $lng] = $point;
+        $order->update(['delivery_lat' => $lat, 'delivery_lng' => $lng]);
+
+        $outside = ! \App\Support\DeliveryCoverage::contains($lat, $lng);
+
+        return back()->with('status', "Punto del pedido {$order->displayNumber()} guardado ({$lat}, {$lng})."
+            .($outside ? ' Ojo: está fuera de la cobertura de delivery.' : '')
+            .' Si la venta al CRM falló, usa «Reintentar».');
+    }
+
+    /** [latitud, longitud] de «-12.07, -77.04» o de un enlace de Google Maps (@-12.07,-77.04 · q=… · !3d…!4d…), o null. */
+    public static function pointFrom(string $text): ?array
+    {
+        $number = '(-?\d{1,3}(?:\.\d+)?)';
+        $patterns = ["/!3d{$number}!4d{$number}/", "/@{$number},\s*{$number}/", "/[?&](?:q|query|ll|destination)=(?:loc:)?{$number}(?:,|%2C)\s*{$number}/i", "/^\s*{$number}\s*[,; ]\s*{$number}\s*$/"];
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, trim($text), $match)) {
+                [$lat, $lng] = [round((float) $match[1], 7), round((float) $match[2], 7)];
+                // Solo puntos en Perú (evita latitud y longitud al revés).
+                if ($lat >= -18.5 && $lat <= 0 && $lng >= -81.5 && $lng <= -68.5) {
+                    return [$lat, $lng];
+                }
+
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     /** Vista previa del correo de confirmación tal como le llega a la clienta (no envía nada). */
     public function emailPreview(Order $order): Response
     {

@@ -118,7 +118,15 @@ if (page) {
         $('[data-pdp-input-color]').value = color;
         $('[data-pdp-input-size]').value = size;
         $('[data-pdp-input-qty]').value = qty;
-        submitButtons.forEach((b) => { b.disabled = units < 1; });
+        // Con prendas ya armadas se puede agregar aunque la talla actual esté agotada.
+        const hasPicks = !$('[data-pdp-input-picks]')?.disabled;
+        submitButtons.forEach((b) => { b.disabled = units < 1 && !hasPicks; });
+        const pick = $('[data-pdp-pick]');
+        if (pick) {
+            const left = units - picked(color, size);
+            pick.disabled = left < 1;
+            pick.textContent = left < 1 && units > 0 ? `Ya sumaste todas las de ${titleCase(color)} ${size}` : '+ Sumar este color y talla a mi selección';
+        }
     };
 
     $$('[data-pdp-color]').forEach((button) => button.addEventListener('click', () => {
@@ -142,6 +150,70 @@ if (page) {
         qty = Math.max(1, Math.min(max, qty + Number(button.dataset.pdpQty)));
         render();
     }));
+
+    // Armar en la ficha: la clienta suma prendas de distintos colores y tallas; al llegar a la cantidad de un combo
+    // de esta prenda se muestra su precio (el carrito lo aplica solo).
+    const combos = JSON.parse(page.dataset.pdpCombos || '[]');
+    const picksBox = $('[data-pdp-picks]');
+    const pickButton = $('[data-pdp-pick]');
+    let picks = [];
+    const titleOf = (text) => String(text).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+    const picked = (c, s) => picks.find((p) => p.color === c && p.size === s)?.qty ?? 0;
+    const unitPrice = (c, s) => prices[c]?.[s]?.now ?? 0;
+    const submitLabels = submitButtons.map((b) => b.textContent);
+
+    const renderPicks = () => {
+        const count = picks.reduce((sum, p) => sum + p.qty, 0);
+        const regular = picks.reduce((sum, p) => sum + p.qty * unitPrice(p.color, p.size), 0);
+        picksBox.classList.toggle('hidden', count === 0);
+        picksBox.classList.toggle('flex', count > 0);
+        $('[data-pdp-picks-list]').innerHTML = picks.map((p, i) => `<li class="flex items-center gap-2 border border-[#dedbd3] bg-white py-1 pl-3 pr-1 text-[13px] font-bold">
+            <i class="inline-block size-3 rounded-full border border-black/10" style="background:${page.querySelector(`[data-pdp-color="${CSS.escape(p.color)}"] span`)?.style.background || '#ccc'}"></i>
+            ${titleOf(p.color)} · ${p.size}${p.qty > 1 ? ` × ${p.qty}` : ''}
+            <button type="button" data-pdp-unpick="${i}" class="os-focus grid size-7 place-items-center text-[16px]" aria-label="Quitar ${titleOf(p.color)} ${p.size}">×</button></li>`).join('');
+        $$('[data-pdp-unpick]').forEach((b) => b.addEventListener('click', () => {
+            picks.splice(Number(b.dataset.pdpUnpick), 1);
+            renderPicks();
+            render();
+        }));
+
+        // El combo más grande que ya alcanza; lo que sobra va a precio normal (promedio de lo elegido).
+        const reached = [...combos].reverse().find((c) => count >= c.size);
+        let total = regular;
+        if (reached) {
+            const times = Math.floor(count / reached.size);
+            total = times * reached.price + (count - times * reached.size) * (regular / count);
+        }
+        $('[data-pdp-picks-count]').textContent = `Tu selección: ${count} ${count === 1 ? 'prenda' : 'prendas'}`;
+        $('[data-pdp-picks-total]').innerHTML = reached && total < regular
+            ? `<s class="mr-1 text-[#5f5c57]">${money(regular)}</s>${money(total)}`
+            : money(regular);
+        const comboNote = $('[data-pdp-picks-combo]');
+        comboNote.classList.toggle('hidden', !reached);
+        if (reached) comboNote.textContent = `¡Combo activado! ${reached.label} · ahorras ${money(regular - total)}`;
+        const next = combos.find((c) => c.size > count);
+        const nextNote = $('[data-pdp-picks-next]');
+        nextNote.classList.toggle('hidden', !next || count === 0);
+        if (next) nextNote.textContent = `Suma ${next.size - count} más y se activa el ${next.label}`;
+
+        const picksInput = $('[data-pdp-input-picks]');
+        picksInput.disabled = count === 0;
+        picksInput.value = JSON.stringify(picks.map((p) => ({ color: p.color, talla: p.size, qty: p.qty })));
+        submitButtons.forEach((b, i) => {
+            b.textContent = count > 0 ? (i === 0 ? `Agregar ${count} al carrito` : `Comprar ${count} ahora`) : submitLabels[i];
+        });
+    };
+
+    pickButton?.addEventListener('click', () => {
+        const free = (stock[color]?.[size] ?? 0) - picked(color, size);
+        if (free < 1) return;
+        const add = Math.min(qty, free);
+        const line = picks.find((p) => p.color === color && p.size === size);
+        if (line) line.qty += add; else picks.push({ color, size, qty: add });
+        qty = 1;
+        renderPicks();
+        render();
+    });
 
     submitOnce(page.querySelector('[data-cart-form]'));
     bindThumbs();

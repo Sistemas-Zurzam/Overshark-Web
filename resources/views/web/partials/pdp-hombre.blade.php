@@ -18,6 +18,12 @@
         ->unique(fn (array $combo) => $combo['size'].'|'.$combo['price'])
         ->take(3)->values();
     $bestCombo = $pdpCombos->first();
+    // Para armar en la ficha: combos solo de esta prenda (sin composición fija de varias prendas), del más chico al más grande.
+    $pickCombos = collect(\App\Support\CartPricing::autoCombos())
+        ->filter(fn (array $combo) => empty($combo['composition']) && $combo['pool'] === [$upper] && $combo['price'] < $combo['size'] * $price)
+        ->sortBy('price')->unique('size')
+        ->map(fn (array $combo) => ['size' => $combo['size'], 'price' => $combo['price'], 'label' => $combo['size'].' × '.\App\Support\SiteContent::money($combo['price'])])
+        ->sortBy('size')->values();
     $categoryLabel = $categorySlug ? \App\Support\StorefrontCategories::label($categorySlug) : null;
     $accordions = array_filter([
         'Composición y tela' => trim(implode(' ', array_filter([
@@ -49,7 +55,7 @@
     $outfitGrid = $recommendedProducts->take(4);
 @endphp
 
-<div class="bg-white font-['Manrope',sans-serif] text-[#171515]" data-pdp data-pdp-stock='@json($stockByColor)' data-pdp-prices='@json($priceMap)'>
+<div class="bg-white font-['Manrope',sans-serif] text-[#171515]" data-pdp data-pdp-stock='@json($stockByColor)' data-pdp-prices='@json($priceMap)' data-pdp-combos='@json($pickCombos)'>
     <div class="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 pb-16 pt-0 sm:px-6 sm:pt-6 lg:px-[100px] lg:pb-24 lg:pt-10">
         @if (session('status'))
             <p class="bg-[#f3f1ec] px-4 py-3 text-[14px] font-bold" role="status">{{ session('status') }}</p>
@@ -137,6 +143,7 @@
                     <input type="hidden" name="color" value="{{ $firstColor }}" data-pdp-input-color>
                     <input type="hidden" name="talla" value="{{ $firstSize }}" data-pdp-input-size>
                     <input type="hidden" name="qty" value="1" data-pdp-input-qty>
+                    <input type="hidden" name="picks" value="" data-pdp-input-picks disabled>
                     <div class="flex items-center gap-4">
                         <span class="text-[14px] font-extrabold">Cantidad</span>
                         <div class="flex h-12 w-[138px] items-center border-[1.5px] border-[#dedbd3] bg-white">
@@ -144,6 +151,14 @@
                             <span data-pdp-qty-value class="w-10 text-center text-[15px] font-extrabold" aria-live="polite">1</span>
                             <button type="button" data-pdp-qty="1" class="os-focus grid size-[45px] place-items-center text-[20px] font-extrabold" aria-label="Agregar una unidad">+</button>
                         </div>
+                    </div>
+                    {{-- Armar: una prenda por color y talla; al llegar a la cantidad del combo, se aplica su precio. --}}
+                    <button type="button" data-pdp-pick class="os-focus h-11 border-[1.5px] border-dashed border-[#171515] bg-white px-4 text-[13px] font-extrabold uppercase tracking-[0.52px] transition hover:bg-[#f3f1ec] disabled:cursor-not-allowed disabled:opacity-40">+ Sumar este color y talla a mi selección</button>
+                    <div data-pdp-picks class="hidden flex-col gap-2 bg-[#f3f1ec] p-4" aria-live="polite">
+                        <p class="flex items-baseline justify-between gap-2 text-[14px]"><strong class="font-extrabold" data-pdp-picks-count></strong><span class="font-extrabold" data-pdp-picks-total></span></p>
+                        <ul data-pdp-picks-list class="flex flex-wrap gap-2"></ul>
+                        <p data-pdp-picks-combo class="hidden bg-[#127a4b] px-3 py-2 text-[13px] font-extrabold text-white"></p>
+                        <p data-pdp-picks-next class="hidden text-[13px] font-bold text-[#127a4b]"></p>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <button type="submit" data-pdp-submit class="os-focus h-12 bg-[#171515] px-6 text-[13px] font-extrabold uppercase tracking-[0.52px] text-white transition hover:bg-[#2e2a2b] disabled:cursor-not-allowed disabled:opacity-40">Agregar al carrito</button>

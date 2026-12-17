@@ -132,6 +132,16 @@
                             @else
                                 <dd class="font-bold text-red-600">Sin punto: la clienta no lo marcó, el CRM y Zazu no recibieron coordenadas.</dd>
                             @endif
+                            {{-- El equipo puede poner o corregir el punto; el próximo envío al CRM («Reintentar») lo lleva. --}}
+                            <form method="POST" action="{{ route('admin.pedidos.point', $order) }}" class="mt-2 flex flex-col gap-2">
+                                @csrf @method('PATCH')
+                                <label for="order-point" class="text-xs text-slate-500">{{ $order->delivery_lat !== null ? 'Corregir punto' : 'Poner punto' }}: coordenadas o enlace de Google Maps</label>
+                                <div class="flex gap-2">
+                                    <input id="order-point" type="text" name="point" value="{{ old('point') }}" required placeholder="-12.0712, -77.0431" class="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-cyan-600">Guardar</button>
+                                </div>
+                                @error('point')<p class="text-xs font-bold text-red-600">{{ $message }}</p>@enderror
+                            </form>
                         </div>
                     @endif
                     @if ($order->referencia)<div><dt class="text-xs font-bold uppercase text-slate-500">Referencia</dt><dd>{{ $order->referencia }}</dd></div>@endif
