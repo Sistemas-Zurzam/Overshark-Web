@@ -291,26 +291,29 @@
                 <div @class(['ckf-box', 'hidden' => $delivery !== 'almacen']) data-ckf-pickup>
                     <p class="ckf-bt">Recojo en almacén</p>
                     <p class="ckf-note">No se pide dirección. Recoges con tu DNI en <strong>{{ $pickupAddress !== '' ? $pickupAddress : 'Akapana 1261, Lima 15427' }}</strong>.</p>
-                    @php $pp = '-12.013053594513304,-76.9848763734444'; /* Almacén Overshark, Akapana 1261 */ @endphp
-                    @if ($pp !== "")
-                        <div class="ckf-pmap">
-                            <iframe title="Mapa del almacén Overshark" width="100%" height="220" referrerpolicy="no-referrer-when-downgrade" data-src="https://www.openstreetmap.org/export/embed.html?bbox=-76.98928%2C-12.01605%2C-76.98048%2C-12.01005&amp;layer=mapnik&amp;marker={{ $pp }}"></iframe>
+                    @php
+                        // Almacén Overshark, Akapana 1261. Mapa armado con teselas de OpenStreetMap (imágenes): sin iframe ni scripts,
+                        // así no lo cortan los bloqueadores. 3×3 teselas con el almacén justo en el centro.
+                        $pp = '-12.013053594513304,-76.9848763734444';
+                        [$wLat, $wLng, $zoom] = [-12.013053594513304, -76.9848763734444, 17];
+                        $n = 2 ** $zoom;
+                        $tx = ($wLng + 180) / 360 * $n;
+                        $ty = (1 - log(tan(deg2rad($wLat)) + 1 / cos(deg2rad($wLat))) / M_PI) / 2 * $n;
+                        [$x0, $y0] = [(int) floor($tx), (int) floor($ty)];
+                        [$offX, $offY] = [(1 + $tx - $x0) * 256, (1 + $ty - $y0) * 256];
+                    @endphp
+                    <div class="ckf-pmap" role="img" aria-label="Mapa: almacén Overshark, Akapana 1261">
+                        <div class="ckf-pmap__tiles" style="left: calc(50% - {{ round($offX, 1) }}px); top: calc(50% - {{ round($offY, 1) }}px);">
+                            @for ($row = -1; $row <= 1; $row++)
+                                @for ($col = -1; $col <= 1; $col++)
+                                    <img src="https://tile.openstreetmap.org/{{ $zoom }}/{{ $x0 + $col }}/{{ $y0 + $row }}.png" alt="" width="256" height="256" loading="lazy" referrerpolicy="origin">
+                                @endfor
+                            @endfor
                         </div>
-                        <a class="ckf-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ $pp }}" target="_blank" rel="noopener">Abrir en Google Maps</a>
-                    @endif
-                    @once
-                        {{-- Google dibuja mal un mapa que se carga con la caja oculta (tamaño 0): se carga al mostrarse. --}}
-                        <script>
-                            (() => {
-                                const frame = document.querySelector('iframe[data-src]');
-                                if (!frame) return;
-                                const load = () => { if (frame.offsetWidth > 0 && !frame.src) { frame.src = frame.dataset.src; return true; } return false; };
-                                if (load()) return;
-                                const watcher = new ResizeObserver(() => { if (load()) watcher.disconnect(); });
-                                watcher.observe(frame.parentElement);
-                            })();
-                        </script>
-                    @endonce
+                        <svg class="ckf-pmap__pin" width="34" height="42" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 0C5.9 0 1 4.9 1 11c0 8 11 19 11 19s11-11 11-19C23 4.9 18.1 0 12 0z" fill="#c8141b" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="11" r="4" fill="#fff"/></svg>
+                        <span class="ckf-pmap__credit">© OpenStreetMap</span>
+                    </div>
+                    <a class="ckf-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ $pp }}" target="_blank" rel="noopener">Abrir en Google Maps</a>
                 </div>
             </section>
 
