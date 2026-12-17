@@ -420,3 +420,29 @@ header:has(.cph) .cph-bar, header:has(.cph) .cph-strip { width: 100%; max-width:
 .cps-back { background: rgba(0, 0, 0, .64); }
 .cps-sheet { max-height: 92dvh; }
 .cps-mini-gift { background: #c8141b; }
+
+/* Tarjeta «10 años en el mercado» (web/partials/campaign-trust.blade.php), antes del pago de «Finaliza tu pedido». */
+.ckf-trust { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; background: #111; color: #fff; padding: 14px 14px 13px; }
+.ckf-trust__icon { margin-top: 2px; color: #fff; }
+.ckf-trust__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ckf-trust__body p { margin: 0; }
+.ckf-trust__title { font-size: 22px; line-height: 1.05; letter-spacing: .4px; }
+.ckf-trust__sub { font-size: 12px; font-weight: 800; line-height: 1.3; }
+.ckf-trust__text { font-size: 14px; line-height: 1.4; }
+.ckf-trust__blessing { font-size: 13px; font-style: italic; font-weight: 800; line-height: 1.35; color: #f2b600; }
+
+/* Pago de la campaña (web/checkout/pay-mercadopago.blade.php), DEMO4.0: Anton, pestañas negro/blanco y botón rojo. */
+.ckp { gap: 18px; }
+.ckp-title { font-size: 34px; letter-spacing: .3px; line-height: 1; }
+.ckp-body { display: flex; flex-direction: column; gap: 18px; }
+.ckp-lead { font-size: 14px; line-height: 1.5; color: #141414; }
+.ckp-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ckp-tab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 12px; border: 1px solid #141414; background: #fff; color: #141414; font-size: 15px; font-weight: 800; text-align: center; cursor: pointer; }
+.ckp-tab + .ckp-tab { border-left: 0; }
+.ckp-tab input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ckp-tab:has(input:checked) { background: #111; color: #fff; }
+.ckp-tab:has(input:focus-visible) { outline: 2px solid #c8141b; outline-offset: 2px; }
+.ckp-brick { background: #fff; border: 1px solid #d8d3c8; padding: 12px; }
+.ckp-yape { display: flex; flex-direction: column; gap: 14px; }
+.ckp-pay { width: 100%; height: 56px; }
+.ckp-pay:disabled { opacity: .7; }

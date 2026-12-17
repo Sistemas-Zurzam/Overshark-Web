@@ -384,6 +384,29 @@ class MercadoPagoCheckoutTest extends TestCase
         $this->assertCount(2, Http::recorded(fn (HttpRequest $request) => $request->url() === MercadoPagoGateway::API.'/v1/payments'));
     }
 
+    public function test_in_a_campaign_the_payment_page_has_the_trust_card_and_goes_back_to_finalize(): void
+    {
+        $this->withoutVite();
+        $this->enableMercadoPago(['access_token' => self::TOKEN, 'public_key' => 'APP_USR-public-key-123']);
+        $order = $this->placeOrderWithCardForm();
+
+        $combo = \App\Models\Admin\Combo::query()->create(['name' => 'Combo', 'price' => 99, 'status' => true, 'is_draft' => false, 'items' => []]);
+        \App\Models\CampaignLink::query()->create(['name' => 'Confianza', 'slug' => 'confianza', 'combo_id' => $combo->id, 'active' => true]);
+        $this->get('/c/confianza')->assertOk();
+
+        config(['services.company.ruc' => '']);
+        $this->get(route('web.checkout.pay', $order))->assertOk()
+            ->assertSee('10 años en el mercado')
+            ->assertSee('bendecido por Dios')
+            ->assertDontSee('Empresa peruana formal · RUC')
+            ->assertSee('Volver a finalizar mi pedido', false)
+            ->assertSee('data-campaign-back="'.route('web.checkout.personal').'"', false)
+            ->assertSee('data-mp-yape-form', false);
+
+        config(['services.company.ruc' => '20123456789']);
+        $this->get(route('web.checkout.pay', $order))->assertOk()->assertSee('Empresa peruana formal · RUC 20123456789');
+    }
+
     public function test_the_buyer_can_pay_with_yape_in_the_same_page(): void
     {
         $this->enableMercadoPago(['access_token' => self::TOKEN, 'public_key' => 'APP_USR-public-key-123']);

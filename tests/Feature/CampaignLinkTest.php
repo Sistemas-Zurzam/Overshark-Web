@@ -122,6 +122,17 @@ class CampaignLinkTest extends TestCase
         $this->get('/c/no-existe')->assertNotFound();
     }
 
+    public function test_the_finalize_page_has_no_trust_card(): void
+    {
+        $this->setUpShop();
+        CampaignLink::query()->create(['name' => 'Confianza', 'slug' => 'confianza', 'combo_id' => $this->combo()->id, 'active' => true]);
+        $this->get('/c/confianza')->assertOk();
+        $this->addToCart();
+
+        // La tarjeta «10 años en el mercado» va en el pago, no en «Finaliza tu pedido».
+        $this->get(route('web.checkout.personal'))->assertOk()->assertDontSee('10 años en el mercado');
+    }
+
     public function test_entering_the_store_closes_the_campaign_and_gives_back_the_store_cart(): void
     {
         $link = CampaignLink::query()->create(['name' => 'Activo', 'slug' => 'activo', 'combo_id' => $this->combo()->id, 'active' => true]);

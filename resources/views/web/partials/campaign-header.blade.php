@@ -16,8 +16,9 @@
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
             </button>
         @else
-            {{-- El enlace es solo para comprar la campaña: la flecha vuelve al selector de colores y tallas, nunca a la tienda. --}}
-            <a href="{{ route('web.campaign', ['slug' => \App\Support\CampaignRemate::active()?->slug]) }}" class="cph-ic os-focus" aria-label="Volver a elegir mis prendas">
+            {{-- El enlace es solo para comprar la campaña: la flecha vuelve al paso anterior (del pago, a «Finaliza tu pedido»; del resto, al selector de colores y tallas), nunca a la tienda. --}}
+            @php($cphBack = \App\Support\CampaignRemate::backTarget(\App\Support\CampaignRemate::active()))
+            <a href="{{ $cphBack['url'] }}" class="cph-ic os-focus" aria-label="{{ $cphBack['label'] }}">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
             </a>
         @endif

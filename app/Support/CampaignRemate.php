@@ -71,6 +71,21 @@ final class CampaignRemate
             : $price;
     }
 
+    /**
+     * A dónde vuelve la flecha (y «atrás» del navegador) en la campaña: desde el pago, a «Finaliza tu pedido»; desde el
+     * resto de pantallas, a la landing (elegir colores y tallas). Nada lleva a la tienda.
+     *
+     * @return array{url: string, label: string, step: string}
+     */
+    public static function backTarget(CampaignLink $link): array
+    {
+        if (request()->routeIs('web.checkout.pay', 'web.checkout.qr')) {
+            return ['url' => route('web.checkout.personal'), 'label' => 'Volver a finalizar mi pedido', 'step' => 'finalize'];
+        }
+
+        return ['url' => route('web.campaign', ['slug' => $link->slug]), 'label' => 'Volver a elegir mis prendas', 'step' => 'landing'];
+    }
+
     /** Enlace activo de esta sesión con remate configurado, o null. */
     public static function link(): ?CampaignLink
     {

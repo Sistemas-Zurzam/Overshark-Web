@@ -35,6 +35,11 @@ return [
         ],
     ],
 
+    // RUC de la empresa: sale en la tarjeta de confianza de la campaña (vacío = se omite).
+    'company' => [
+        'ruc' => env('COMPANY_RUC', '20612612103'),
+    ],
+
     'google_maps' => [
         'key' => env('GOOGLE_MAPS_API_KEY'),
     ],
