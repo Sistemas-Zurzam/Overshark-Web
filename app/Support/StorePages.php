@@ -374,7 +374,7 @@ class StorePages
             'temporada' => [
                 'activo' => true,
                 'saludo' => 'Feliz Navidad',
-                'oferta' => '',
+                'oferta' => 'Hasta 50% de descuento',
                 'slides' => array_map(fn (array $s) => [
                     'imagen_escritorio' => 'images/navidad/fondo-'.$s[0].'-escritorio.webp',
                     'imagen_celular' => 'images/navidad/fondo-'.$s[0].'-movil.webp',

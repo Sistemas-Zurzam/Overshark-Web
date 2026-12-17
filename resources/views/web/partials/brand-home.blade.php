@@ -60,7 +60,7 @@
                 <ul class="os-rack-list">
                     @foreach ($bh['rack'] as $item)
                         <li class="os-rack-item{{ $item['sold_out'] ? ' is-soldout' : '' }}">
-                            <button class="os-rack-piece" type="button" aria-haspopup="dialog" @if ($item['product_id']) data-rack-info="{{ json_encode(['id' => $item['product_id'], 'name' => $item['name'], 'eyebrow' => $bh['rackEyebrow'], 'photo' => $item['front'], 'tag' => $item['tag'], 'color' => $item['color'], 'fabric' => $item['fabric'], 'fit' => $item['fit'], 'text' => $item['text']]) }}" @else disabled @endif aria-label="Ver {{ $item['name'] }}{{ $item['sold_out'] ? ', sin stock' : '' }}">
+                            <button class="os-rack-piece" type="button" aria-haspopup="dialog" @if ($item['product_id']) data-rack-info="{{ json_encode(['id' => $item['product_id'], 'name' => $item['name'], 'eyebrow' => $bh['rackEyebrow'], 'photo' => $item['front'], 'tag' => $item['tag'], 'regular_price' => $bhXmas ? $item['regular_price'] : null, 'regular_price_example' => $item['regular_price_example'], 'color' => $item['color'], 'fabric' => $item['fabric'], 'fit' => $item['fit'], 'text' => $item['text']]) }}" @else disabled @endif aria-label="Ver {{ $item['name'] }}{{ $item['sold_out'] ? ', sin stock' : '' }}">
                                 <span class="os-rack-hanging">
                                     <span class="os-rack-tag{{ $item['sold_out'] ? ' is-soldout' : '' }}">
                                         @if ($item['regular_price'])<del @if ($item['regular_price_example']) title="Precio de ejemplo del diseño, pendiente de validación" @endif>{{ $item['regular_price'] }}</del>@endif
