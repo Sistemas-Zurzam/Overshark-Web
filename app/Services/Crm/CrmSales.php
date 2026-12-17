@@ -27,7 +27,11 @@ class CrmSales
         'Tarjeta de crédito o débito' => 'Tarjeta',
         'Tarjeta · Mercado Pago' => 'Tarjeta o Yape · Mercado Pago',
         'Mercado Pago' => 'Tarjeta o Yape · Mercado Pago',
+        'Tarjeta o Yape · Culqi' => self::CULQI_METHOD,
     ];
+
+    /** Método del CRM para todo lo cobrado por la pasarela Culqi (la cuenta de Culqi es de Bravos). */
+    private const CULQI_METHOD = 'CULQI WEB BRAVOS';
 
     public static function isEnabled(): bool
     {
@@ -214,7 +218,7 @@ class CrmSales
         $name = $order->isCashOnDelivery() ? trim((string) str($order->metodo_pago_nombre)->after('separo con ')) : (string) $order->metodo_pago_nombre;
 
         return [[
-            'method' => self::METHODS[$name] ?? $name,
+            'method' => $order->payment_gateway === 'culqi' ? self::CULQI_METHOD : (self::METHODS[$name] ?? $name),
             'amount' => $amount,
             // Nº de operación: el de la transacción de Izipay / Mercado Pago o, en una captura validada a mano, el código del pedido.
             'reference' => $order->pago_referencia ?: "Web {$order->number_zazu}",

@@ -163,6 +163,17 @@ class CrmSaleTest extends TestCase
         $this->get(route('admin.pedidos.show', $order))->assertOk()->assertSee('NV-00014')->assertSee("pedido web {$order->number_zazu}");
     }
 
+    public function test_a_culqi_payment_goes_to_the_crm_as_culqi_web_bravos(): void
+    {
+        $order = $this->buy();
+        $order->update(['payment_gateway' => 'culqi', 'metodo_pago_nombre' => 'Tarjeta o Yape · Culqi', 'pago_referencia' => 'chr_live_d1rZ3Q8qu7NdyrYZ']);
+
+        $payments = app(\App\Services\Crm\CrmSales::class)->payload($order->fresh())['payments'];
+
+        $this->assertSame('CULQI WEB BRAVOS', $payments[0]['method']);
+        $this->assertSame('chr_live_d1rZ3Q8qu7NdyrYZ', $payments[0]['reference']);
+    }
+
     public function test_the_confirmation_page_shows_the_crm_sales_note_right_away(): void
     {
         $order = $this->buy();
