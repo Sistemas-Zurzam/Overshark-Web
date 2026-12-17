@@ -12,6 +12,9 @@
 @push('head')
     <script src="https://js.culqi.com/checkout-js"></script>
     <script src="https://3ds.culqi.com"></script>
+    {{-- La tienda es color-scheme: dark y los formularios de Culqi son claros: si no coinciden, el navegador pinta el
+         iframe de blanco opaco y tapa el fondo oscurecido del modal. Vale también para la pantalla del banco (3DS). --}}
+    <style>iframe { color-scheme: light; }</style>
 @endpush
 
 @section('checkout')
