@@ -28,9 +28,16 @@ class BrandHome
         $products = self::products($names->all());
         $tag = fn ($product) => $product->promo ? ($product->promo['label'] ?: '-'.$product->promo['percent'].'%') : null;
 
-        $rack = collect($c['perchero']['prendas'])->map(function (array $item) use ($products, $tag) {
+        $rack = collect($c['perchero']['prendas'])->map(function (array $item, int $position) use ($products, $tag, $key) {
             $product = $products->get($item['producto'] ?? '');
             $soldOut = ! $product || (int) $product->total_stock <= 0;
+            $currentPrice = ! $soldOut ? (float) ($product->promo['price'] ?? $product->min_price) : null;
+            $demoRegularPrices = [
+                'os' => [34, 45, 45, 50, 50, 50, 50, 45, 50, 50],
+                'girls' => [34, 34, 34, 34, 34, 34, 34, 34, 34, 34],
+                'bravos' => [80, 80, 70, 90],
+            ];
+            $regularPrice = ! $soldOut ? ($product->promo['regular'] ?? ($demoRegularPrices[$key][$position] ?? null)) : null;
 
             return [
                 'name' => $item['nombre'] ?? '',
@@ -38,6 +45,9 @@ class BrandHome
                 'front' => StorePages::url($item['foto_colgada'] ?? null),
                 'product_id' => $soldOut ? null : $product->id,
                 'tag' => $soldOut ? 'Sin stock' : ($tag($product) ?? self::money((float) $product->min_price)),
+                'regular_price' => $regularPrice !== null && $regularPrice > $currentPrice ? self::money((float) $regularPrice) : null,
+                'regular_price_example' => ! $soldOut && ! $product->promo,
+                'current_price' => $currentPrice !== null ? self::money($currentPrice) : null,
                 'sold_out' => $soldOut,
                 // Ficha del perchero (resources/js/brand-home.js): color de la foto, tela, corte y texto.
                 'color' => mb_strtoupper(trim((string) ($item['color'] ?? ''))),

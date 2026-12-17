@@ -14,7 +14,7 @@ class GarmentSwatch
         'verde' => '#5f7f5c', 'botella' => '#174a39', 'olivo' => '#5f6a3c', 'pacay' => '#8c9b73', 'militar' => '#4f5a3a',
         'rojo' => '#9b2333', 'vino' => '#6b1a2a', 'guinda' => '#6b1a2a', 'rosa' => '#e3a6b5', 'palo rosa' => '#d9a5a5',
         'gris' => '#8a8f98', 'plomo' => '#8a8f98', 'melange' => '#a9adb4', 'cemento' => '#9b9b95', 'humo' => '#6f747c',
-        'beige' => '#cdb894', 'arena' => '#cbb48c', 'khaki' => '#b6a27a', 'camel' => '#b98c5a', 'marron' => '#5a3b28',
+        'beige' => '#cdb894', 'arena' => '#cbb48c', 'khaki' => '#b6a27a', 'camel' => '#b98c5a', 'marron' => '#5a3b28', 'topo' => '#9e7d65',
         'chocolate' => '#4a2f22', 'mostaza' => '#c49a2c', 'amarillo' => '#e1c542', 'naranja' => '#d9772b', 'coral' => '#e57a6b',
         'morado' => '#5d3f8f', 'lila' => '#a58fcf', 'lavanda' => '#b7a8dd', 'turquesa' => '#2bb3b1', 'menta' => '#9fd8c2',
     ];

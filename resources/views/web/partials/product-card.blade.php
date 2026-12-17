@@ -11,7 +11,7 @@
         'pacay' => '#8c9b73',
         'denim' => '#5f5c57',
         'blanco' => '#f7f7f2',
-        'p. rosa' => '#e8b8bd',
+        'p. rosa' => '#e8b8bd', 'topo' => '#9e7d65',
     ];
     $displayColors = collect($product->display_colors ?? []);
     $oldPrice = (float) $product->min_price > 0 ? ((float) $product->min_price / 0.8) : 0;

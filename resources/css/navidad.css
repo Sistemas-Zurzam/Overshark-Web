@@ -41,10 +41,16 @@ body:has(.bh .os-xmas-wrap) :is(.os-brands__item.is-active,.os-mnav__bar>a){posi
 body:has(.bh .os-xmas-wrap) :is(.os-brands__item.is-active,.os-mnav__bar>a)::after{content:"";position:absolute;right:-14px;top:-6px;width:32px;height:19px;background:var(--xm-holly) center/contain no-repeat;rotate:25deg;pointer-events:none}
 .bh:has(.os-xmas-wrap) :is(.os-rack,.os-categories,.os-featured,.trust){background:var(--xm-light) var(--xm-pattern) center/240px 190px;color:var(--xm-ink)}
 .bh:has(.os-xmas-wrap) .os-rack::before{display:block;content:"✦   Elige tu regalo   ✦";white-space:pre;font:800 clamp(19px,2.1vw,32px)/1.2 "Barlow Condensed",sans-serif;text-transform:uppercase;text-align:center;letter-spacing:.07em;margin:0 auto 22px}
+.bh .os-rack .demo-price{text-align:center;font:500 12px/1.4 Manrope,sans-serif;margin:-10px 12px 20px;color:#6c5656}
+.bh:not(:has(.os-xmas-wrap)) .os-rack .demo-price{display:none}
 .bh:has(.os-xmas-wrap) .os-rack-list{--rack-line:var(--xm-ink)}
 .bh:has(.os-xmas-wrap) .os-rack-tag{background:var(--pine);color:var(--paper);border:1px solid var(--foil);border-radius:4px;padding:3px 9px;rotate:-4deg}
+.bh .os-rack .os-rack-item .os-rack-tag{display:grid;justify-items:center;line-height:1.2;padding:4px 7px;gap:1px}
+.bh .os-rack-tag del{font-size:11px;font-weight:500;color:#fff;opacity:.9;text-decoration-thickness:1px}
+.bh .os-rack-tag b{font-size:14px;font-weight:900}
 .bh:has(.os-xmas-wrap) .os-rack-item:nth-child(even) .os-rack-tag{background:var(--xm-red);color:white;rotate:4deg}
 .bh[data-theme=bravos] .os-home:has(.os-xmas-wrap) .os-rack-item:nth-child(even) .os-rack-tag{color:#151515}
+.bh[data-theme=bravos] .os-home:has(.os-xmas-wrap) .os-rack-item:nth-child(even) .os-rack-tag del{color:#151515}
 .bh:has(.os-xmas-wrap) .os-rack-tag::before{content:"";position:absolute;width:26px;height:14px;background:var(--xm-holly) center/contain no-repeat;left:50%;top:-11px;translate:-50%}
 .bh:has(.os-xmas-wrap) :is(.os-cat-image,.os-offer-image,.feat-media){position:relative}
 .bh:has(.os-xmas-wrap) :is(.os-cat-image,.os-offer-image,.brand-family-card)::before{

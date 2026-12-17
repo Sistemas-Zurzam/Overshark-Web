@@ -56,12 +56,16 @@
         @if ($bh['rackOn'])
             {{-- Perchero: al pasar el cursor la prenda gira de lado a de frente; al tocarla se abre su ficha de talla y color. --}}
             <section class="os-rack" aria-label="Perchero {{ $bh['name'] }}" data-os-rack="{{ $bh['key'] === 'os' ? 'polo' : $bh['key'] }}">
+                <p class="demo-price">Mockup · Descuentos y precios tachados de ejemplo, pendientes de validación.</p>
                 <ul class="os-rack-list">
                     @foreach ($bh['rack'] as $item)
                         <li class="os-rack-item{{ $item['sold_out'] ? ' is-soldout' : '' }}">
                             <button class="os-rack-piece" type="button" aria-haspopup="dialog" @if ($item['product_id']) data-rack-info="{{ json_encode(['id' => $item['product_id'], 'name' => $item['name'], 'eyebrow' => $bh['rackEyebrow'], 'photo' => $item['front'], 'tag' => $item['tag'], 'color' => $item['color'], 'fabric' => $item['fabric'], 'fit' => $item['fit'], 'text' => $item['text']]) }}" @else disabled @endif aria-label="Ver {{ $item['name'] }}{{ $item['sold_out'] ? ', sin stock' : '' }}">
                                 <span class="os-rack-hanging">
-                                    <span class="os-rack-tag{{ $item['sold_out'] ? ' is-soldout' : '' }}">{{ $item['tag'] }}</span>
+                                    <span class="os-rack-tag{{ $item['sold_out'] ? ' is-soldout' : '' }}">
+                                        @if ($item['regular_price'])<del @if ($item['regular_price_example']) title="Precio de ejemplo del diseño, pendiente de validación" @endif>{{ $item['regular_price'] }}</del>@endif
+                                        <b>{{ $item['current_price'] ?? $item['tag'] }}</b>
+                                    </span>
                                     <span class="os-rack-garment">
                                         <img class="os-rack-side" src="{{ $item['side'] }}" alt="" width="320" height="340" loading="lazy">
                                         <img class="os-rack-front" src="{{ $item['front'] }}" alt="" width="320" height="340" loading="lazy">
