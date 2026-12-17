@@ -294,10 +294,23 @@
                     @php $pp = '-12.013053594513304,-76.9848763734444'; /* Almacén Overshark, Akapana 1261 */ @endphp
                     @if ($pp !== "")
                         <div class="ckf-pmap">
-                            <iframe title="Mapa del almacén Overshark" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q={{ $pp }}&amp;z=17&amp;output=embed"></iframe>
+                            <iframe title="Mapa del almacén Overshark" referrerpolicy="no-referrer-when-downgrade" data-src="https://maps.google.com/maps?q={{ $pp }}&amp;z=17&amp;output=embed"></iframe>
                         </div>
                         <a class="ckf-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ $pp }}" target="_blank" rel="noopener">Abrir en Google Maps</a>
                     @endif
+                    @once
+                        {{-- Google dibuja mal un mapa que se carga con la caja oculta (tamaño 0): se carga al mostrarse. --}}
+                        <script>
+                            (() => {
+                                const frame = document.querySelector('iframe[data-src]');
+                                if (!frame) return;
+                                const load = () => { if (frame.offsetWidth > 0 && !frame.src) { frame.src = frame.dataset.src; return true; } return false; };
+                                if (load()) return;
+                                const watcher = new ResizeObserver(() => { if (load()) watcher.disconnect(); });
+                                watcher.observe(frame.parentElement);
+                            })();
+                        </script>
+                    @endonce
                 </div>
             </section>
 
