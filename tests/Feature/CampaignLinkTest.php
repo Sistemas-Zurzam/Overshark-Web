@@ -170,7 +170,7 @@ class CampaignLinkTest extends TestCase
         $this->addToCart();
 
         $this->get(route('web.checkout.personal'))->assertOk()
-            ->assertSee('maps.google.com/maps?q=-12.013053594513304,-76.9848763734444', false)
+            ->assertSee('marker=-12.013053594513304,-76.9848763734444', false)
             ->assertSee('Abrir en Google Maps');
     }
 
