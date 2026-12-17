@@ -11,6 +11,7 @@ use App\Models\Admin\ProductoColorImage;
 use App\Models\Admin\StatusOrder;
 use App\Services\Orders\OrderFulfillment;
 use App\Services\Orders\OrderPayments;
+use App\Services\Payments\CulqiGateway;
 use App\Services\Payments\IzipayGateway;
 use App\Services\Payments\MercadoPagoGateway;
 use App\Services\Payments\PaymentSimulator;
@@ -583,11 +584,12 @@ $placeOrder = function (Request $request) {
         return back()->withErrors(['method' => 'Para pagar con tarjeta necesitamos tu correo. Agrégalo en «Tus datos» o elige otro medio de pago.']);
     }
 
-    // Izipay y Mercado Pago con Public Key abren su formulario de tarjeta en el siguiente paso; Mercado Pago sin Public
+    // Izipay, Culqi y Mercado Pago con Public Key abren su formulario en el siguiente paso; Mercado Pago sin Public
     // Key redirige a Checkout Pro.
     $byCard = ($payWith['kind'] ?? null) === 'card';
     $byMercadoPago = ($payWith['kind'] ?? null) === 'mercadopago';
     $byMercadoPagoForm = $byMercadoPago && app(MercadoPagoGateway::class)->usesCardForm();
+    $byCulqi = ($payWith['kind'] ?? null) === 'culqi';
 
     // Precio, stock y combos se vuelven a validar en el servidor; si algo cambió, el carrito se conserva.
     $cart = Checkout::verifyCart();
@@ -631,9 +633,14 @@ $placeOrder = function (Request $request) {
             $order->update(['payment_gateway' => 'izipay']);
         } elseif ($byMercadoPago) {
             $order->update(['payment_gateway' => 'mercadopago']);
+        } elseif ($byCulqi) {
+            $order->update(['payment_gateway' => 'culqi']);
+            if (! app(CulqiGateway::class)->isProduction()) {
+                OrderPayments::markGatewayTest($order);
+            }
         }
         // Izipay mantiene el formulario incrustado y confirma mediante su callback firmado.
-        if ($byCard || $byMercadoPagoForm) {
+        if ($byCard || $byMercadoPagoForm || $byCulqi) {
             OrderPayments::awaitCardPayment($order);
         } elseif ($byMercadoPago) {
             OrderPayments::awaitCardPayment($order);
@@ -670,7 +677,7 @@ $placeOrder = function (Request $request) {
         return redirect()->route('web.checkout.qr', $order);
     }
 
-    return ($byCard || $byMercadoPagoForm) && $order->wasRecentlyCreated
+    return ($byCard || $byMercadoPagoForm || $byCulqi) && $order->wasRecentlyCreated
         ? redirect()->route('web.checkout.pay', $order)
         : redirect()->route('web.checkout.done', $order);
 };
@@ -983,6 +990,22 @@ Route::get('/checkout/pedido/{order}', function (Request $request, Order $order,
                 : 'Aún no vemos tu pago aprobado en Mercado Pago. Si ya pagaste, espera unos segundos y actualiza; no pagues de nuevo.']);
     }
 
+    // Culqi, «Ya pagué»: se busca el cargo del pedido en su API.
+    if ($order->payment_gateway === 'culqi' && $request->boolean('verificar')) {
+        if ($order->load('statusOrder')->statusName() === Checkout::STATUS_AWAITING_QR) {
+            try {
+                app(CulqiGateway::class)->verify($order);
+            } catch (\Throwable $e) {
+                Log::warning('Culqi: no se pudo consultar el pago del pedido', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        }
+        $redirect = redirect()->route('web.checkout.done', $order);
+
+        return $order->fresh('statusOrder')->statusName() !== Checkout::STATUS_AWAITING_QR
+            ? $redirect
+            : $redirect->withErrors(['payment' => 'Aún no vemos tu pago aprobado en Culqi. Si ya pagaste, espera unos segundos y actualiza; no pagues de nuevo.']);
+    }
+
     // Pago confirmado (pagado, separo pagado o contraentrega): va a la página de gracias, donde se cuenta la compra.
     if (in_array($order->load('statusOrder')->statusName(), Checkout::PREPARATION_STATUSES, true)) {
         return redirect()->route('web.checkout.thanks', $order);
@@ -1007,7 +1030,10 @@ Route::get('/checkout/pedido/{order}/gracias', function (Order $order) {
         return redirect()->route('web.checkout.done', $order);
     }
 
-    PixelEvents::purchase($order);
+    // Un pago de prueba no es una venta: no se informa a Meta, TikTok ni Google.
+    if (! $order->is_test) {
+        PixelEvents::purchase($order);
+    }
 
     return view('web.checkout.status', [
         'order' => $order,
@@ -1048,6 +1074,17 @@ Route::get('/checkout/pedido/{order}/pagar', function (Order $order, IzipayGatew
         return $url
             ? redirect()->away($url)
             : redirect()->route('web.checkout.done', $order)->withErrors(['payment' => 'No pudimos abrir Mercado Pago. Inténtalo de nuevo en unos segundos.']);
+    }
+
+    // Pedido de Culqi: su checkout (tarjeta o Yape) se abre sobre la página y el cargo se crea en web.checkout.culqi.charge.
+    if ($order->payment_gateway === 'culqi') {
+        $culqi = app(CulqiGateway::class);
+
+        return view('web.checkout.pay-culqi', [
+            'order' => $order,
+            'publicKey' => $culqi->settings()?->isAvailable() ? $culqi->publicKey() : null,
+            'testing' => ! $culqi->isProduction(),
+        ]);
     }
 
     $simulating = PaymentSimulator::enabled();
@@ -1121,6 +1158,45 @@ Route::post('/checkout/pedido/{order}/mercadopago', function (Request $request, 
 
     return response()->json(['redirect' => $done]);
 })->middleware('throttle:20,1')->name('web.checkout.mercadopago.charge');
+
+// Culqi: el navegador envía el token de la tarjeta o de Yape (nunca sus datos) y aquí se crea el cargo por el importe del
+// pedido. Responde JSON: {redirect} si terminó; {review: true} si hay que autenticar con 3DS y reenviar el mismo token con
+// authentication; 422 {message} si se rechazó; 409 {message, check} si no se sabe si se cobró (no se debe reintentar aún).
+Route::post('/checkout/pedido/{order}/culqi', function (Request $request, Order $order, CulqiGateway $culqi) {
+    $ownsOrder = auth('customer')->check() && $order->customer_account_id === auth('customer')->id();
+    abort_unless($order->payment_gateway === 'culqi' && ($ownsOrder || in_array($order->id, session('checkout.orders', []), true)), 404);
+
+    $form = $request->validate([
+        'token' => ['required', 'string', 'regex:/^(tkn|ype)_(live|test)_[A-Za-z0-9]+$/', 'max:100'],
+        'email' => ['nullable', 'email', 'max:255'],
+        'device_id' => ['nullable', 'string', 'max:255'],
+        'authentication' => ['nullable', 'array:eci,xid,cavv,protocolVersion,directoryServerTransactionId'],
+        'authentication.*' => ['nullable', 'string', 'max:255'],
+    ]);
+
+    $result = $culqi->pay($order, $form['token'], $form['email'] ?? null, $form['device_id'] ?? null, array_filter($form['authentication'] ?? []) ?: null);
+
+    return match ($result['status']) {
+        CulqiGateway::DONE => response()->json(['redirect' => route('web.checkout.done', $order)]),
+        CulqiGateway::REVIEW => response()->json(['review' => true]),
+        CulqiGateway::UNKNOWN => response()->json(['message' => $result['message'], 'check' => route('web.checkout.done', [$order, 'verificar' => 1])], 409),
+        default => response()->json(['message' => $result['message']], 422),
+    };
+})->middleware('throttle:20,1')->name('web.checkout.culqi.charge');
+
+// Webhook de Culqi (CulqiPanel > Eventos > Webhooks, evento de cargo exitoso). Confirma el pedido aunque la clienta haya
+// cerrado el navegador. El aviso no se cree: solo se toma el id del cargo y se consulta a la API (CulqiGateway).
+Route::post('/webhooks/culqi', function (Request $request, CulqiGateway $culqi) {
+    try {
+        $culqi->handleNotification($request->getContent());
+    } catch (\Throwable $e) {
+        Log::warning('Culqi: no se pudo procesar el aviso', ['error' => $e->getMessage()]);
+
+        return response('Reintentar', 503);
+    }
+
+    return response('OK', 200);
+})->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])->middleware('throttle:60,1')->name('web.payments.culqi.webhook');
 
 // El navegador devuelve aquí el resultado del pago (kr-post-url-success). Sin token CSRF: solo se acepta con la firma
 // de Izipay válida (IzipayGateway::verify) y por el importe exacto del pedido (OrderPayments::confirmIzipay).

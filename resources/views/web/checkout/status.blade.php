@@ -15,7 +15,7 @@
     $cashOnDelivery = $order->isCashOnDelivery();
     $cod = $order->statusName() === \App\Support\Checkout::STATUS_COD;
     $confirmed = $paid || $depositPaid || $cod;
-    $wallet = ! in_array($order->payment_gateway, ['izipay', 'mercadopago'], true);
+    $wallet = ! in_array($order->payment_gateway, \App\Models\Admin\PaymentGateway::PROVIDERS, true);
     $whatsappUrl = \App\Models\BrandSetting::current()->whatsappUrl();
     $paidNow = (float) $order->pago_monto;
     $balance = max(0, (float) $order->precio_total - ($confirmed && ! $cod ? $paidNow : 0));
@@ -57,7 +57,7 @@
                             <a href="{{ route('web.checkout.qr', $order) }}" class="{{ $btnPrimary }}">Ver el QR para pagar</a>
                         @else
                             <a href="{{ route('web.checkout.pay', $order) }}" class="{{ $btnPrimary }}">{{ $order->payment_gateway === 'mercadopago' ? 'Pagar con Mercado Pago' : 'Continuar con el pago' }}</a>
-                            <a href="{{ $order->payment_gateway === 'mercadopago' ? route('web.checkout.done', [$order, 'verificar' => 1]) : route('web.checkout.done', $order) }}" class="{{ $btnSecondary }}">Ya pagué · actualizar</a>
+                            <a href="{{ in_array($order->payment_gateway, ['culqi', 'mercadopago'], true) ? route('web.checkout.done', [$order, 'verificar' => 1]) : route('web.checkout.done', $order) }}" class="{{ $btnSecondary }}">Ya pagué · actualizar</a>
                         @endif
                     </div>
                 </section>

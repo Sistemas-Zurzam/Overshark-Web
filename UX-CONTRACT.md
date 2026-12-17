@@ -4,7 +4,7 @@
 
 This contract covers the `/admin/combos` CRUD surface and the public `/combos/{combo}` detail route.
 
-The payment gateway settings at `/admin/pasarelas-pago` control encrypted provider credentials and checkout visibility for Culqi, Izipay, and Mercado Pago. Izipay uses the existing signed payment form; Mercado Pago uses a verified server notification to confirm an order. The browser return alone never marks a Mercado Pago order paid. Culqi is configurable but remains hidden until its checkout driver is integrated.
+The payment gateway settings at `/admin/pasarelas-pago` control encrypted provider credentials and checkout visibility for Culqi, Izipay, and Mercado Pago. Izipay uses the existing signed payment form; Mercado Pago uses a verified server notification to confirm an order. The browser return alone never marks a Mercado Pago order paid. Culqi charges card and Yape tokens inside the store and confirms an order only with a successful charge read from its API.
 
 The product catalog at `/admin/productos` also follows the filter and brand-assignment behavior below.
 
@@ -58,6 +58,9 @@ The brand maintainer at `/admin/marcas` defines the public visual palette and st
 - Mercado Pago order confirmation validates the webhook signature, retrieves the payment from Mercado Pago, and checks the order reference, PEN currency, and expected amount before idempotent confirmation.
 - Mercado Pago needs only the Access Token to be enabled; saving or "Probar conexión" checks it against Mercado Pago and rejects test tokens in production or accounts outside Peru. The webhook secret is recommended: when stored, unsigned or badly signed notifications are rejected.
 - Returning from Mercado Pago, or pressing "Ya pagué", looks the payment up in the API; URL parameters never confirm an order on their own. A pending Mercado Pago order can reopen its checkout until the reservation expires, and the preference expires with it.
+- Culqi keys must match the selected environment (`pk_live_`/`sk_live_` or `pk_test_`/`sk_test_`) and the secret key is checked against Culqi before enabling. The webhook is unsigned, so it only triggers a lookup of the charge by id.
+- Culqi in Pruebas is never shown to buyers: "Probar en la tienda" reveals it in the admin's browser session for 2 hours. Orders placed that way are marked as test and are not sent to the CRM, Zazu or the buyer.
+- When Culqi does not answer a charge, the pay button is replaced by "Comprobar mi pago"; another charge is refused until the first one is ruled out.
 - Izipay keys stored in `.env` keep counting as configured when the panel has none.
 ## Integrations
 

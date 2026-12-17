@@ -13,6 +13,7 @@ use App\Models\Admin\TipoDocumento;
 use App\Models\Admin\TipoEnvio;
 use App\Models\Admin\TipoRegistro;
 use App\Models\CustomerAccount;
+use App\Services\Payments\CulqiGateway;
 use App\Services\Payments\IzipayGateway;
 use App\Services\Payments\PaymentSimulator;
 use Illuminate\Support\Collection;
@@ -344,7 +345,7 @@ class Checkout
 
     /**
      * Medios de pago, en este orden:
-     *  - Tarjeta de crédito o débito (Izipay, formulario incrustado).
+     *  - Tarjeta de crédito o débito (Izipay, formulario incrustado), Culqi (tarjeta o Yape) y Mercado Pago.
      *  - Los medios activos del admin (Plin, transferencia…: número o QR) con captura del pago.
      *  - Pago contraentrega (el separo se paga con uno de los anteriores; ver onlineMethods()).
      */
@@ -355,6 +356,10 @@ class Checkout
         $methods = collect();
         if (($izipay?->isAvailable() ?? IzipayGateway::isConfigured()) || PaymentSimulator::enabled()) {
             $methods->push(['id' => self::CARD, 'kind' => 'card', 'name' => 'Tarjeta de crédito o débito', 'available' => true,
+                'owner' => null, 'number' => null, 'logo' => null, 'qr' => null, 'receipt' => false]);
+        }
+        if (app(CulqiGateway::class)->isOffered()) {
+            $methods->push(['id' => 'culqi', 'kind' => 'culqi', 'name' => 'Tarjeta o Yape · Culqi', 'available' => true,
                 'owner' => null, 'number' => null, 'logo' => null, 'qr' => null, 'receipt' => false]);
         }
         if ($mercadoPago?->isAvailable()) {

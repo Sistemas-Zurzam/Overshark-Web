@@ -157,7 +157,7 @@
                         <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($order->comprobante_pago) }}" alt="Captura del pago" class="max-h-80 rounded-xl border border-slate-200">
                     </a>
                 @elseif ($order->pago_referencia)
-                    <p class="mt-2 text-emerald-700">Cobrado en línea por {{ $order->payment_gateway === 'mercadopago' ? 'Mercado Pago' : 'Izipay' }} · transacción {{ $order->pago_referencia }}</p>
+                    <p class="mt-2 text-emerald-700">Cobrado en línea por {{ \App\Models\Admin\PaymentGateway::labelFor($order->payment_gateway ?? 'izipay') }} · transacción {{ $order->pago_referencia }}</p>
                 @elseif ((float) $order->pago_monto > 0)
                     <p class="mt-2 text-red-600">Sin captura de pago.</p>
                 @endif
@@ -174,7 +174,7 @@
                     <p class="mt-2 text-slate-600">{{ str_contains($order->pago_confirmado_por, 'rechazó') ? '' : 'Pago confirmado por ' }}{{ $order->pago_confirmado_por }} · {{ $order->pago_confirmado_at?->format('d/m/Y H:i') }}</p>
                 @endif
                 {{-- Yape/Plin o transferencia: el equipo revisa la cuenta y confirma; recién ahí la venta va al CRM. --}}
-                @if (in_array($order->statusName(), [\App\Support\Checkout::STATUS_VERIFYING, \App\Support\Checkout::STATUS_AWAITING_QR, \App\Support\Checkout::STATUS_PENDING], true) && ! in_array($order->payment_gateway, ['izipay', 'mercadopago'], true) && (float) $order->pago_monto > 0)
+                @if (in_array($order->statusName(), [\App\Support\Checkout::STATUS_VERIFYING, \App\Support\Checkout::STATUS_AWAITING_QR, \App\Support\Checkout::STATUS_PENDING], true) && ! in_array($order->payment_gateway, \App\Models\Admin\PaymentGateway::PROVIDERS, true) && (float) $order->pago_monto > 0)
                     @error('payment') <p class="mt-3 text-sm font-bold text-red-600">{{ $message }}</p> @enderror
                     <div class="mt-4 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
                         <p class="text-sm font-bold text-amber-900">Revisa en tu cuenta que llegó S/ {{ number_format((float) $order->pago_monto, 2) }} con la referencia {{ $order->displayNumber() }}.</p>

@@ -3,13 +3,14 @@
 namespace App\Services\Orders;
 
 use App\Models\Admin\Order;
+use App\Models\Admin\PaymentGateway;
 use App\Models\Admin\StatusOrder;
 use App\Services\Zazu\ZazuStockReservations;
 use App\Support\Checkout;
 
 /**
  * Cambios de estado del pago de un pedido web. Toda confirmación de pago pasa por confirm() —pago con tarjeta
- * confirmado por Izipay (confirmIzipay) o Mercado Pago con firma verificada, o Yape/Plin/transferencia confirmado a mano
+ * confirmado por Izipay (confirmIzipay), Mercado Pago o Culqi (consultados a su API), o Yape/Plin/transferencia confirmado a mano
  * por el equipo en Admin → Pedidos (confirmManually, con quién y cuándo)— y arranca lo que sigue (OrderFulfillment).
  * Un pedido que no se paga a tiempo o cuyo pago se rechaza devuelve a Zazu el stock que apartó (ZazuStockReservations).
  */
@@ -101,6 +102,52 @@ class OrderPayments
     }
 
     /**
+     * Confirma un cargo exitoso de Culqi leído de su API con la llave secreta (CulqiGateway). Solo cuenta por el importe
+     * exacto, en soles y del ambiente activo: en producción, un cargo real (chr_live_). Un cargo de prueba deja el pedido
+     * como pagado para ver el flujo completo, pero marcado como prueba y sin enviarlo al CRM, a Zazu ni a la clienta.
+     */
+    public static function confirmCulqi(Order $order, array $charge, bool $production): bool
+    {
+        $order->loadMissing('statusOrder');
+
+        if (in_array($order->statusName(), self::PAID_STATUSES, true)) {
+            // Un segundo cargo del mismo pedido no se da por bueno: hay que devolverlo.
+            return $order->pago_referencia === ($charge['id'] ?? null);
+        }
+
+        $id = (string) ($charge['id'] ?? '');
+        if (! str_starts_with($id, $production ? 'chr_live_' : 'chr_test_')
+            || $order->payment_gateway !== 'culqi'
+            || ($charge['currency_code'] ?? $charge['currency'] ?? null) !== 'PEN'
+            || (int) ($charge['amount'] ?? 0) !== (int) round((float) $order->pago_monto * 100)
+            || $order->statusName() !== Checkout::STATUS_AWAITING_QR) {
+            return false;
+        }
+
+        if ($production) {
+            self::confirm($order, $id);
+
+            return true;
+        }
+
+        $order->update([
+            'status_order_id' => self::status($order->isCashOnDelivery() && (float) $order->separo > 0 ? Checkout::STATUS_DEPOSIT_PAID : Checkout::STATUS_PAID),
+            'pago_referencia' => $id,
+            'pago_qr_expira' => null,
+        ]);
+        self::markGatewayTest($order);
+        ZazuStockReservations::release($order);
+
+        return true;
+    }
+
+    /** Pedido hecho con una pasarela en Pruebas: no cuenta en los reportes. */
+    public static function markGatewayTest(Order $order): void
+    {
+        $order->update(['is_test' => true, 'test_note' => 'Pago de prueba con '.PaymentGateway::labelFor($order->payment_gateway), 'test_marked_at' => now()]);
+    }
+
+    /**
      * Yape/Plin o transferencia (Figma «09 · Pago con QR»): el pedido espera el pago durante PAYMENTS_WAIT_MINUTES con el
      * QR o la cuenta a la vista. Si nadie avisa «Ya pagué» a tiempo, se cancela como uno con tarjeta (expireQrs).
      */
@@ -138,7 +185,7 @@ class OrderPayments
     {
         $order->loadMissing('statusOrder');
         if (! in_array($order->statusName(), [Checkout::STATUS_VERIFYING, Checkout::STATUS_AWAITING_QR, Checkout::STATUS_PENDING], true)
-            || in_array($order->payment_gateway, ['izipay', 'mercadopago'], true)) {
+            || in_array($order->payment_gateway, PaymentGateway::PROVIDERS, true)) {
             return false;
         }
 

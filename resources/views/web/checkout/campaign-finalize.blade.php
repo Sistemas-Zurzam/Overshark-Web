@@ -48,6 +48,7 @@
     $selectedMethod = old('method', $onlineMethods->firstWhere('available', true)['id'] ?? null);
     $methodLabel = fn (array $method) => match ($method['kind']) {
         'card' => 'Tarjeta',
+        'culqi' => 'Tarjeta o Yape',
         default => $method['name'],
     };
     $campaign = \App\Support\CampaignRemate::active();

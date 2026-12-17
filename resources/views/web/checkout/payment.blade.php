@@ -4,7 +4,7 @@
     08 · Pagar y confirmar (Figma «11 · Flujo del cliente», 952:48237):
     - ¿Cuánto pagas ahora? Pago completo, adelanto (Admin → Contenido → Envío) o contraentrega (Checkout::payNowOptions).
     - Método de pago: los medios en línea (Checkout::onlineMethods): Yape/Plin o billetera con QR y transferencia
-      (Admin → Medios de pago, se pagan en la pantalla del QR y el equipo confirma), tarjeta con Izipay y Mercado Pago.
+      (Admin → Medios de pago, se pagan en la pantalla del QR y el equipo confirma), tarjeta con Izipay, Culqi o Mercado Pago.
     El pedido se crea en web.checkout.place (token contra doble envío y total confirmado). JS: resources/js/checkout.js.
 --}}
 
@@ -25,12 +25,14 @@
     $selectedMethod = old('method', $onlineMethods->firstWhere('available', true)['id'] ?? null);
     $methodInfo = fn (array $method) => match ($method['kind']) {
         'card' => ['Tarjeta de crédito o débito', 'Se paga en la pasarela segura de Izipay'],
+        'culqi' => [$method['name'], 'Pagas aquí mismo, en el formulario seguro de Culqi'],
         'mercadopago' => [$method['name'], 'Tarjeta en la pasarela de Mercado Pago'],
         default => [$method['name'], $method['qr'] ? 'Escaneas o guardas el QR y pagas desde tu app' : 'Te mostramos la cuenta y la referencia del pedido'],
     };
     // Texto del botón según el medio (resources/js/checkout.js lo actualiza al cambiar de opción).
     $action = fn (array $method) => match (true) {
         $method['kind'] === 'card' => 'Pagar {monto} con tarjeta',
+        $method['kind'] === 'culqi' => 'Pagar {monto} con Culqi',
         $method['kind'] === 'mercadopago' => 'Pagar {monto} con Mercado Pago',
         (bool) $method['qr'] => 'Generar QR para {monto}',
         default => 'Ver datos para transferir {monto}',

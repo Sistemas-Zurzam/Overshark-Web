@@ -17,7 +17,12 @@ class PaymentGateway extends Model
 
     public function label(): string
     {
-        return ['culqi' => 'Culqi', 'izipay' => 'Izipay', 'mercadopago' => 'Mercado Pago'][$this->provider] ?? $this->provider;
+        return self::labelFor($this->provider);
+    }
+
+    public static function labelFor(?string $provider): string
+    {
+        return ['culqi' => 'Culqi', 'izipay' => 'Izipay', 'mercadopago' => 'Mercado Pago'][$provider] ?? (string) $provider;
     }
 
     public function credential(string $key, mixed $fallback = null): mixed
@@ -56,7 +61,12 @@ class PaymentGateway extends Model
 
     public function isAvailable(): bool
     {
-        // Culqi permanece oculto hasta que se integre su formulario de pago en esta versión del checkout.
-        return $this->enabled && $this->isConfigured() && in_array($this->provider, ['izipay', 'mercadopago'], true);
+        return $this->enabled && $this->isConfigured();
+    }
+
+    /** Culqi en Pruebas no se muestra a los clientes: solo a quien lo abre desde el panel (CulqiGateway::startPreview). */
+    public function isTestOnly(): bool
+    {
+        return $this->provider === 'culqi' && $this->environment !== 'production' && $this->isAvailable();
     }
 }

@@ -25,18 +25,19 @@
                     'izipay' => [['shop_id', 'ID de tienda'], ['password', 'Contraseña API REST'], ['public_key', 'Llave pública'], ['hmac_key', 'Clave HMAC-SHA256']],
                 };
                 $configured = $gateway->isConfigured();
+                $testable = filled($gateway->credential(['culqi' => 'secret_key', 'mercadopago' => 'access_token'][$gateway->provider] ?? ''));
             @endphp
             <section class="overflow-hidden border border-admin-border bg-white shadow-sm">
                 <div class="flex items-start justify-between gap-4 border-b border-admin-border p-5 sm:p-6">
                     <div>
                         <h2 class="text-xl font-extrabold text-admin-text">{{ $gateway->label() }}</h2>
-                        <p class="mt-1 text-sm text-slate-600">{{ $gateway->provider === 'culqi' ? 'Guarda aquí las llaves para una integración futura del checkout.' : ($gateway->provider === 'mercadopago' ? 'Formulario de tarjeta de Mercado Pago dentro de la tienda (con Public Key) o Checkout Pro (sin ella).' : 'Credenciales del checkout web de Izipay.') }}</p>
+                        <p class="mt-1 text-sm text-slate-600">{{ $gateway->provider === 'culqi' ? 'Tarjeta y Yape dentro de la tienda, en el formulario seguro de Culqi.' : ($gateway->provider === 'mercadopago' ? 'Formulario de tarjeta de Mercado Pago dentro de la tienda (con Public Key) o Checkout Pro (sin ella).' : 'Credenciales del checkout web de Izipay.') }}</p>
                         @if (! $configured)
                             <p class="mt-1 text-sm font-bold text-amber-800">Falta: {{ implode(', ', $gateway->missingCredentials()) }}</p>
                         @endif
                     </div>
-                    <span @class(['shrink-0 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide', 'bg-emerald-100 text-emerald-800' => $gateway->isAvailable(), 'bg-amber-100 text-amber-800' => ! $gateway->isAvailable()])>
-                        {{ $gateway->isAvailable() ? 'Visible en tienda' : (in_array($gateway->provider, ['izipay', 'mercadopago'], true) && $gateway->enabled ? 'Faltan credenciales' : ($gateway->enabled ? 'Integración pendiente' : ($configured ? 'Desactivada' : 'Faltan credenciales'))) }}
+                    <span @class(['shrink-0 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide', 'bg-emerald-100 text-emerald-800' => $gateway->isAvailable() && ! $gateway->isTestOnly(), 'bg-amber-100 text-amber-800' => ! $gateway->isAvailable() || $gateway->isTestOnly()])>
+                        {{ match (true) { $gateway->isTestOnly() => 'Solo pruebas', $gateway->isAvailable() => 'Visible en tienda', $configured => 'Desactivada', default => 'Faltan credenciales' } }}
                     </span>
                 </div>
                 <form action="{{ route('admin.pasarelas-pago.update', $gateway) }}" method="POST" class="grid gap-5 p-5 sm:p-6">
@@ -58,6 +59,17 @@
                             </label>
                         @endforeach
                     </div>
+                    @if ($gateway->provider === 'culqi')
+                        <div class="border-l-2 border-admin-accent bg-admin-canvas px-4 py-3 text-sm text-slate-700">
+                            <p class="font-extrabold text-admin-text">Webhook para registrar en CulqiPanel</p>
+                            <code class="mt-1 block break-all text-xs">{{ route('web.payments.culqi.webhook') }}</code>
+                            <p class="mt-1">En Eventos &gt; Webhooks &gt; Añadir, elige el evento de cargo exitoso y pega esta URL. Así el pedido se confirma aunque el cliente cierre la página después de pagar.</p>
+                            <p class="mt-1"><strong>Primero en Pruebas:</strong> guarda las llaves pk_test_ y sk_test_, activa la pasarela y pulsa «Probar en la tienda». Solo tú verás Culqi durante 2 horas; esos pedidos se marcan como prueba y no van al CRM. Las llaves de cada ambiente se guardan en los mismos campos: al pasar a Producción pega las pk_live_ y sk_live_.</p>
+                            @if ($gateway->environment === 'production' && $gateway->isAvailable())
+                                <p class="mt-1 font-bold text-amber-800">En Producción: cobra dinero real a los clientes.</p>
+                            @endif
+                        </div>
+                    @endif
                     @if ($gateway->provider === 'mercadopago')
                         <div class="border-l-2 border-admin-accent bg-admin-canvas px-4 py-3 text-sm text-slate-700">
                             <p class="font-extrabold text-admin-text">Webhook para registrar en Mercado Pago</p>
@@ -83,8 +95,11 @@
                         <div class="flex flex-wrap items-center gap-2">
                             {{-- bg-admin-navy: el mismo botón principal de las otras pantallas del admin (ya está en el CSS compilado). --}}
                             <button type="submit" class="bg-admin-navy px-6 py-3 text-xs font-extrabold uppercase tracking-[1px] text-white">Guardar configuración</button>
-                            @if ($gateway->provider === 'mercadopago' && $gateway->credential('access_token'))
+                            @if ($testable)
                                 <button type="submit" form="test-gateway-{{ $gateway->id }}" class="border border-admin-border px-4 py-2.5 text-sm font-bold text-admin-text transition hover:border-admin-accent hover:text-admin-accent">Probar conexión</button>
+                            @endif
+                            @if ($gateway->isTestOnly())
+                                <button type="submit" form="preview-gateway-{{ $gateway->id }}" class="border border-admin-border px-4 py-2.5 text-sm font-bold text-admin-text transition hover:border-admin-accent hover:text-admin-accent">Probar en la tienda</button>
                             @endif
                         </div>
                         @if ($configured)
@@ -92,7 +107,10 @@
                         @endif
                     </div>
                 </form>
-                @if ($gateway->provider === 'mercadopago' && $gateway->credential('access_token'))
+                @if ($gateway->isTestOnly())
+                    <form id="preview-gateway-{{ $gateway->id }}" action="{{ route('admin.pasarelas-pago.preview', $gateway) }}" method="POST" target="_blank" class="hidden">@csrf</form>
+                @endif
+                @if ($testable)
                     <form id="test-gateway-{{ $gateway->id }}" action="{{ route('admin.pasarelas-pago.test', $gateway) }}" method="POST" class="hidden">@csrf</form>
                 @endif
                 @if ($configured)
@@ -101,5 +119,5 @@
             </section>
         @endforeach
     </div>
-    <p class="mt-6 max-w-4xl text-xs leading-5 text-slate-500">Culqi queda preparado como proveedor configurable, pero no se publica en el checkout de esta versión. Izipay utiliza la integración ya implementada; Mercado Pago confirma pagos consultando cada pago a su API (por el webhook firmado o cuando el cliente vuelve a la tienda). No copies llaves privadas a chats ni a JavaScript.</p>
+    <p class="mt-6 max-w-4xl text-xs leading-5 text-slate-500">Culqi cobra dentro de la tienda y confirma cada pago con su API; en Pruebas solo lo ve quien lo abre desde aquí. Izipay utiliza la integración ya implementada; Mercado Pago confirma pagos consultando cada pago a su API (por el webhook firmado o cuando el cliente vuelve a la tienda). No copies llaves privadas a chats ni a JavaScript.</p>
 @endsection

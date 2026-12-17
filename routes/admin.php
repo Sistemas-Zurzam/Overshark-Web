@@ -117,6 +117,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::put('/pasarelas-pago/{gateway}', [PaymentGatewayController::class, 'update'])->name('pasarelas-pago.update');
     Route::delete('/pasarelas-pago/{gateway}/credenciales', [PaymentGatewayController::class, 'clear'])->name('pasarelas-pago.clear');
     Route::post('/pasarelas-pago/{gateway}/probar', [PaymentGatewayController::class, 'test'])->middleware('throttle:10,1')->name('pasarelas-pago.test');
+    Route::post('/pasarelas-pago/{gateway}/probar-en-tienda', [PaymentGatewayController::class, 'preview'])->name('pasarelas-pago.preview');
     Route::get('/integraciones', [IntegrationController::class, 'index'])->name('integraciones.index');
     Route::put('/integraciones/conexiones/{provider}', [IntegrationController::class, 'updateConnection'])->whereIn('provider', ['crm', 'zazu', 'pixels'])->name('integraciones.connections.update');
     Route::post('/integraciones/conexiones/{provider}/probar', [IntegrationController::class, 'testConnection'])->whereIn('provider', ['crm', 'zazu'])->middleware('throttle:10,1')->name('integraciones.connections.test');
