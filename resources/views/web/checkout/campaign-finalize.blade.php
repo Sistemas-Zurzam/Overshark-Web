@@ -290,11 +290,11 @@
 
                 <div @class(['ckf-box', 'hidden' => $delivery !== 'almacen']) data-ckf-pickup>
                     <p class="ckf-bt">Recojo en almacén</p>
-                    <p class="ckf-note">No se pide dirección. Recoges con tu DNI{{ $pickupAddress !== '' ? ' en '.$pickupAddress : '' }}.</p>
+                    <p class="ckf-note">No se pide dirección. Recoges con tu DNI en <strong>{{ $pickupAddress !== '' ? $pickupAddress : 'Akapana 1261, Lima 15427' }}</strong>.</p>
                     @php $pp = '-12.013053594513304,-76.9848763734444'; /* Almacén Overshark, Akapana 1261 */ @endphp
                     @if ($pp !== "")
                         <div class="ckf-pmap">
-                            <iframe title="Mapa del almacén Overshark" referrerpolicy="no-referrer-when-downgrade" data-src="https://maps.google.com/maps?q={{ $pp }}&amp;z=17&amp;output=embed"></iframe>
+                            <iframe title="Mapa del almacén Overshark" width="100%" height="220" referrerpolicy="no-referrer-when-downgrade" data-src="https://maps.google.com/maps?q={{ $pp }}&amp;z=17&amp;output=embed"></iframe>
                         </div>
                         <a class="ckf-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ $pp }}" target="_blank" rel="noopener">Abrir en Google Maps</a>
                     @endif
