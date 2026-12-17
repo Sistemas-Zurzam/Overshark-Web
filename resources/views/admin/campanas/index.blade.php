@@ -52,7 +52,7 @@
                 $field = 'h-10 rounded-sm border border-admin-border-strong bg-admin-surface px-3 text-sm font-medium normal-case tracking-normal text-admin-text outline-none';
                 $chip = 'flex h-10 items-center border border-admin-border-strong px-3 text-xs font-extrabold uppercase tracking-[1px] text-admin-text';
                 // Atajos de fecha que conservan los enlaces elegidos.
-                $range = fn (string $desde) => route('admin.campanas.index', array_filter(['desde' => $desde, 'hasta' => now()->format('Y-m-d'), 'enlaces' => $selected]));
+                $range = fn (string $desde) => route('admin.campanas.index', array_filter(['desde' => $desde, 'hasta' => now('America/Lima')->format('Y-m-d'), 'enlaces' => $selected]));
             @endphp
             {{-- Filtros del embudo: fechas (pasos dados y pedidos creados en ese rango) y qué enlaces ver. --}}
             <form action="{{ route('admin.campanas.index') }}" method="GET" class="flex flex-col gap-3 border-b border-admin-border px-5 py-4 lg:px-6" aria-label="Filtros del embudo">
@@ -60,14 +60,14 @@
                     <h2 class="whitespace-nowrap text-lg font-black uppercase text-admin-text">Enlaces ({{ $selected ? $links->count().' de '.$allLinks->count() : $allLinks->count() }})</h2>
                     <div class="flex flex-wrap items-end gap-2">
                         <label class="flex flex-col gap-1 text-[11px] font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Desde
-                            <input type="date" name="desde" value="{{ $from?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" class="{{ $field }}">
+                            <input type="date" name="desde" value="{{ $from?->format('Y-m-d') }}" max="{{ now('America/Lima')->format('Y-m-d') }}" class="{{ $field }}">
                         </label>
                         <label class="flex flex-col gap-1 text-[11px] font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Hasta
-                            <input type="date" name="hasta" value="{{ $to?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" class="{{ $field }}">
+                            <input type="date" name="hasta" value="{{ $to?->format('Y-m-d') }}" max="{{ now('America/Lima')->format('Y-m-d') }}" class="{{ $field }}">
                         </label>
                         <button type="submit" class="h-10 bg-admin-text px-4 text-xs font-extrabold uppercase tracking-[1px] text-white">Filtrar</button>
-                        <a href="{{ $range(now()->format('Y-m-d')) }}" class="{{ $chip }}">Hoy</a>
-                        <a href="{{ $range(now()->subDays(6)->format('Y-m-d')) }}" class="{{ $chip }}">7 días</a>
+                        <a href="{{ $range(now('America/Lima')->format('Y-m-d')) }}" class="{{ $chip }}">Hoy</a>
+                        <a href="{{ $range(now('America/Lima')->subDays(6)->format('Y-m-d')) }}" class="{{ $chip }}">7 días</a>
                         @if ($from || $to || $selected)
                             <a href="{{ route('admin.campanas.index') }}" class="flex h-10 items-center px-2 text-xs font-extrabold uppercase tracking-[1px] text-admin-accent underline">Ver todo</a>
                         @endif
@@ -122,7 +122,7 @@
                                     @if ($from || $to)
                                         {{ $from ? 'Del '.$from->format('d/m/Y') : 'Hasta' }}{{ $to ? ($from ? ' al ' : ' el ').$to->format('d/m/Y') : ' a hoy' }}
                                     @else
-                                        {{ $linkStats['since'] ? 'Desde el '.\Illuminate\Support\Carbon::parse($linkStats['since'])->format('d/m/Y') : 'Aún sin visitas medidas' }}
+                                        {{ $linkStats['since'] ? 'Desde el '.\Illuminate\Support\Carbon::parse($linkStats['since'])->timezone('America/Lima')->format('d/m/Y') : 'Aún sin visitas medidas' }}
                                     @endif
                                     · Ventas confirmadas: <b class="text-admin-text">{{ $money($linkStats['sales']) }}</b>
                                     ({{ $linkStats['confirmed'] }} de {{ $linkStats['orders'] }} {{ $linkStats['orders'] === 1 ? 'pedido' : 'pedidos' }})

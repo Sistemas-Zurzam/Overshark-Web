@@ -54,12 +54,15 @@ class BannerPortada extends Model
 
     public static function activeForHome(?int $brandId = null)
     {
-        return Cache::remember(self::ACTIVE_CACHE_KEY.'.'.($brandId ?? 'all'), now()->addMinutes(30), fn () => static::query()
+        // Las fechas son días de Lima: la memoria vence a más tardar a medianoche, para que el cambio de día se note.
+        $expires = now()->addMinutes(30)->min(now('America/Lima')->addDay()->startOfDay());
+
+        return Cache::remember(self::ACTIVE_CACHE_KEY.'.'.($brandId ?? 'all'), $expires, fn () => static::query()
             ->where('status', true)
             ->whereNotNull('image_path')
             ->when($brandId !== null, fn ($query) => $query->where('brand_id', $brandId))
-            ->where(fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', now()->toDateString()))
-            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>=', now()->toDateString()))
+            ->where(fn ($query) => $query->whereNull('starts_at')->orWhereDate('starts_at', '<=', today('America/Lima')))
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', today('America/Lima')))
             ->orderBy('sort_order')
             ->latest()
             ->get());
@@ -76,10 +79,12 @@ class BannerPortada extends Model
         if (! $this->status) {
             return 'inactivo';
         }
-        if ($this->starts_at && $this->starts_at->isFuture()) {
+        // Igual que en la portada: cuenta el día de Lima y el último día todavía está activo.
+        $today = today('America/Lima')->toDateString();
+        if ($this->starts_at && $this->starts_at->toDateString() > $today) {
             return 'programado';
         }
-        if ($this->ends_at && $this->ends_at->isPast()) {
+        if ($this->ends_at && $this->ends_at->toDateString() < $today) {
             return 'finalizado';
         }
 

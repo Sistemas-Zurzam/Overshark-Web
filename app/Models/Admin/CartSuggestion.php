@@ -51,11 +51,11 @@ class CartSuggestion extends Model
         return round(max(0, $offer), 2);
     }
 
-    /** Reglas activas y dentro de su rango de fechas (si lo tienen). */
+    /** Reglas activas y dentro de su rango de fechas de Lima (si lo tienen). */
     public function scopeRunning(Builder $query): Builder
     {
         return $query->where('active', true)
-            ->where(fn (Builder $inner) => $inner->whereNull('starts_at')->orWhereDate('starts_at', '<=', today()))
-            ->where(fn (Builder $inner) => $inner->whereNull('ends_at')->orWhereDate('ends_at', '>=', today()));
+            ->where(fn (Builder $inner) => $inner->whereNull('starts_at')->orWhereDate('starts_at', '<=', today('America/Lima')))
+            ->where(fn (Builder $inner) => $inner->whereNull('ends_at')->orWhereDate('ends_at', '>=', today('America/Lima')));
     }
 }

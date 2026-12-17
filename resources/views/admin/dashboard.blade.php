@@ -3,7 +3,7 @@
 @section('title', 'Dashboard')
 
 @php
-    $hour = (int) now()->format('G');
+    $hour = (int) now('America/Lima')->format('G');
     $greeting = $hour < 12 ? 'Buenos días' : ($hour < 19 ? 'Buenas tardes' : 'Buenas noches');
 
     $trendFor = function (float $current, float $previous, string $noDataLabel, string $firstLabel) {

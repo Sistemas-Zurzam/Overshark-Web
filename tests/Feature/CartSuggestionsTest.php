@@ -116,8 +116,8 @@ class CartSuggestionsTest extends TestCase
         $this->product('BABY TEE', 'DENIM', 'S');
         $this->product('GORRA', 'NEGRO', 'U', ['marca' => 'BRAVOS']);
         $this->rule(['products' => ['GORRA'], 'active' => false]);
-        $this->rule(['products' => ['GORRA'], 'ends_at' => now()->subDay()]);
-        $this->rule(['products' => ['GORRA'], 'starts_at' => now()->addDay()]);
+        $this->rule(['products' => ['GORRA'], 'ends_at' => today('America/Lima')->subDay()]);
+        $this->rule(['products' => ['GORRA'], 'starts_at' => today('America/Lima')->addDay()]);
 
         // Sin reglas vigentes: prendas con stock de la misma marca (OVERSHARK), no de otra.
         $this->assertSame(['BABY TEE'], $this->names($this->polo));

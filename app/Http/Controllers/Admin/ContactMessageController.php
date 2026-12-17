@@ -23,7 +23,7 @@ class ContactMessageController extends Controller
         $periodStart = match ($filters['periodo']) {
             '7' => now()->subDays(7),
             '30' => now()->subDays(30),
-            'mes' => now()->startOfMonth(),
+            'mes' => now('America/Lima')->startOfMonth()->utc(),
             default => null,
         };
 

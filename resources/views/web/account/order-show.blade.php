@@ -18,7 +18,7 @@
 
     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         @include('web.account.partials.order-status', ['order' => $order])
-        <p class="text-[14px] text-[#65717c]">Realizado el {{ $order->created_at?->format('d/m/Y \a \l\a\s H:i') }}</p>
+        <p class="text-[14px] text-[#65717c]">Realizado el {{ $order->created_at?->timezone('America/Lima')->format('d/m/Y \a \l\a\s H:i') }}</p>
     </div>
 
     <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">

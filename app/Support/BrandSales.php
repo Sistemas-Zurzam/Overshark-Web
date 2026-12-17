@@ -82,7 +82,7 @@ class BrandSales
         $scope = isset(self::SCOPES[$scope]) ? $scope : 'confirmadas';
         $statuses = self::SCOPES[$scope]['statuses'];
         $orders = Order::query()->real()
-            ->whereBetween('created_at', [$from, $to])
+            ->whereBetween('created_at', [$from->copy()->utc(), $to->copy()->utc()])
             ->when($statuses, fn ($query) => $query->whereHas('statusOrder', fn ($status) => $status->whereIn('name', $statuses)))
             ->unless($statuses, fn ($query) => $query->whereDoesntHave('statusOrder', fn ($status) => $status->where('name', Checkout::STATUS_CANCELLED)))
             ->orderBy('created_at')
@@ -146,7 +146,7 @@ class BrandSales
             // Lo vendido en prendas (total menos envío) se reparte según el importe de cada pieza.
             $net = max(0, (float) $order->precio_total - (float) $order->envio);
             $gross = array_sum(array_column($pieces, 3));
-            $day = $order->created_at->toDateString();
+            $day = $order->created_at->timezone('America/Lima')->toDateString();
             foreach ($pieces as [$brand, $name, $qty, $amount]) {
                 $value = $gross > 0 ? $net * $amount / $gross : $net / max(1, count($pieces));
                 $brands[$brand]['amount'] += $value;

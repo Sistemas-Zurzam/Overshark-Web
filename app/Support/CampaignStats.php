@@ -126,6 +126,10 @@ final class CampaignStats
             return [];
         }
 
+        // La base guarda UTC y las fechas del filtro llegan en hora de Lima.
+        $from = $from?->copy()->utc();
+        $to = $to?->copy()->utc();
+
         $events = DB::table('campaign_events')->whereIn('campaign_link_id', $ids)
             ->when($from, fn ($query) => $query->where('created_at', '>=', $from))
             ->when($to, fn ($query) => $query->where('created_at', '<=', $to))

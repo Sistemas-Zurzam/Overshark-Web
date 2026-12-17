@@ -36,8 +36,8 @@ class CartTier extends Model
     public function scopeRunning(Builder $query): Builder
     {
         return $query->where('active', true)
-            ->where(fn (Builder $inner) => $inner->whereNull('starts_at')->orWhereDate('starts_at', '<=', today()))
-            ->where(fn (Builder $inner) => $inner->whereNull('ends_at')->orWhereDate('ends_at', '>=', today()));
+            ->where(fn (Builder $inner) => $inner->whereNull('starts_at')->orWhereDate('starts_at', '<=', today('America/Lima')))
+            ->where(fn (Builder $inner) => $inner->whereNull('ends_at')->orWhereDate('ends_at', '>=', today('America/Lima')));
     }
 
     /** Lo que gana la clienta, en palabras: «envío gratis», «10 % de descuento», «S/ 20 de descuento». */

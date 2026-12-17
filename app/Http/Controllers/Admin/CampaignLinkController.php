@@ -42,14 +42,14 @@ class CampaignLinkController extends Controller
         ]);
     }
 
-    /** Fecha Y-m-d del filtro o null si no es válida. */
+    /** Fecha Y-m-d del filtro (un día de Lima) o null si no es válida. */
     private function day(mixed $value): ?\Illuminate\Support\Carbon
     {
         if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
             return null;
         }
         try {
-            return \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $value);
+            return \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $value, 'America/Lima');
         } catch (\Throwable) {
             return null;
         }

@@ -89,7 +89,8 @@ class BrandSalesController extends Controller
     /** @return array{0: string, 1: CarbonImmutable, 2: CarbonImmutable} */
     private function range(Request $request): array
     {
-        $now = CarbonImmutable::now();
+        // Los días del reporte son los de Lima; BrandSales los pasa a UTC para consultar.
+        $now = CarbonImmutable::now('America/Lima');
         $period = array_key_exists((string) $request->query('periodo'), self::PERIODS) ? (string) $request->query('periodo') : 'mes';
 
         [$from, $to] = match ($period) {
@@ -108,7 +109,7 @@ class BrandSalesController extends Controller
     private function date(mixed $value, CarbonImmutable $fallback): CarbonImmutable
     {
         try {
-            return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? CarbonImmutable::parse($value) : $fallback;
+            return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? CarbonImmutable::parse($value, 'America/Lima') : $fallback;
         } catch (\Throwable) {
             return $fallback;
         }
