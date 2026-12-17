@@ -53,8 +53,37 @@ class CampaignLinkTest extends TestCase
         ]))->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame(1, Order::query()->count());
+        $this->assertNotNull(\App\Support\CampaignRemate::active(), 'La campaña sigue activa tras crear el pedido');
         // El regalo ya va en ese pedido: se da por usado (una compra nueva no muestra «Regalo asegurado»).
         $this->assertFalse(session()->has(\App\Support\CampaignRemate::GIFT));
+    }
+
+    public function test_going_back_from_the_payment_restores_the_cart_and_cancels_the_unpaid_order(): void
+    {
+        $this->setUpShop();
+        CampaignLink::query()->create(['name' => 'Meta', 'slug' => 'meta', 'combo_id' => $this->combo()->id, 'active' => true]);
+        $this->get('/c/meta');
+        $this->addToCart();
+        $total = $this->get(route('web.checkout.personal'))->viewData('total');
+
+        $this->post(route('web.checkout.personal.store'), array_merge($this->customerData(), [
+            'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => number_format($total, 2, '.', ''),
+        ]))->assertRedirect();
+        $order = Order::query()->sole();
+        $this->assertSame([], session('cart.items', []));
+
+        // «Atrás»: Finaliza vuelve con el carrito y los datos escritos; el pedido sin pagar queda cancelado.
+        $this->get(route('web.checkout.personal'))->assertOk()
+            ->assertSee($this->customerData()['email'], false);
+        $this->assertNotEmpty(session('cart.items'));
+        $this->assertSame(Checkout::STATUS_CANCELLED, $order->fresh()->statusName());
+
+        // Se puede pagar otra vez: crea un pedido nuevo.
+        $total = $this->get(route('web.checkout.personal'))->viewData('total');
+        $this->post(route('web.checkout.personal.store'), array_merge($this->customerData(), [
+            'method' => Checkout::CARD, 'token' => session('checkout.token'), 'terms' => 1, 'expected_total' => number_format($total, 2, '.', ''),
+        ]))->assertRedirect();
+        $this->assertSame(2, Order::query()->count());
     }
 
     public function test_the_panel_creates_a_link_with_a_readable_slug(): void
@@ -131,6 +160,18 @@ class CampaignLinkTest extends TestCase
 
         // La tarjeta «10 años en el mercado» va en el pago, no en «Finaliza tu pedido».
         $this->get(route('web.checkout.personal'))->assertOk()->assertDontSee('10 años en el mercado');
+    }
+
+    public function test_the_pickup_box_shows_the_warehouse_map(): void
+    {
+        $this->setUpShop();
+        CampaignLink::query()->create(['name' => 'Mapa', 'slug' => 'mapa', 'combo_id' => $this->combo()->id, 'active' => true]);
+        $this->get('/c/mapa')->assertOk();
+        $this->addToCart();
+
+        $this->get(route('web.checkout.personal'))->assertOk()
+            ->assertSee('maps.google.com/maps?q=-12.013053594513304,-76.9848763734444', false)
+            ->assertSee('Abrir en Google Maps');
     }
 
     public function test_entering_the_store_closes_the_campaign_and_gives_back_the_store_cart(): void

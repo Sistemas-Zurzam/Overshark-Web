@@ -20,6 +20,7 @@
 @endphp
 
 @section('checkout')
+    @if (\App\Support\CampaignRemate::active() !== null)<div class="ckf mb-5">@include('web.partials.campaign-trust')</div>@endif
     <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div class="flex min-w-0 flex-col gap-5">
             <h1 class="text-[30px] font-extrabold uppercase leading-none md:text-[36px]">{{ $qr ? 'Paga con Yape, Plin o QR' : 'Paga con transferencia' }}</h1>

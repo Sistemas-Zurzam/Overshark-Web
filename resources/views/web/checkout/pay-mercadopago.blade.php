@@ -18,64 +18,58 @@
 @endpush
 
 @section('checkout')
-    @php
-        // Campaña: diseño DEMO4.0 (columna de celular, Anton, pestañas negro/blanco, botón rojo) con la tarjeta «10 años en el mercado».
-        $cp = \App\Support\CampaignRemate::active() !== null;
-        $c = fn (string $shop, string $campaign) => $cp ? $campaign : $shop;
-    @endphp
-    @if ($cp)<div class="ckf ckp">@include('web.partials.campaign-trust')@endif
-    <h1 class="{{ $c('text-[30px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]', 'ckf-anton ckp-title') }}">PAGO</h1>
+    @if (\App\Support\CampaignRemate::active() !== null)<div class="ckf mb-5">@include('web.partials.campaign-trust')</div>@endif
+    <h1 class="text-[30px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]">PAGO</h1>
 
-    <div class="{{ $c('flex max-w-[640px] flex-col gap-6 text-[#0b1015]', 'ckp-body') }}">
-        <p class="{{ $c('text-[15px] leading-[1.5]', 'ckp-lead') }}">
+    <div class="flex max-w-[640px] flex-col gap-6 text-[#0b1015]">
+        <p class="text-[15px] leading-[1.5]">
             Pedido #{{ $order->displayNumber() }} · Pagas <strong>S/ {{ number_format((float) $order->pago_monto, 2) }}</strong>@if ($order->isCashOnDelivery() && (float) $order->separo > 0) como separo; el saldo de S/ {{ number_format((float) $order->precio_total - (float) $order->separo, 2) }} lo pagas al recibir @endif.
             Tu pedido se reserva hasta las {{ $order->pago_qr_expira?->format('H:i') }}.
         </p>
 
         @if ($errors->any())
-            <p class="{{ $c('bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#a3261c]', 'ckf-alert') }}" role="alert">{{ $errors->first() }}</p>
+            <p class="bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#a3261c]" role="alert">{{ $errors->first() }}</p>
         @endif
 
-        <div class="{{ $c('grid grid-cols-2 gap-3', 'ckp-tabs') }}" role="radiogroup" aria-label="Cómo quieres pagar">
-            <label class="{{ $c('os-ck-option !items-center !py-3', 'ckp-tab') }}">
-                <input type="radio" name="mp_option" value="card" checked class="{{ $c('os-ck-radio', '') }}" data-mp-option>
-                <span class="{{ $c('flex-1 text-[15px] font-bold', '') }}">{{ $cp ? 'Tarjeta' : 'Tarjeta o Mercado Pago' }}</span>
+        <div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Cómo quieres pagar">
+            <label class="os-ck-option !items-center !py-3">
+                <input type="radio" name="mp_option" value="card" checked class="os-ck-radio" data-mp-option>
+                <span class="flex-1 text-[15px] font-bold">Tarjeta o Mercado Pago</span>
             </label>
-            <label class="{{ $c('os-ck-option !items-center !py-3', 'ckp-tab') }}">
-                <input type="radio" name="mp_option" value="yape" class="{{ $c('os-ck-radio', '') }}" data-mp-option>
-                <span class="{{ $c('flex-1 text-[15px] font-bold', '') }}">Yape</span>
+            <label class="os-ck-option !items-center !py-3">
+                <input type="radio" name="mp_option" value="yape" class="os-ck-radio" data-mp-option>
+                <span class="flex-1 text-[15px] font-bold">Yape</span>
             </label>
         </div>
 
-        <p class="hidden {{ $c('bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#a3261c]', 'ckf-alert') }}" role="alert" data-mp-error></p>
+        <p class="hidden bg-[#fdecec] px-4 py-3 text-[14px] font-bold text-[#a3261c]" role="alert" data-mp-error></p>
 
         {{-- Payment Brick: tarjetas y cuenta de Mercado Pago --}}
-        <div data-mp-panel="card" class="{{ $c('', 'ckp-brick') }}">
-            <p class="{{ $c('text-[14px] text-[#65717c]', 'ckf-note') }}" data-mp-loading>Cargando el formulario seguro de Mercado Pago…</p>
+        <div data-mp-panel="card">
+            <p class="text-[14px] text-[#65717c]" data-mp-loading>Cargando el formulario seguro de Mercado Pago…</p>
             <div id="mp-payment-brick"></div>
         </div>
 
         {{-- Yape: celular y código de aprobación de la app --}}
-        <form class="hidden {{ $c('flex-col gap-4', 'ckp-yape') }}" data-mp-panel="yape" data-mp-yape-form novalidate>
-            <p class="{{ $c('text-[14px] leading-[1.5]', 'ckp-lead') }}">Abre tu app <strong>Yape</strong>, entra a <strong>Código de aprobación</strong> en el menú y escribe aquí el código de 6 dígitos junto con tu celular. El código vence en unos minutos.</p>
-            <label class="{{ $c('flex flex-col gap-1.5', 'ckf-field') }}">
-                <span class="{{ $c('text-[14px] font-bold', 'ckf-label') }}">Celular registrado en Yape</span>
-                <input type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="9" placeholder="{{ $cp ? '9XX XXX XXX' : '9XXXXXXXX' }}" required
-                    class="{{ $c('os-ck-input', 'ckf-fld') }}" data-mp-yape-phone>
+        <form class="hidden flex-col gap-4" data-mp-panel="yape" data-mp-yape-form novalidate>
+            <p class="text-[14px] leading-[1.5]">Abre tu app <strong>Yape</strong>, entra a <strong>Código de aprobación</strong> en el menú y escribe aquí el código de 6 dígitos junto con tu celular. El código vence en unos minutos.</p>
+            <label class="flex flex-col gap-1.5">
+                <span class="text-[14px] font-bold">Celular registrado en Yape</span>
+                <input type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="9" placeholder="9XXXXXXXX" required
+                    class="os-ck-input" data-mp-yape-phone>
             </label>
-            <label class="{{ $c('flex flex-col gap-1.5', 'ckf-field') }}">
-                <span class="{{ $c('text-[14px] font-bold', 'ckf-label') }}">Código de aprobación</span>
+            <label class="flex flex-col gap-1.5">
+                <span class="text-[14px] font-bold">Código de aprobación</span>
                 <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 dígitos" required
-                    class="{{ $c('os-ck-input tracking-[4px]', 'ckf-fld') }}" data-mp-yape-otp>
+                    class="os-ck-input tracking-[4px]" data-mp-yape-otp>
             </label>
-            <button type="submit" class="{{ $c('os-checkout-btn os-focus w-full', 'ckf-cta ckp-pay os-focus') }}" data-mp-yape-submit>PAGAR S/ {{ number_format((float) $order->pago_monto, 2) }} CON YAPE</button>
-            <p class="{{ $c('text-[12px] leading-[1.45] text-[#65717c]', 'ckf-note') }}">Yape tiene un límite por pago (S/ 500, 900 o 2000, según lo configuraste en tu app).</p>
+            <button type="submit" class="os-checkout-btn os-focus w-full" data-mp-yape-submit>PAGAR S/ {{ number_format((float) $order->pago_monto, 2) }} CON YAPE</button>
+            <p class="text-[12px] leading-[1.45] text-[#65717c]">Yape tiene un límite por pago (S/ 500, 900 o 2000, según lo configuraste en tu app).</p>
         </form>
 
-        <p class="{{ $c('text-[12px] leading-[1.45] text-[#65717c]', 'ckf-note') }}">Pago seguro procesado por Mercado Pago. Overshark no ve ni guarda los datos de tu tarjeta ni de tu Yape.</p>
-        <a href="{{ route('web.checkout.done', $order) }}" class="{{ $c('text-[13px] font-bold underline underline-offset-4', 'ckf-link') }}">Ver el estado de mi pedido</a>
+        <p class="text-[12px] leading-[1.45] text-[#65717c]">Pago seguro procesado por Mercado Pago. Overshark no ve ni guarda los datos de tu tarjeta ni de tu Yape.</p>
+        <a href="{{ route('web.checkout.done', $order) }}" class="text-[13px] font-bold underline underline-offset-4">Ver el estado de mi pedido</a>
     </div>
-    @if ($cp)</div>@endif
 
     @php
         $mpConfig = [
@@ -84,7 +78,6 @@
             'email' => (string) $order->email,
             'preferenceId' => $preferenceId,
             'chargeUrl' => route('web.checkout.mercadopago.charge', $order),
-            'campaign' => $cp,
         ];
     @endphp
     <script>
@@ -173,10 +166,7 @@
                 },
                 customization: {
                     paymentMethods,
-                    // Campaña: el formulario de Mercado Pago toma el rojo y las esquinas rectas del diseño.
-                    visual: { style: config.campaign
-                        ? { theme: 'default', customVariables: { baseColor: '#c8141b', baseColorFirstVariant: '#a31116', baseColorSecondVariant: '#8d0f13', buttonTextColor: '#ffffff', borderRadiusSmall: '0px', borderRadiusMedium: '0px', borderRadiusLarge: '0px', borderRadiusFull: '0px' } }
-                        : { theme: 'default' } },
+                    visual: { style: { theme: 'default' } },
                 },
                 callbacks: {
                     onReady: () => loading.classList.add('hidden'),

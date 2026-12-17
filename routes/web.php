@@ -605,6 +605,7 @@ $placeOrder = function (Request $request) {
                 $order->delete();
                 return redirect()->route('web.checkout.payment')->withErrors(['method' => 'No pudimos iniciar el pago con Mercado Pago. Revisa la configuración e inténtalo de nuevo.']);
             }
+            \App\Support\CampaignRemate::rememberCart($order);
             session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
             \App\Support\CampaignStats::track('pedido', null, $order->id);
             \App\Support\CampaignRemate::finishGift();
@@ -619,6 +620,7 @@ $placeOrder = function (Request $request) {
         }
     }
 
+    \App\Support\CampaignRemate::rememberCart($order);
     session()->forget(['cart.items', 'checkout.token', 'checkout.payment_receipt_path']);
     // El regalo de la campaña ya va en este pedido: se da por usado.
     // Embudo de la campaña: tocó «Pagar» y se creó el pedido.
@@ -639,6 +641,11 @@ Route::post('/checkout/pedido', $placeOrder)->middleware('throttle:10,1')->name(
 
 Route::get('/checkout/datos-personales', function () {
     $summary = Checkout::summary();
+
+    // Campaña: si vuelve del pago (flecha o «atrás»), el pedido sin pagar se anula y el carrito regresa con sus datos.
+    if ($summary['items']->isEmpty() && \App\Support\CampaignRemate::reopenUnpaidOrder()) {
+        $summary = Checkout::summary();
+    }
 
     if ($summary['items']->isEmpty()) {
         return redirect()->route('web.cart.index');

@@ -21,6 +21,7 @@
 @endpush
 
 @section('checkout')
+    @if (\App\Support\CampaignRemate::active() !== null)<div class="ckf mb-5">@include('web.partials.campaign-trust')</div>@endif
     <h1 class="text-[30px] font-extrabold leading-[1.45] text-[#0b1015] sm:text-[36px]">PAGO CON TARJETA</h1>
 
     <div class="flex max-w-[640px] flex-col gap-6 text-[#0b1015]">

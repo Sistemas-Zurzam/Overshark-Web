@@ -71,19 +71,36 @@ final class CampaignRemate
             : $price;
     }
 
-    /**
-     * A dónde vuelve la flecha (y «atrás» del navegador) en la campaña: desde el pago, a «Finaliza tu pedido»; desde el
-     * resto de pantallas, a la landing (elegir colores y tallas). Nada lleva a la tienda.
-     *
-     * @return array{url: string, label: string, step: string}
-     */
-    public static function backTarget(CampaignLink $link): array
+    /** Guarda el carrito de la campaña al crear el pedido, por si la clienta vuelve del pago a «Finaliza tu pedido». */
+    public static function rememberCart(\App\Models\Admin\Order $order): void
     {
-        if (request()->routeIs('web.checkout.pay', 'web.checkout.qr')) {
-            return ['url' => route('web.checkout.personal'), 'label' => 'Volver a finalizar mi pedido', 'step' => 'finalize'];
+        if (self::active() !== null) {
+            session(['checkout.restore' => ['order' => $order->id, 'items' => session('cart.items', [])]]);
+        }
+    }
+
+    /**
+     * Vuelve del pago a «Finaliza tu pedido»: si el pedido sigue sin pagar, se anula (la reserva de stock se libera) y el
+     * carrito regresa para editar y pagar de nuevo. Un pedido ya pagado o avisado como pagado no se toca.
+     */
+    public static function reopenUnpaidOrder(): bool
+    {
+        $restore = session('checkout.restore');
+        if (self::active() === null || ! is_array($restore) || empty($restore['items'])) {
+            return false;
         }
 
-        return ['url' => route('web.campaign', ['slug' => $link->slug]), 'label' => 'Volver a elegir mis prendas', 'step' => 'landing'];
+        $order = \App\Models\Admin\Order::query()->with('statusOrder')->find((int) ($restore['order'] ?? 0));
+        if (! $order || ! in_array($order->id, (array) session('checkout.orders', []), true)
+            || $order->statusName() !== \App\Support\Checkout::STATUS_AWAITING_QR) {
+            return false;
+        }
+
+        \App\Services\Orders\OrderStatus::change($order, \App\Support\Checkout::STATUS_CANCELLED);
+        session(['cart.items' => $restore['items'], 'checkout.orders' => array_values(array_diff((array) session('checkout.orders', []), [$order->id]))]);
+        session()->forget(['checkout.restore', 'checkout.token']);
+
+        return true;
     }
 
     /** Enlace activo de esta sesión con remate configurado, o null. */

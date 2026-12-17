@@ -503,7 +503,7 @@
         @php
             $onLanding = request()->routeIs('web.campaign');
         @endphp
-        <span data-campaign-back="{{ $onLanding ? 'back' : \App\Support\CampaignRemate::backTarget($campaignBar)['url'] }}" @unless ($onLanding) data-campaign-offer="0" @endunless hidden></span>
+        <span data-campaign-back="{{ $onLanding ? 'back' : (request()->routeIs('web.checkout.pay', 'web.checkout.qr') ? route('web.checkout.personal') : route('web.campaign', ['slug' => $campaignBar->slug])) }}" @unless ($onLanding) data-campaign-offer="0" @endunless hidden></span>
     @endif
 
     {{-- Una página puede traer su propio footer (p. ej. la home de Overshark Girls). --}}
