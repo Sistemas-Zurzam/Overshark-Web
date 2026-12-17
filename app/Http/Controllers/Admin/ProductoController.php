@@ -149,11 +149,11 @@ class ProductoController extends Controller
                     number_format((float) $group->max_price, 2),
                     (int) $group->total_stock,
                     self::ESTADO_LABELS[$group->estado],
-                    optional($group->updated_at)->format('d/m/Y H:i'),
+                    $group->updated_at?->timezone('America/Lima')->format('d/m/Y H:i'),
                 ]);
             }
             fclose($handle);
-        }, 'productos-'.now()->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'productos-'.now('America/Lima')->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     private function filtersFrom(Request $request): array

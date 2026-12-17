@@ -113,11 +113,11 @@ class OrderController extends Controller
                     $order->metodo_pago_nombre,
                     number_format((float) $order->precio_total, 2),
                     $group['label'] ?? $order->statusOrder?->name,
-                    $order->created_at?->format('d/m/Y H:i'),
+                    $order->created_at?->timezone('America/Lima')->format('d/m/Y H:i'),
                 ]);
             }
             fclose($handle);
-        }, 'pedidos-'.now()->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'pedidos-'.now('America/Lima')->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function show(Order $order): View

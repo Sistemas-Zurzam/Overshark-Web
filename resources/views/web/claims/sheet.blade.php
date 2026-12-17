@@ -7,7 +7,7 @@
 
 <div class="text-[17px] font-extrabold leading-[1.55]">
     <p>HOJA N.º {{ $claim->sheet_number }}</p>
-    <p>Fecha: {{ $claim->created_at->format('d/m/Y') }}</p>
+    <p>Fecha: {{ $claim->created_at->timezone('America/Lima')->format('d/m/Y') }}</p>
     <p>Marca: {{ $claim->brand }}</p>
     <p>Tipo: {{ $claim->typeLabel() }}</p>
 </div>

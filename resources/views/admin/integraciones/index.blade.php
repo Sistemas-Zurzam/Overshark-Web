@@ -69,13 +69,13 @@
                             $stale = $syncOn && (! $lastSync || $lastSync->lt(now()->subMinutes(30)));
                         @endphp
                         <div class="mt-3 border-t border-admin-border pt-3 text-sm">
-                            <p @class(['font-bold text-amber-800' => $stale, 'text-slate-700' => ! $stale])>Últimos productos recibidos de Zazu: {{ $lastSync ? $lastSync->format('d/m/Y H:i') : 'nunca' }}</p>
+                            <p @class(['font-bold text-amber-800' => $stale, 'text-slate-700' => ! $stale])>Últimos productos recibidos de Zazu: {{ $lastSync ? $lastSync->timezone('America/Lima')->format('d/m/Y H:i') : 'nunca' }}</p>
                             @if ($stale)
                                 <p class="mt-1 text-xs text-amber-800">La sincronización automática corre cada 5 minutos con el programador del servidor (<code>schedule:run</code>). Si esta hora no avanza, revisa ese cron; mientras tanto usa «Traer productos ahora».</p>
                             @endif
                             @if ($zazuManualSync)
                                 @php
-                                    $manualAt = \Illuminate\Support\Carbon::parse($zazuManualSync['at'])->format('d/m/Y H:i');
+                                    $manualAt = \Illuminate\Support\Carbon::parse($zazuManualSync['at'])->timezone('America/Lima')->format('d/m/Y H:i');
                                 @endphp
                                 @if ($zazuManualSync['status'] === 'running')
                                     <p class="mt-1 text-xs font-bold text-slate-600">Sincronización manual en curso desde las {{ $manualAt }}. Recarga en un minuto.</p>
@@ -101,7 +101,7 @@
                     @elseif ($provider === 'crm')
                         <div class="mt-3 border-t border-admin-border pt-3 text-sm text-slate-700">
                             <p>Se envía cuando el pago se confirma (tarjeta, Mercado Pago o el separo de la contraentrega). Un pedido contraentrega sin separo (recojo en almacén) se envía al confirmarse.</p>
-                            <p class="mt-1">Última venta enviada: {{ $crmLastSale ? ($crmLastSale->nota_venta ?: $crmLastSale->number_zazu).' el '.$crmLastSale->updated_at->format('d/m/Y H:i') : 'ninguna todavía' }}</p>
+                            <p class="mt-1">Última venta enviada: {{ $crmLastSale ? ($crmLastSale->nota_venta ?: $crmLastSale->number_zazu).' el '.$crmLastSale->updated_at->timezone('America/Lima')->format('d/m/Y H:i') : 'ninguna todavía' }}</p>
                             @if ($crmFailed)
                                 <p class="mt-1 font-bold text-red-700">{{ $crmFailed }} {{ $crmFailed === 1 ? 'pedido no se pudo enviar' : 'pedidos no se pudieron enviar' }} al CRM: ábrelos en Pedidos y pulsa «Reintentar».</p>
                             @endif
@@ -193,10 +193,10 @@
                                 <td class="px-4 py-3 font-bold text-admin-text">{{ $apiKey->name }}</td>
                                 <td class="px-4 py-3 font-mono text-xs">{{ $apiKey->token_prefix }}…</td>
                                 <td class="px-4 py-3 text-xs">{{ collect($apiKey->abilities)->map(fn ($ability) => $abilities[$ability] ?? $ability)->implode(' · ') }}</td>
-                                <td class="px-4 py-3 text-xs text-slate-500">{{ $apiKey->last_used_at?->format('d/m/Y H:i') ?? 'Nunca' }}</td>
+                                <td class="px-4 py-3 text-xs text-slate-500">{{ $apiKey->last_used_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? 'Nunca' }}</td>
                                 <td class="px-4 py-3 text-right">
                                     @if ($apiKey->revoked_at)
-                                        <span class="text-xs font-bold text-slate-500">Revocada el {{ $apiKey->revoked_at->format('d/m/Y') }}</span>
+                                        <span class="text-xs font-bold text-slate-500">Revocada el {{ $apiKey->revoked_at->timezone('America/Lima')->format('d/m/Y') }}</span>
                                     @else
                                         <details class="inline-block text-left">
                                             <summary class="cursor-pointer text-sm font-bold text-red-700">Revocar</summary>
@@ -266,7 +266,7 @@
                                 <h3 class="text-lg font-extrabold text-admin-text">{{ $webhook->name }}</h3>
                                 <p class="mt-1 text-xs text-slate-500">
                                     @if ($webhook->last_attempt_at)
-                                        Último envío {{ $webhook->last_attempt_at->format('d/m/Y H:i') }}:
+                                        Último envío {{ $webhook->last_attempt_at->timezone('America/Lima')->format('d/m/Y H:i') }}:
                                         <strong @class(['text-emerald-700' => ! $webhook->last_error, 'text-red-700' => $webhook->last_error])>{{ $webhook->last_error ?: 'HTTP '.$webhook->last_status }}</strong>
                                     @else
                                         Aún no se envió ningún aviso.

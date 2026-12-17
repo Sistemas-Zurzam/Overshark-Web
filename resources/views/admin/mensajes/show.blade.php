@@ -18,7 +18,7 @@
                     <h1 class="font-admin-display text-[32px] font-black uppercase leading-[1.05] text-admin-text sm:text-[40px]">{{ $message->name }}</h1>
                     <x-admin.badge :tone="$message->read_at ? 'success' : 'warning'" :label="$message->read_at ? 'Atendido' : 'Pendiente'" />
                 </div>
-                <p class="text-sm text-admin-text-secondary">{{ $message->subjectLabel() }} · Recibido el {{ $message->created_at->format('d/m/Y H:i') }}</p>
+                <p class="text-sm text-admin-text-secondary">{{ $message->subjectLabel() }} · Recibido el {{ $message->created_at->timezone('America/Lima')->format('d/m/Y H:i') }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-3">
                 @if ($message->whatsappUrl())
@@ -53,7 +53,7 @@
                     @csrf
                     @method('PATCH')
                     <h2 class="font-admin-display text-xl font-black uppercase leading-none text-admin-text">Estado</h2>
-                    <p class="mt-2 text-xs text-admin-text-muted">{{ $message->read_at ? 'Atendido el '.$message->read_at->format('d/m/Y H:i') : 'Aún no se ha respondido.' }}</p>
+                    <p class="mt-2 text-xs text-admin-text-muted">{{ $message->read_at ? 'Atendido el '.$message->read_at->timezone('America/Lima')->format('d/m/Y H:i') : 'Aún no se ha respondido.' }}</p>
                     <button type="submit" class="mt-4 w-full bg-admin-navy px-5 py-3 text-xs font-extrabold uppercase tracking-[1px] text-white">
                         {{ $message->read_at ? 'Marcar como pendiente' : 'Marcar como atendido' }}
                     </button>

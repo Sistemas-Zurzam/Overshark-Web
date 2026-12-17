@@ -20,7 +20,7 @@
                     <span class="size-2 shrink-0 rounded-full bg-admin-success"></span>
                     <span class="text-[13px] text-admin-text-secondary">
                         @if ($lastSync)
-                            Sincronizado con ZAZU · {{ \Illuminate\Support\Carbon::parse($lastSync)->format('d/m/Y H:i') }}
+                            Sincronizado con ZAZU · {{ \Illuminate\Support\Carbon::parse($lastSync)->timezone('America/Lima')->format('d/m/Y H:i') }}
                         @else
                             Aún no se sincroniza con ZAZU
                         @endif
@@ -165,7 +165,7 @@
                         </div>
                         <div class="w-24 text-right text-sm font-medium {{ (float) $producto->total_stock <= 0.0 ? 'text-admin-danger' : 'text-admin-text' }}">{{ number_format((float) $producto->total_stock) }}</div>
                         <div class="w-37.5 pl-6"><x-admin.badge :tone="$estadoTone" :label="$estadoLabels[$producto->estado]" /></div>
-                        <div class="w-24 text-[13px] text-admin-text-secondary">{{ $producto->updated_at?->format('d/m/Y') ?? '—' }}</div>
+                        <div class="w-24 text-[13px] text-admin-text-secondary">{{ $producto->updated_at?->timezone('America/Lima')->format('d/m/Y') ?? '—' }}</div>
                         <div class="flex w-8 justify-end">
                             <a href="{{ route('admin.productos.show', $producto->id) }}" class="rounded p-1 text-admin-text-secondary transition hover:bg-admin-hover" title="Ver variantes">
                                 <img src="{{ asset('images/admin/icon-more.svg') }}" class="size-5" alt="Ver variantes">

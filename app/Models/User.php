@@ -98,6 +98,6 @@ class User extends Authenticatable
 
         return $this->last_login_at->diffInMinutes(now()) < 5
             ? 'Ahora'
-            : $this->last_login_at->format('d/m/Y H:i');
+            : $this->last_login_at->timezone('America/Lima')->format('d/m/Y H:i');
     }
 }

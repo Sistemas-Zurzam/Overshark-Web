@@ -37,7 +37,7 @@
                         {{ $counts['vencidos'] }} {{ \Illuminate\Support\Str::plural('reclamo', $counts['vencidos']) }} {{ $counts['vencidos'] === 1 ? 'superó' : 'superaron' }} el plazo legal de respuesta
                     </p>
                     <p class="text-[13px] text-admin-text-secondary">
-                        #{{ str_pad($mostOverdue->id, 6, '0', STR_PAD_LEFT) }} se registró el {{ $mostOverdue->created_at->format('d/m/Y') }}; el plazo venció el {{ $mostOverdue->legalDeadline()->format('d/m/Y') }}. Respóndelo cuanto antes para reducir el riesgo de una denuncia ante INDECOPI.
+                        #{{ str_pad($mostOverdue->id, 6, '0', STR_PAD_LEFT) }} se registró el {{ $mostOverdue->created_at->timezone('America/Lima')->format('d/m/Y') }}; el plazo venció el {{ $mostOverdue->legalDeadline()->format('d/m/Y') }}. Respóndelo cuanto antes para reducir el riesgo de una denuncia ante INDECOPI.
                     </p>
                 </div>
                 <a href="{{ route('admin.reclamos.show', $mostOverdue) }}" class="shrink-0 bg-admin-navy px-5 py-3 text-center text-xs font-extrabold uppercase tracking-[1px] text-white">Responder ahora</a>
@@ -129,7 +129,7 @@
                                     <img src="{{ asset('images/admin/icon-check.svg') }}" class="size-3.5 shrink-0" alt="">
                                     <p class="text-[13px] font-bold {{ $reclamo->wasAnsweredOnTime() ? 'text-admin-success' : 'text-admin-warning' }}">{{ $reclamo->wasAnsweredOnTime() ? 'Respondido a tiempo' : 'Respondido fuera de plazo' }}</p>
                                 </div>
-                                <p class="text-xs text-admin-text-muted">Respondido: {{ $reclamo->responded_at->format('d/m/Y') }}</p>
+                                <p class="text-xs text-admin-text-muted">Respondido: {{ $reclamo->responded_at->timezone('America/Lima')->format('d/m/Y') }}</p>
                             @elseif ($reclamo->isOverdue())
                                 <div class="flex items-center gap-1.5 text-admin-danger">
                                     <x-admin.clock-icon class="size-3.5 shrink-0" />

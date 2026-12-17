@@ -29,7 +29,7 @@
                     <x-admin.badge :tone="$reclamo->claim_type === 'reclamo' ? 'danger' : 'info'" :label="ucfirst($reclamo->claim_type)" />
                     <x-admin.badge :tone="$badgeTone" :label="$reclamo->statusLabel()" />
                 </div>
-                <p class="text-sm text-admin-text-secondary">{{ $reclamo->consumer_name }} · Registrado el {{ $reclamo->created_at->format('d/m/Y H:i') }}</p>
+                <p class="text-sm text-admin-text-secondary">{{ $reclamo->consumer_name }} · Registrado el {{ $reclamo->created_at->timezone('America/Lima')->format('d/m/Y H:i') }}</p>
             </div>
             <a href="mailto:{{ $reclamo->email }}?subject={{ $mailtoSubject }}" class="flex shrink-0 items-center gap-2 border border-admin-border-strong bg-admin-surface px-5 py-3 text-xs font-extrabold uppercase tracking-[1px] text-admin-text">
                 Responder por correo
@@ -50,7 +50,7 @@
             <div class="flex items-center gap-3 rounded-sm border border-admin-success bg-admin-success-soft px-4 py-3.5">
                 <img src="{{ asset('images/admin/icon-check.svg') }}" class="size-4 shrink-0" alt="">
                 <p class="text-sm font-bold text-admin-text">
-                    {{ $reclamo->wasAnsweredOnTime() ? 'Respondido a tiempo' : 'Respondido fuera de plazo' }} el {{ $reclamo->responded_at->format('d/m/Y H:i') }}
+                    {{ $reclamo->wasAnsweredOnTime() ? 'Respondido a tiempo' : 'Respondido fuera de plazo' }} el {{ $reclamo->responded_at->timezone('America/Lima')->format('d/m/Y H:i') }}
                 </p>
             </div>
         @endif
@@ -135,9 +135,9 @@
                 <div class="rounded-sm border border-admin-border bg-admin-surface p-6">
                     <h2 class="font-admin-display text-xl font-black uppercase leading-none text-admin-text">Plazo legal</h2>
                     <dl class="mt-4 flex flex-col gap-3">
-                        <div><dt class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Registrado</dt><dd class="text-sm text-admin-text">{{ $reclamo->created_at->format('d/m/Y H:i') }}</dd></div>
+                        <div><dt class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Registrado</dt><dd class="text-sm text-admin-text">{{ $reclamo->created_at->timezone('America/Lima')->format('d/m/Y H:i') }}</dd></div>
                         <div><dt class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Vence</dt><dd class="text-sm text-admin-text">{{ $reclamo->legalDeadline()->format('d/m/Y') }}</dd></div>
-                        <div><dt class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Respondido</dt><dd class="text-sm text-admin-text">{{ $reclamo->responded_at?->format('d/m/Y H:i') ?? 'Aún no' }}</dd></div>
+                        <div><dt class="text-xs font-extrabold uppercase tracking-[1px] text-admin-text-secondary">Respondido</dt><dd class="text-sm text-admin-text">{{ $reclamo->responded_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? 'Aún no' }}</dd></div>
                     </dl>
                 </div>
             </div>

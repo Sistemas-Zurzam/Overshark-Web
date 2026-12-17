@@ -107,12 +107,12 @@ class LibroReclamacionController extends Controller
                     $reclamo->claim_description,
                     $reclamo->statusLabel(),
                     $reclamo->legalDeadline()->format('d/m/Y'),
-                    $reclamo->responded_at?->format('d/m/Y H:i') ?? '',
-                    $reclamo->created_at?->format('d/m/Y H:i'),
+                    $reclamo->responded_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? '',
+                    $reclamo->created_at?->timezone('America/Lima')->format('d/m/Y H:i'),
                 ]);
             }
             fclose($handle);
-        }, 'reclamos-'.now()->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'reclamos-'.now('America/Lima')->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     private function applyFilters(\Illuminate\Support\Collection $reclamos, array $filters): \Illuminate\Support\Collection

@@ -136,7 +136,7 @@
                                     'bg-slate-100 text-slate-500' => ! $metodoPago->status,
                                 ])>{{ $metodoPago->status ? 'Activo' : 'Inactivo' }}</span>
                             </td>
-                            <td class="px-3 py-4 text-sm text-slate-500">{{ $metodoPago->created_at?->format('d/m/Y H:i') }}</td>
+                            <td class="px-3 py-4 text-sm text-slate-500">{{ $metodoPago->created_at?->timezone('America/Lima')->format('d/m/Y H:i') }}</td>
                             <td class="px-3 py-4">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" data-payment-edit-toggle="{{ $metodoPago->id }}" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:border-cyan-300 hover:text-cyan-700">

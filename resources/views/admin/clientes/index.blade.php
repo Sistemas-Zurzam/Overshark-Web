@@ -47,7 +47,7 @@
                                 <td class="{{ $td }}">{{ $buyer->email ?: '—' }}</td>
                                 <td class="{{ $td }}">{{ $buyer->orders_count }}</td>
                                 <td class="{{ $td }}">S/ {{ number_format((float) $buyer->orders_sum_precio_total, 2) }}</td>
-                                <td class="{{ $td }}">{{ $buyer->created_at?->format('d/m/Y') }}</td>
+                                <td class="{{ $td }}">{{ $buyer->created_at?->timezone('America/Lima')->format('d/m/Y') }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="px-3 py-14 text-center text-sm text-admin-text-muted">{{ $search !== '' ? 'Ningún comprador coincide con la búsqueda.' : 'Aún no hay compradores registrados.' }}</td></tr>
@@ -77,7 +77,7 @@
                                     @endif
                                 </td>
                                 <td class="{{ $td }}">{{ $account->orders_count }}</td>
-                                <td class="{{ $td }}">{{ $account->created_at?->format('d/m/Y') }}</td>
+                                <td class="{{ $td }}">{{ $account->created_at?->timezone('America/Lima')->format('d/m/Y') }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="px-3 py-14 text-center text-sm text-admin-text-muted">{{ $search !== '' ? 'Ninguna cuenta coincide con la búsqueda.' : 'Aún no hay cuentas registradas en la web.' }}</td></tr>

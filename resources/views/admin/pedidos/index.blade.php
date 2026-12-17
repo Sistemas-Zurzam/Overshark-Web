@@ -140,7 +140,7 @@
                                 <x-admin.badge tone="danger" label="Alerta de fraude" class="mt-1" />
                             @endif
                         </div>
-                        <div class="w-27.5 text-[13px] text-admin-text-secondary">{{ $order->created_at?->format('d/m/Y') }}</div>
+                        <div class="w-27.5 text-[13px] text-admin-text-secondary">{{ $order->created_at?->timezone('America/Lima')->format('d/m/Y') }}</div>
                         <div class="flex w-31.5 justify-end">
                             <a href="{{ route('admin.pedidos.show', $order) }}" class="px-4 py-2.5 text-xs font-extrabold uppercase tracking-[1px] text-admin-accent">Ver</a>
                         </div>

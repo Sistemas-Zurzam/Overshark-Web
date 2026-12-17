@@ -5,6 +5,7 @@
 @php
     $queryWithout = fn (string ...$keys) => request()->except($keys);
     $relativeDate = function (\Illuminate\Support\Carbon $date) {
+        $date = $date->copy()->timezone('America/Lima');
         if ($date->isToday()) {
             return 'Hoy, '.$date->format('H:i');
         }

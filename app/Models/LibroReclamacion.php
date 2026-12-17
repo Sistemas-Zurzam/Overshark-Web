@@ -25,6 +25,9 @@ class LibroReclamacion extends Model
     /** Plazo legal para responder un reclamo en el libro de reclamaciones peruano. */
     private const LEGAL_DEADLINE_BUSINESS_DAYS = 15;
 
+    /** El día en que se presentó el reclamo y los días del plazo son los de Perú; la base guarda UTC. */
+    private const TIMEZONE = 'America/Lima';
+
     /** A partir de cuántos días hábiles restantes se considera "por vencer". */
     private const DUE_SOON_BUSINESS_DAYS = 3;
 
@@ -78,12 +81,12 @@ class LibroReclamacion extends Model
     /** Número de hoja LR-AAAA-NNNNNN, asignado al registrar. */
     public static function sheetNumberFor(self $claim): string
     {
-        return sprintf('LR-%s-%06d', $claim->created_at->format('Y'), $claim->id);
+        return sprintf('LR-%s-%06d', $claim->created_at->copy()->setTimezone(self::TIMEZONE)->format('Y'), $claim->id);
     }
 
     public function legalDeadline(): Carbon
     {
-        return BusinessDays::addDays($this->created_at, self::LEGAL_DEADLINE_BUSINESS_DAYS);
+        return BusinessDays::addDays($this->created_at->copy()->setTimezone(self::TIMEZONE), self::LEGAL_DEADLINE_BUSINESS_DAYS);
     }
 
     public function isAnswered(): bool
@@ -102,17 +105,17 @@ class LibroReclamacion extends Model
             return false;
         }
 
-        return BusinessDays::countBetween(now(), $this->legalDeadline()) <= self::DUE_SOON_BUSINESS_DAYS;
+        return BusinessDays::countBetween(now(self::TIMEZONE), $this->legalDeadline()) <= self::DUE_SOON_BUSINESS_DAYS;
     }
 
     public function businessDaysOverdue(): int
     {
-        return BusinessDays::countBetween($this->legalDeadline(), now());
+        return BusinessDays::countBetween($this->legalDeadline(), now(self::TIMEZONE));
     }
 
     public function businessDaysUntilDeadline(): int
     {
-        return BusinessDays::countBetween(now(), $this->legalDeadline());
+        return BusinessDays::countBetween(now(self::TIMEZONE), $this->legalDeadline());
     }
 
     public function wasAnsweredOnTime(): bool

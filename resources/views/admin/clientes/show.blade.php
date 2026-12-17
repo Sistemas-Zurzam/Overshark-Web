@@ -13,7 +13,7 @@
 
         <div class="flex flex-col gap-1.5 border-b-2 border-admin-text pb-4.5">
             <h1 class="font-admin-display text-[32px] font-black uppercase leading-[1.05] text-admin-text sm:text-[40px]">{{ trim($cliente->name.' '.$cliente->apellidos) }}</h1>
-            <p class="text-sm text-admin-text-secondary">Cliente desde el {{ $cliente->created_at?->format('d/m/Y') }} · {{ $realCount }} {{ $realCount === 1 ? 'pedido' : 'pedidos' }} · S/ {{ number_format($total, 2) }} en total @if ($orders->count() > $realCount) <span class="font-bold text-admin-warning">({{ $orders->count() - $realCount }} de prueba, no cuentan)</span>@endif</p>
+            <p class="text-sm text-admin-text-secondary">Cliente desde el {{ $cliente->created_at?->timezone('America/Lima')->format('d/m/Y') }} · {{ $realCount }} {{ $realCount === 1 ? 'pedido' : 'pedidos' }} · S/ {{ number_format($total, 2) }} en total @if ($orders->count() > $realCount) <span class="font-bold text-admin-warning">({{ $orders->count() - $realCount }} de prueba, no cuentan)</span>@endif</p>
         </div>
 
         <div class="grid gap-4 lg:grid-cols-3">
@@ -56,7 +56,7 @@
                         @forelse ($orders as $order)
                             <tr class="border-b border-admin-border last:border-b-0 hover:bg-admin-hover">
                                 <td class="px-4 py-3 text-sm"><a href="{{ route('admin.pedidos.show', $order) }}" class="font-bold text-admin-accent hover:underline">{{ $order->displayNumber() ?: $order->code() }}</a></td>
-                                <td class="px-4 py-3 text-sm">{{ $order->created_at?->format('d/m/Y H:i') }}</td>
+                                <td class="px-4 py-3 text-sm">{{ $order->created_at?->timezone('America/Lima')->format('d/m/Y H:i') }}</td>
                                 <td class="px-4 py-3 text-sm">{{ $order->statusName() ?? '—' }}</td>
                                 <td class="px-4 py-3 text-sm">S/ {{ number_format((float) $order->precio_total, 2) }}</td>
                             </tr>
