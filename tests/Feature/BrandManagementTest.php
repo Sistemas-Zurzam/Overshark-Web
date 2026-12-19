@@ -69,13 +69,14 @@ class BrandManagementTest extends TestCase
 
     public function test_bravos_page_uses_its_own_design_and_the_bravos_company_products(): void
     {
-        // Sin marca asignada en el admin, cuenta la empresa de Zazu.
+        // Sin marca asignada en el admin, cuenta la empresa de Zazu. La portada solo lista prendas con color y talla
+        // (las que se pueden vender), como «Prendas destacadas».
         Producto::query()->create([
-            'name' => 'POLERA NERU', 'default_code' => 'NERU-001', 'color' => 'NEGRO', 'stock' => 5, 'price' => 64.9,
+            'name' => 'POLERA NERU', 'default_code' => 'NERU-001', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 5, 'price' => 64.9,
             'empresa_nombre' => 'BRAVOS', 'zazu_company_id' => 2,
         ]);
         Producto::query()->create([
-            'name' => 'POLERA CLASICA', 'default_code' => 'OVER-002', 'color' => 'NEGRO', 'stock' => 5, 'price' => 40,
+            'name' => 'POLERA CLASICA', 'default_code' => 'OVER-002', 'color' => 'NEGRO', 'talla' => 'M', 'stock' => 5, 'price' => 40,
             'empresa_nombre' => 'BRAVOS', 'marca' => 'OVERSHARK', 'zazu_company_id' => 2,
         ]);
 
