@@ -115,7 +115,6 @@ const openRackInfo = async (garment, trigger) => {
             <div class="rack-info-top"><p class="eyebrow">${esc(garment.eyebrow)}</p><button type="button" class="plain" data-rack-close>Cerrar</button></div>
             <h2 id="rack-info-title">${esc(garment.name)}</h2>
             <p class="rack-info-price">${crossedPrice ? `<s${examplePrice ? ' title="Precio de ejemplo, pendiente de validación"' : ''}>${esc(crossedPrice)}</s> ` : ''}<strong>${esc(product.price)}</strong></p>
-            ${examplePrice ? '<p class="rack-info-price-note">Precio tachado de ejemplo, pendiente de validación.</p>' : ''}
             ${garment.text ? `<p class="rack-info-text">${esc(garment.text)}</p>` : ''}
             <dl class="rack-info-specs">
                 ${garment.fabric ? `<div><dt>Tela</dt><dd>${esc(garment.fabric)}</dd></div>` : ''}

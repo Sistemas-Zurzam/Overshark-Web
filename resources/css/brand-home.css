@@ -308,7 +308,6 @@
 .bh .rack-info h2{font:900 clamp(2rem,7vw,3.2rem)/round(up, calc(1em * .92), var(--space-1)) var(--display);text-transform:uppercase;letter-spacing:-.01em}
 .bh .rack-info-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1);font-weight:800}
 .bh .rack-info-price s{color:var(--muted);font-size:1.05rem}
-.bh .rack-info-price-note{color:var(--muted);font-size:.75rem;line-height:1.35}
 .bh .rack-info-price strong{font:900 1.9rem/round(up, calc(1em * 1), var(--space-1)) var(--display);color:var(--wine)}
 .bh .rack-info-price span{color:var(--muted);font-size:1rem}
 .bh .rack-info-text{line-height:round(up, calc(1em * 1.35), var(--space-1));max-width:38ch}
