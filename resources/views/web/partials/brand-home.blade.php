@@ -56,7 +56,6 @@
         @if ($bh['rackOn'])
             {{-- Perchero: al pasar el cursor la prenda gira de lado a de frente; al tocarla se abre su ficha de talla y color. --}}
             <section class="os-rack" aria-label="Perchero {{ $bh['name'] }}" data-os-rack="{{ $bh['key'] === 'os' ? 'polo' : $bh['key'] }}">
-                <p class="demo-price">Mockup · Descuentos y precios tachados de ejemplo, pendientes de validación.</p>
                 <ul class="os-rack-list">
                     @foreach ($bh['rack'] as $item)
                         <li class="os-rack-item{{ $item['sold_out'] ? ' is-soldout' : '' }}">
