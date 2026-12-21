@@ -190,12 +190,16 @@ class CrmSales
     }
 
     /**
-     * Marca de la prenda tal como la ve el CRM (su Cross-Selling es por marca, no por empresa de Zazu). El SKU manda:
-     * la misma prenda puede estar en las dos empresas con el mismo SKU (OVER_REF0003 en OVERSHARK PERU y en BRAVOS),
-     * y para el CRM una OVER_… es Overshark aunque venga de la empresa BRAVOS.
+     * Marca de la prenda tal como la ve el CRM (su Cross-Selling es por marca, no por empresa de Zazu).
+     * La marca explícita del catálogo manda; el SKU y la empresa son respaldos para productos sin marca.
      */
     private static function brandOf(Producto $variant): string
     {
+        $marca = mb_strtoupper(trim((string) $variant->marca));
+        if ($marca !== '') {
+            return str_contains($marca, 'BRAVO') ? 'BRAVOS' : 'OVERSHARK';
+        }
+
         $sku = mb_strtoupper((string) $variant->default_code);
         if (str_starts_with($sku, 'OVER')) {
             return 'OVERSHARK';
@@ -204,7 +208,7 @@ class CrmSales
             return 'BRAVOS';
         }
 
-        return str_contains(mb_strtoupper((string) ($variant->marca ?: $variant->empresa_nombre)), 'BRAVO') ? 'BRAVOS' : 'OVERSHARK';
+        return str_contains(mb_strtoupper((string) $variant->empresa_nombre), 'BRAVO') ? 'BRAVOS' : 'OVERSHARK';
     }
 
     /** Lo pagado en línea (el total o el separo) con el nombre del método en el CRM; contraentrega sin separo: nada. */
