@@ -19,6 +19,7 @@ use Tests\TestCase;
 /** La base guarda UTC; el panel muestra la hora de Lima (UTC-5), donde de noche todavía es el día anterior. */
 class AdminLimaTimeTest extends TestCase
 {
+    use \Tests\Support\ReadsXlsx;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -38,8 +39,9 @@ class AdminLimaTimeTest extends TestCase
         $this->get(route('admin.pedidos.index'))->assertOk()->assertSee('31/12/2026')->assertDontSee('01/01/2027');
         $this->get(route('admin.clientes.show', $cliente))->assertOk()->assertSee('31/12/2026 20:30')->assertDontSee('01/01/2027');
 
-        $export = $this->get(route('admin.pedidos.export'))->assertOk()->assertDownload('pedidos-2026-12-31-203000.csv');
-        $this->assertStringContainsString('31/12/2026 20:30', $export->streamedContent());
+        $export = $this->get(route('admin.pedidos.export'))->assertOk()->assertDownload('pedidos-2026-12-31-203000.xlsx');
+        // La fecha va como fecha de Excel en hora de Lima: 31/12/2026 20:30 = 46387.854167.
+        $this->assertStringContainsString('<v>46387.854167</v>', $this->xlsxSheet($export->getContent()));
     }
 
     public function test_messages_use_the_lima_day_for_today_and_yesterday(): void

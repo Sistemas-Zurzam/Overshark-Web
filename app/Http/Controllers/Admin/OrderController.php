@@ -14,7 +14,6 @@ use App\Services\Orders\OrderPayments;
 use App\Services\Orders\OrderStatus;
 use App\Support\Checkout;
 use Illuminate\Http\RedirectResponse;
-use App\Support\CsvSafe;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -34,8 +33,8 @@ class OrderController extends Controller
 
     /** Agrupa los estados internos del checkout en las columnas de estado que ve el equipo. */
     private const STATUS_GROUPS = [
-        // Sin pestaña propia: no hay nada que hacer con ellos desde el panel (se ven en "Todos").
-        'pendiente' => ['statuses' => [Checkout::STATUS_PENDING, Checkout::STATUS_AWAITING_QR], 'label' => 'Pendiente de pago', 'tone' => 'warning', 'tab' => false],
+        // Sin pagar todavía: desde el pedido se les puede enviar el recordatorio de pago.
+        'pendiente' => ['statuses' => [Checkout::STATUS_PENDING, Checkout::STATUS_AWAITING_QR], 'label' => 'Pendiente de pago', 'tone' => 'warning'],
         // Yape/Plin o transferencia: la clienta avisó «Ya pagué»; el equipo revisa la cuenta y confirma.
         'verificar' => ['statuses' => [Checkout::STATUS_VERIFYING], 'label' => 'Verificar pago', 'tone' => 'warning'],
         'preparacion' => ['statuses' => Checkout::PREPARATION_STATUSES, 'label' => 'En preparación', 'tone' => 'info'],
@@ -89,7 +88,11 @@ class OrderController extends Controller
         ]);
     }
 
-    public function exportCsv(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    /**
+     * Excel de los pedidos con los mismos filtros y pestaña del listado: encabezado fijo, filtro en cada columna,
+     * montos como números (para sumar) y fechas como fechas (para ordenar y filtrar por día).
+     */
+    public function exportCsv(Request $request): Response
     {
         $filters = $this->filtersFrom($request);
         $tab = array_key_exists((string) $request->query('tab'), self::tabGroups()) ? $request->query('tab') : '';
@@ -98,26 +101,65 @@ class OrderController extends Controller
         if ($tab !== '') {
             $orders = $orders->where('status_group', $tab)->values();
         }
+        $orders->load('distrito');
+        $campaigns = \App\Models\CampaignLink::query()->pluck('name', 'id');
+        $title = fn (?string $text) => \App\Support\ProductName::title((string) $text);
 
-        return response()->streamDownload(function () use ($orders): void {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-            CsvSafe::put($handle, ['Pedido', 'Cliente', 'Email', 'Marca', 'Medio de pago', 'Total', 'Estado', 'Fecha']);
-            foreach ($orders as $order) {
-                $group = self::STATUS_GROUPS[$order->status_group] ?? null;
-                CsvSafe::put($handle, [
-                    $order->displayNumber(),
-                    $order->cliente_name,
-                    $order->email,
-                    $order->marca_computed,
-                    $order->metodo_pago_nombre,
-                    number_format((float) $order->precio_total, 2),
-                    $group['label'] ?? $order->statusOrder?->name,
-                    $order->created_at?->timezone('America/Lima')->format('d/m/Y H:i'),
-                ]);
-            }
-            fclose($handle);
-        }, 'pedidos-'.now('America/Lima')->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $columns = [
+            ['title' => 'Pedido', 'width' => 13], ['title' => 'Código web', 'width' => 12], ['title' => 'Fecha', 'width' => 17, 'type' => 'datetime'],
+            ['title' => 'Estado', 'width' => 17], ['title' => 'Estado interno', 'width' => 22], ['title' => 'Origen', 'width' => 24], ['title' => 'Marca', 'width' => 13],
+            ['title' => 'Cliente', 'width' => 28], ['title' => 'DNI / CE', 'width' => 12], ['title' => 'Celular', 'width' => 13], ['title' => 'Correo', 'width' => 30],
+            ['title' => 'Entrega', 'width' => 13], ['title' => 'Distrito', 'width' => 18], ['title' => 'Dirección o agencia', 'width' => 34],
+            ['title' => 'Prendas', 'width' => 60], ['title' => 'N° prendas', 'width' => 10, 'type' => 'int'],
+            ['title' => 'Medio de pago', 'width' => 30], ['title' => 'Subtotal', 'width' => 11, 'type' => 'money'], ['title' => 'Envío', 'width' => 9, 'type' => 'money'],
+            ['title' => 'Total', 'width' => 11, 'type' => 'money'], ['title' => 'Pagado en línea', 'width' => 14, 'type' => 'money'], ['title' => 'Saldo por cobrar', 'width' => 14, 'type' => 'money'],
+            ['title' => 'Comprobante', 'width' => 12], ['title' => 'Recordatorio de pago', 'width' => 40], ['title' => 'Prueba o interno', 'width' => 10],
+        ];
+
+        $rows = $orders->map(function (Order $order) use ($campaigns, $title) {
+            $lines = collect($order->productos_json ?? []);
+            $garments = $lines->map(fn (array $line) => ($line['tipo'] ?? '') === 'combo'
+                ? ($line['producto'] ?? 'Combo').' ('.collect($line['selecciones'] ?? [])->map(fn (array $item) => $title($item['producto'] ?? '').' '.$title($item['color'] ?? '').' '.($item['talla'] ?? ''))->implode(', ').')'
+                : (max(1, (int) ($line['cantidad'] ?? 1)).' × '.$title($line['producto'] ?? '').' '.$title($line['color'] ?? '').' '.($line['talla'] ?? '')));
+            $units = $lines->sum(fn (array $line) => max(1, (int) ($line['cantidad'] ?? 1)) * (($line['tipo'] ?? '') === 'combo' ? max(1, count($line['selecciones'] ?? [])) : 1));
+            $total = (float) $order->precio_total;
+            $paid = (float) $order->pago_monto;
+
+            return [
+                $order->displayNumber(),
+                (string) $order->number_zazu,
+                $order->created_at?->timezone('America/Lima'),
+                self::STATUS_GROUPS[$order->status_group]['label'] ?? $order->statusOrder?->name,
+                $order->statusOrder?->name,
+                $order->campaign_link_id ? 'Campaña: '.($campaigns[$order->campaign_link_id] ?? 'eliminada') : 'Venta normal',
+                $order->marca_computed,
+                $order->cliente_name,
+                $order->cliente_doc_identidad,
+                $order->cliente_cel,
+                $order->email,
+                match ($order->entrega) { 'domicilio' => 'Delivery', 'agencia' => 'Agencia Shalom', \App\Support\Shipping::PICKUP => 'Recojo en almacén', default => ucfirst((string) $order->entrega) },
+                $order->distrito?->name,
+                $order->entrega === 'agencia' ? $order->agencia : $order->direccion,
+                $garments->implode(' · '),
+                $units,
+                $order->metodo_pago_nombre,
+                (float) $order->subtotal,
+                (float) $order->envio,
+                $total,
+                $paid,
+                $order->isCashOnDelivery() ? max(0, round($total - $paid, 2)) : 0,
+                ucfirst((string) $order->tipo_comprobante),
+                $order->recordatorio_resultado,
+                $order->is_test ? 'Sí' : 'No',
+            ];
+        });
+
+        $name = 'pedidos-'.now('America/Lima')->format('Y-m-d-His').'.xlsx';
+
+        return response(\App\Support\XlsxWriter::make('Pedidos', $columns, $rows), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+        ]);
     }
 
     public function show(Order $order): View
@@ -260,7 +302,10 @@ class OrderController extends Controller
             'search' => trim((string) $request->query('search', '')),
             'pago' => trim((string) $request->query('pago', '')),
             'marca' => trim((string) $request->query('marca', '')),
-            'periodo' => in_array($request->query('periodo'), ['7', '30', 'mes'], true) ? $request->query('periodo') : '',
+            'periodo' => in_array($request->query('periodo'), ['hoy', 'ayer', '7', '30', 'mes'], true) ? $request->query('periodo') : '',
+            // Rango de fechas (días de Lima), para el listado y el Excel.
+            'desde' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('desde')) ? (string) $request->query('desde') : '',
+            'hasta' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('hasta')) ? (string) $request->query('hasta') : '',
             // Origen: '' todos, 'si' cualquier enlace de campaña, 'no' sin campaña, o el id de un enlace.
             'campana' => preg_match('/^(si|no|\d+)$/', (string) $request->query('campana', '')) ? (string) $request->query('campana') : '',
         ];
@@ -270,6 +315,8 @@ class OrderController extends Controller
     private function filteredOrders(array $filters): Collection
     {
         $periodStart = match ($filters['periodo']) {
+            'hoy' => now('America/Lima')->startOfDay()->utc(),
+            'ayer' => now('America/Lima')->subDay()->startOfDay()->utc(),
             '7' => now()->subDays(7),
             '30' => now()->subDays(30),
             'mes' => now('America/Lima')->startOfMonth()->utc(),
@@ -287,6 +334,9 @@ class OrderController extends Controller
                 ->orWhere('cliente_doc_identidad', 'like', "%{$filters['search']}%")))
             ->when($filters['pago'] !== '', fn ($query) => $query->where('metodo_pago_nombre', $filters['pago']))
             ->when($periodStart !== null, fn ($query) => $query->where('created_at', '>=', $periodStart))
+            ->when($filters['periodo'] === 'ayer', fn ($query) => $query->where('created_at', '<', now('America/Lima')->startOfDay()->utc()))
+            ->when($filters['desde'] !== '', fn ($query) => $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($filters['desde'], 'America/Lima')->startOfDay()->utc()))
+            ->when($filters['hasta'] !== '', fn ($query) => $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($filters['hasta'], 'America/Lima')->endOfDay()->utc()))
             ->when($filters['campana'] === 'si', fn ($query) => $query->whereNotNull('campaign_link_id'))
             ->when($filters['campana'] === 'no', fn ($query) => $query->whereNull('campaign_link_id'))
             ->when(ctype_digit($filters['campana']), fn ($query) => $query->where('campaign_link_id', (int) $filters['campana']))

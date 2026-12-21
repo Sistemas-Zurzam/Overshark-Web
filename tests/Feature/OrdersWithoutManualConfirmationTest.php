@@ -108,7 +108,8 @@ class OrdersWithoutManualConfirmationTest extends TestCase
         $this->assertGreaterThan(0, $order->tasks()->count(), 'la venta viaja a Livex');
 
         $this->admin()->get(route('admin.pedidos.index', ['tab' => 'preparacion']))->assertSee('OS-5')->assertSee('En preparación');
-        $this->admin()->get(route('admin.pedidos.index', ['tab' => 'preparacion']))->assertDontSee('Pendiente de pago');
+        // «Pendiente de pago» ahora es una pestaña: el pedido no está en ella.
+        $this->admin()->get(route('admin.pedidos.index', ['tab' => 'pendiente']))->assertDontSee('OS-5');
         // No cuenta como venta cobrada: el dinero se recibe al entregar.
         $this->assertNotContains(Checkout::STATUS_COD, OrderPayments::PAID_STATUSES);
     }

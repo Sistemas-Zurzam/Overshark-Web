@@ -17,7 +17,7 @@
             <div class="flex shrink-0 items-center gap-3">
                 <a href="{{ route('admin.pedidos.export', request()->query()) }}" class="flex items-center gap-2 border border-admin-border-strong bg-admin-surface px-5 py-3 text-xs font-extrabold uppercase tracking-[1px] text-admin-text">
                     <img src="{{ asset('images/admin/icon-download.svg') }}" class="size-4" alt="">
-                    Exportar
+                    Exportar Excel
                 </a>
                 <a href="{{ route('admin.pedidos.index') }}" class="flex items-center gap-2 bg-admin-navy px-5 py-3 text-xs font-extrabold uppercase tracking-[1px] text-white">
                     <img src="{{ asset('images/admin/icon-plus-white.svg') }}" class="size-4" alt="">
@@ -59,7 +59,7 @@
                 @endforeach
             </div>
 
-            <form action="{{ route('admin.pedidos.index') }}" method="GET" class="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center">
+            <form action="{{ route('admin.pedidos.index') }}" method="GET" class="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:flex-wrap lg:items-center">
                 @if ($tab !== '')
                     <input type="hidden" name="tab" value="{{ $tab }}">
                 @endif
@@ -83,10 +83,18 @@
                 </select>
                 <select name="periodo" onchange="this.form.submit()" class="h-10 w-full shrink-0 rounded-sm border border-admin-border-strong bg-admin-surface px-3 text-sm font-medium text-admin-text-muted outline-none lg:w-45">
                     <option value="">Período: todos</option>
+                    <option value="hoy" @selected($filters['periodo'] === 'hoy')>Hoy</option>
+                    <option value="ayer" @selected($filters['periodo'] === 'ayer')>Ayer</option>
                     <option value="7" @selected($filters['periodo'] === '7')>Últimos 7 días</option>
                     <option value="30" @selected($filters['periodo'] === '30')>Últimos 30 días</option>
                     <option value="mes" @selected($filters['periodo'] === 'mes')>Este mes</option>
                 </select>
+                <label class="flex h-10 shrink-0 items-center gap-1.5 rounded-sm border border-admin-border-strong bg-admin-surface px-2 text-xs font-bold text-admin-text-muted">Desde
+                    <input type="date" name="desde" value="{{ $filters['desde'] }}" onchange="this.form.submit()" class="bg-transparent text-sm font-medium text-admin-text outline-none">
+                </label>
+                <label class="flex h-10 shrink-0 items-center gap-1.5 rounded-sm border border-admin-border-strong bg-admin-surface px-2 text-xs font-bold text-admin-text-muted">Hasta
+                    <input type="date" name="hasta" value="{{ $filters['hasta'] }}" onchange="this.form.submit()" class="bg-transparent text-sm font-medium text-admin-text outline-none">
+                </label>
                 <select name="campana" onchange="this.form.submit()" aria-label="Origen del pedido" class="h-10 w-full shrink-0 rounded-sm border border-admin-border-strong bg-admin-surface px-3 text-sm font-medium text-admin-text-muted outline-none lg:w-45">
                     <option value="">Campaña: todas</option>
                     <option value="si" @selected($filters['campana'] === 'si')>Solo de campaña</option>

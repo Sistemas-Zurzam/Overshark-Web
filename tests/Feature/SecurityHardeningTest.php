@@ -25,6 +25,7 @@ use Tests\TestCase;
 /** Endurecimiento de seguridad previo a producción (auditoría). */
 class SecurityHardeningTest extends TestCase
 {
+    use \Tests\Support\ReadsXlsx;
     use RefreshDatabase;
 
     private function admin(?User $user = null): static
@@ -259,9 +260,10 @@ class SecurityHardeningTest extends TestCase
             'claim_type' => 'reclamo', 'expected_solution' => 'x', 'claim_description' => 'y',
         ]);
 
-        $orders = $this->admin()->get(route('admin.pedidos.export'))->assertOk()->streamedContent();
-        $this->assertStringContainsString("'=cmd|calc", $orders);
-        $this->assertStringNotContainsString(',=cmd|calc', $orders);
+        // Excel: el texto va como texto (inlineStr), nunca como fórmula.
+        $orders = $this->xlsxSheet($this->admin()->get(route('admin.pedidos.export'))->assertOk()->getContent());
+        $this->assertStringContainsString('<t xml:space="preserve">=cmd|calc</t>', $orders);
+        $this->assertStringNotContainsString('<f>', $orders);
 
         $claims = $this->admin()->get(route('admin.reclamos.export'))->assertOk()->streamedContent();
         $this->assertStringContainsString("'@SUM(1+1)", $claims);
