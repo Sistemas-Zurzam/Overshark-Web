@@ -242,7 +242,7 @@
                 <li><code class="font-mono text-xs">GET /ping</code> · prueba la clave</li>
                 <li><code class="font-mono text-xs">GET /products</code> · catálogo con variantes y stock (<code class="font-mono text-xs">q</code>, <code class="font-mono text-xs">updated_since</code>, <code class="font-mono text-xs">in_stock=1</code>, <code class="font-mono text-xs">page</code>, <code class="font-mono text-xs">per_page</code>) · catalog.read</li>
                 <li><code class="font-mono text-xs">GET /products/{id}</code> · un producto · catalog.read</li>
-                <li><code class="font-mono text-xs">GET /orders</code> · pedidos confirmados (<code class="font-mono text-xs">status</code>, <code class="font-mono text-xs">from</code>, <code class="font-mono text-xs">to</code>, <code class="font-mono text-xs">updated_since</code>) · orders.read</li>
+                <li><code class="font-mono text-xs">GET /orders</code> · pedidos confirmados (<code class="font-mono text-xs">status</code>: all, pending_payment o un estado; <code class="font-mono text-xs">from</code>, <code class="font-mono text-xs">to</code>, <code class="font-mono text-xs">updated_since</code>) · orders.read</li>
                 <li><code class="font-mono text-xs">GET /orders/{id}</code> · un pedido · orders.read</li>
                 <li><code class="font-mono text-xs">PATCH /orders/{id}/status</code> · <code class="font-mono text-xs">{"status": "Enviado"}</code>, Entregado o Cancelado · orders.write</li>
             </ul>

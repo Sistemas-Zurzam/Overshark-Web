@@ -14,7 +14,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * Pedidos de la tienda para sistemas externos. GET /api/v1/orders lista por defecto los confirmados (pagados,
- * contraentrega, enviados, entregados); status=all incluye los que esperan pago y los anulados.
+ * contraentrega, enviados, entregados); status=all incluye los que esperan pago y los anulados, y
+ * status=pending_payment trae solo los que esperan pago (la pestaña «Pendiente de pago» del panel): con ellos el
+ * CRM arma la difusión de WhatsApp que les recuerda pagar.
  */
 class OrderController extends Controller
 {
@@ -23,6 +25,9 @@ class OrderController extends Controller
 
     /** Alias en inglés aceptados por PATCH /status. */
     private const STATUS_ALIASES = ['shipped' => 'Enviado', 'delivered' => 'Entregado', 'cancelled' => Checkout::STATUS_CANCELLED];
+
+    /** Grupos de estados que GET /orders acepta como status. */
+    private const STATUS_GROUPS = ['pending_payment' => [Checkout::STATUS_PENDING, Checkout::STATUS_AWAITING_QR]];
 
     public function index(Request $request): JsonResponse
     {
@@ -35,11 +40,15 @@ class OrderController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $status = $filters['status'] ?? null;
+        $statuses = match (true) {
+            $status === null => self::CONFIRMED,
+            $status === 'all' => null,
+            default => self::STATUS_GROUPS[$status] ?? [self::STATUS_ALIASES[$status] ?? $status],
+        };
 
         $orders = Order::query()
             ->with(['statusOrder', 'distrito.provincia.departamento', 'cliente.tipoDocumento'])
-            ->when($status === null, fn (Builder $query) => $query->whereHas('statusOrder', fn ($inner) => $inner->whereIn('name', self::CONFIRMED)))
-            ->when($status !== null && $status !== 'all', fn (Builder $query) => $query->whereHas('statusOrder', fn ($inner) => $inner->where('name', self::STATUS_ALIASES[$status] ?? $status)))
+            ->when($statuses !== null, fn (Builder $query) => $query->whereHas('statusOrder', fn ($inner) => $inner->whereIn('name', $statuses)))
             ->when(filled($filters['from'] ?? null), fn (Builder $query) => $query->where('created_at', '>=', Carbon::parse($filters['from'])->startOfDay()))
             ->when(filled($filters['to'] ?? null), fn (Builder $query) => $query->where('created_at', '<=', Carbon::parse($filters['to'])->endOfDay()))
             ->when(filled($filters['updated_since'] ?? null), fn (Builder $query) => $query->where('updated_at', '>=', Carbon::parse($filters['updated_since'])))

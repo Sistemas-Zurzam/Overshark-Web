@@ -102,6 +102,14 @@ class IntegrationsTest extends TestCase
             ->assertJsonPath('data.0.totals.total', 95)
             ->assertJsonPath('data.0.items.0.quantity', 2);
         $this->getJson('/api/v1/orders?status=all', $read)->assertJsonCount(2, 'data');
+        // pending_payment: la pestaña «Pendiente de pago» (sin confirmar y esperando el QR), sin los anulados.
+        $pending = $this->order(Checkout::STATUS_PENDING, ['cliente_cel' => '912345678']);
+        $this->order(Checkout::STATUS_CANCELLED);
+        $this->getJson('/api/v1/orders?status=pending_payment', $read)->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $awaiting->id)
+            ->assertJsonPath('data.1.id', $pending->id)
+            ->assertJsonPath('data.1.customer.phone', '912345678');
+        $this->getJson('/api/v1/orders?status=shipped', $read)->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/orders/'.$paid->id, $read)->assertOk()->assertJsonPath('data.status', Checkout::STATUS_PAID);
         $this->patchJson('/api/v1/orders/'.$paid->id.'/status', ['status' => 'Enviado'], $read)->assertStatus(403);
 
