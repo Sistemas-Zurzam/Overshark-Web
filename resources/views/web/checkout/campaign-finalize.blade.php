@@ -67,6 +67,9 @@
             @if ($picks !== '')
                 <p class="ckf-muted" style="font-size:12px;line-height:1.4">{{ $picks }}</p>
             @endif
+            @if (session('gift_notice'))
+                <p class="ckf-alert" role="status">{{ session('gift_notice') }}</p>
+            @endif
             @foreach ($priceChanges as $change)
                 <p class="ckf-alert" role="status">{{ $change }}</p>
             @endforeach

@@ -21,6 +21,15 @@ Artisan::command('pedidos:vencer-qr', function () {
 
 Schedule::command('pedidos:vencer-qr')->everyMinute()->withoutOverlapping();
 
+// Pedidos de campaña sin pagar → Clientes Ecommerce del CRM con su enlace de regalo; los que compraron, como converted
+// (App\Services\Crm\CrmEcommerce). Solo con CRM_SEND_CUSTOMERS=true.
+Artisan::command('crm:clientes-ecommerce', function () {
+    $sent = \App\Services\Crm\CrmEcommerce::sync();
+    $this->info("{$sent['open']} pedidos sin pagar y {$sent['converted']} compras avisados al CRM.");
+})->purpose('Avisa a Clientes Ecommerce del CRM los pedidos de campaña sin pagar');
+
+Schedule::command('crm:clientes-ecommerce')->everyFiveMinutes()->withoutOverlapping();
+
 // Borra de la base los productos de empresas que la tienda no vende (BOX PRIME). La sincronización con Zazu ya lo hace;
 // este comando sirve para limpiar de una vez sin esperar la sincronización (p. ej. al desplegar).
 Artisan::command('productos:quitar-empresas-ajenas', function () {

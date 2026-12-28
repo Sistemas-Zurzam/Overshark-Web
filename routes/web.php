@@ -117,6 +117,25 @@ Route::post('/c/regalo', function (Request $request) {
     return response()->json(['ok' => true, 'seconds' => \App\Support\CampaignRemate::giftSecondsLeft(), 'size' => \App\Support\CampaignRemate::giftSize()]);
 })->name('web.campaign.gift');
 
+// Regalo por terminar la compra (App\Services\Orders\GiftRecovery): enlace que el CRM manda por WhatsApp al pedido de
+// campaña que quedó sin pagar. Vuelve a «Finaliza tu pedido» con sus prendas y el polo de regalo asegurado.
+Route::get('/r/{token}', function (string $token) {
+    $order = Order::query()->with('statusOrder')->where('regalo_token', $token)->firstOrFail();
+    $reason = \App\Services\Orders\GiftRecovery::reason($order);
+    if ($reason === 'ya está pagado' || $reason === 'la clienta ya compró después') {
+        return redirect()->route('web.home')->with('status', 'Tu compra ya está confirmada. ¡Gracias por elegir Overshark!');
+    }
+    if ($reason !== null) {
+        return redirect()->route('web.home')->with('status', 'Esta promoción ya terminó, pero tenemos más prendas esperándote.');
+    }
+
+    $gift = \App\Services\Orders\GiftRecovery::open($order);
+
+    return redirect()->route('web.checkout.personal')->with('gift_notice', $gift
+        ? '🎁 Tu polo de regalo ya está en tu pedido. Termina tu compra y es tuyo.'
+        : 'Volvimos a poner tus prendas. El polo de regalo se agotó, pero tu pedido te espera.');
+})->where('token', '[A-Za-z0-9]+')->middleware('throttle:30,1')->name('web.orders.gift');
+
 // Remate de la campaña (página de datos): reemplaza sus líneas del carrito con lo que eligió la clienta.
 Route::post('/c/remate', function (Request $request) {
     $error = \App\Support\CampaignRemate::apply((array) $request->input('items', []));

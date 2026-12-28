@@ -98,6 +98,10 @@ return [
         'base_url' => env('CRM_BASE_URL'),
         'api_key' => env('CRM_API_KEY'),
         'timeout' => (int) env('CRM_TIMEOUT', 30),
+        // Pedidos de campaña sin pagar → Clientes Ecommerce del CRM, con su enlace de regalo (App\Services\Crm\CrmEcommerce).
+        // La clave API necesita además el permiso ecommerce.write.
+        'send_customers' => (bool) env('CRM_SEND_CUSTOMERS', false),
+        'customers_brand' => env('CRM_CUSTOMERS_BRAND', 'Overshark'),
     ],
 
 
