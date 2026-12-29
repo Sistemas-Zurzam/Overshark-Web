@@ -116,13 +116,14 @@ class OrderEmailTest extends TestCase
         Mail::assertSentCount(1);
     }
 
-    public function test_a_paid_warehouse_pickup_email_says_it_will_be_ready_to_pick_up(): void
+    public function test_a_paid_warehouse_pickup_email_says_when_it_can_be_picked_up(): void
     {
         $order = $this->buy(['delivery' => 'almacen', 'distrito_id' => null, 'address' => '']);
 
         $mail = new OrderPaidMail($order->refresh());
         $mail->assertSeeInHtml('Recojo en almacén');
-        $mail->assertSeeInHtml('listo para recoger');
+        $mail->assertSeeInHtml('Puedes recogerlo desde el siguiente día hábil, de lunes a sábado de 10 a. m. a 5 p. m.');
+        $mail->assertDontSeeInHtml('Te avisaremos por WhatsApp');
     }
 
     public function test_the_email_goes_through_the_queue_and_checkout_does_not_wait_for_it(): void

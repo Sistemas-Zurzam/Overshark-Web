@@ -69,6 +69,17 @@ class Shipping
         return trim((string) config('services.storefront.pickup_address', ''));
     }
 
+    /**
+     * Cuándo y cómo recoger en el almacén (no se avisa por WhatsApp): desde el día hábil siguiente, en el horario de
+     * STOREFRONT_PICKUP_HOURS.
+     */
+    public static function pickupNote(): string
+    {
+        $hours = trim((string) config('services.storefront.pickup_hours', ''));
+
+        return 'Puedes recogerlo desde el siguiente día hábil'.($hours !== '' ? ', '.$hours : '').'. Muestra tu número de pedido y tu DNI.';
+    }
+
     /** Texto de la entrega elegida, para el pago, la confirmación y el admin. */
     public static function deliveryLabel(?string $delivery, ?string $agency = null, ?string $address = null): string
     {

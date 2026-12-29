@@ -32,7 +32,7 @@
     };
     $deliveryDetail = match ($order->entrega) {
         'agencia' => (string) $order->agencia,
-        \App\Support\Shipping::PICKUP => trim(\App\Support\Shipping::pickupAddress().' · Te avisamos por WhatsApp cuando esté listo para recoger.', ' ·'),
+        \App\Support\Shipping::PICKUP => trim(\App\Support\Shipping::pickupAddress().' · '.\App\Support\Shipping::pickupNote(), ' ·'),
         default => (string) $order->direccion,
     };
 @endphp

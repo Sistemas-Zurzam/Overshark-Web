@@ -64,7 +64,7 @@
                     <td style="padding:22px 28px 0;">
                         <p style="margin:0 0 6px;font-size:13px;font-weight:bold;letter-spacing:.5px;color:#65717c;">ENTREGA</p>
                         <p style="margin:0;font-size:14px;line-height:1.5;">{{ $delivery }}</p>
-                        <p style="margin:6px 0 0;font-size:13px;color:#65717c;">{{ $order->entrega === \App\Support\Shipping::PICKUP ? 'Te avisaremos por WhatsApp cuando tu pedido esté listo para recoger.' : 'Te escribiremos por WhatsApp para coordinar la entrega.' }}</p>
+                        <p style="margin:6px 0 0;font-size:13px;color:#65717c;">{{ $order->entrega === \App\Support\Shipping::PICKUP ? \App\Support\Shipping::pickupNote() : 'Te escribiremos por WhatsApp para coordinar la entrega.' }}</p>
                     </td>
                 </tr>
 

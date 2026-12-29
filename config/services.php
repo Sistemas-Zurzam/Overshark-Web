@@ -115,6 +115,8 @@ return [
         'shipping_agency' => (float) env('STOREFRONT_SHIPPING_AGENCY', 14),
         // Dirección y horario del almacén para "Recojo en almacén" (sin costo). Vacío = se coordina por WhatsApp.
         'pickup_address' => env('STOREFRONT_PICKUP_ADDRESS'),
+        // Horario de recojo en el almacén (correo de compra y página del pedido).
+        'pickup_hours' => env('STOREFRONT_PICKUP_HOURS', 'de lunes a sábado de 10 a. m. a 5 p. m.'),
         // Separo de los pedidos contraentrega (S/), pagado en el checkout con tarjeta (Izipay).
         // El recojo en almacén no lleva separo: se paga todo al recoger.
         'cod_deposit_home' => (float) env('STOREFRONT_COD_DEPOSIT_HOME', 15),
