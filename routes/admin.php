@@ -20,13 +20,6 @@ use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\ProductoController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
-use App\Models\Admin\Cliente;
-use App\Models\Admin\Order;
-use App\Models\Admin\Producto;
-use App\Models\Brand;
-use App\Models\ContactMessage;
-use App\Models\LibroReclamacion;
-use App\Services\Orders\OrderPayments;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [AuthController::class, 'create'])->name('login');
@@ -35,31 +28,7 @@ Route::get('/invitacion/{token}', [PasswordResetController::class, 'edit'])->mid
 Route::post('/invitacion', [PasswordResetController::class, 'update'])->middleware('throttle:10,1')->name('invite.update');
 
 Route::middleware('jwt.auth')->group(function () {
-    Route::get('/', function () {
-        $now = now();
-        $periodStart = $now->copy()->subDays(30);
-        $prevPeriodStart = $now->copy()->subDays(60);
-
-        $paidOrdersBetween = fn ($from, $to) => Order::query()->real()
-            ->whereBetween('created_at', [$from, $to])
-            ->whereHas('statusOrder', fn ($query) => $query->whereIn('name', OrderPayments::PAID_STATUSES));
-
-        return view('admin.dashboard', [
-            'ventas30' => (clone $paidOrdersBetween($periodStart, $now))->sum('pago_monto'),
-            'ventasPrev30' => (clone $paidOrdersBetween($prevPeriodStart, $periodStart))->sum('pago_monto'),
-            'pedidos30' => Order::query()->real()->whereBetween('created_at', [$periodStart, $now])->count(),
-            'pedidosPrev30' => Order::query()->real()->whereBetween('created_at', [$prevPeriodStart, $periodStart])->count(),
-            'clientesCount' => Cliente::query()->count(),
-            'cuentasWebCount' => \App\Models\CustomerAccount::query()->count(),
-            'productosCount' => Producto::query()->count(),
-            'marcasCount' => Brand::query()->active()->count(),
-            'reclamosPendientes' => LibroReclamacion::query()->whereNull('responded_at')->count(),
-            'productosPrecioCero' => Producto::query()->where('price', 0)->count(),
-            'productosSinMarca' => Producto::query()->where(fn ($query) => $query->whereNull('marca')->orWhere('marca', ''))->count(),
-            'mensajesPendientes' => ContactMessage::query()->whereNull('read_at')->count(),
-            'recentOrders' => Order::query()->with('statusOrder')->latest('id')->limit(6)->get(),
-        ]);
-    })->name('dashboard');
+    Route::get('/', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
     Route::get('/pedidos', [OrderController::class, 'index'])->name('pedidos.index');
     Route::get('/pedidos/exportar-csv', [OrderController::class, 'exportCsv'])->name('pedidos.export');
     Route::get('/pedidos/{order}', [OrderController::class, 'show'])->name('pedidos.show');

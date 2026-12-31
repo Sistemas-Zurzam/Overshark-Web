@@ -45,6 +45,9 @@ class BrandSales
 
     public const DELIVERIES = ['domicilio' => 'Delivery en Lima', 'agencia' => 'Agencia Shalom', 'almacen' => 'Recojo en almacén'];
 
+    /** Canal de venta: la tienda o un enlace de campaña (/c/{slug}). */
+    public const CHANNELS = ['tienda' => 'Tienda online', 'campana' => 'Enlaces de campaña'];
+
     public const SETTINGS_SLUG = 'ventas-marcas';
 
     /** Empresas de Zazu con su marca asignada (la guardada o la que corresponde por su nombre). */
@@ -63,6 +66,14 @@ class BrandSales
             ]);
     }
 
+    /** La compradora del pedido: su celular (9 últimos dígitos) o, sin él, su cliente. */
+    private static function buyer(Order $order): string
+    {
+        $phone = substr((string) preg_replace('/\D/', '', (string) $order->cliente_cel), -9);
+
+        return strlen($phone) === 9 ? 'cel:'.$phone : ($order->cliente_id ? 'cliente:'.$order->cliente_id : 'pedido:'.$order->id);
+    }
+
     public static function guess(string $company): string
     {
         $company = mb_strtoupper($company);
@@ -75,9 +86,11 @@ class BrandSales
     }
 
     /**
+     * $channel: solo los pedidos de la tienda o de un enlace de campaña (CHANNELS); null = todos.
+     *
      * @return array{brands: array, total: array, service: array, products: Collection, orders: int, days: Collection}
      */
-    public static function report(CarbonInterface $from, CarbonInterface $to, string $scope = 'confirmadas'): array
+    public static function report(CarbonInterface $from, CarbonInterface $to, string $scope = 'confirmadas', ?string $channel = null): array
     {
         $scope = isset(self::SCOPES[$scope]) ? $scope : 'confirmadas';
         $statuses = self::SCOPES[$scope]['statuses'];
@@ -85,8 +98,10 @@ class BrandSales
             ->whereBetween('created_at', [$from->copy()->utc(), $to->copy()->utc()])
             ->when($statuses, fn ($query) => $query->whereHas('statusOrder', fn ($status) => $status->whereIn('name', $statuses)))
             ->unless($statuses, fn ($query) => $query->whereDoesntHave('statusOrder', fn ($status) => $status->where('name', Checkout::STATUS_CANCELLED)))
+            ->when($channel === 'tienda', fn ($query) => $query->whereNull('campaign_link_id'))
+            ->when($channel === 'campana', fn ($query) => $query->whereNotNull('campaign_link_id'))
             ->orderBy('created_at')
-            ->get(['id', 'productos_json', 'precio_total', 'envio', 'entrega', 'created_at']);
+            ->get(['id', 'productos_json', 'precio_total', 'envio', 'entrega', 'created_at', 'cliente_id', 'cliente_cel']);
 
         // Variantes vendidas (empresa, marca y precio regular) de una sola vez.
         $variantIds = $orders->flatMap(fn (Order $order) => collect($order->productos_json ?? [])->flatMap(fn (array $line) => array_merge(
@@ -110,7 +125,8 @@ class BrandSales
             return $target === 'overshark' ? (GirlsHome::isGirls($variant->name, $variant->marca) ? 'girls' : 'overshark') : $target;
         };
 
-        $brands = collect(self::BRANDS)->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label, 'amount' => 0.0, 'units' => 0, 'orders' => []])->all();
+        $brands = collect(self::BRANDS)->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label, 'amount' => 0.0, 'units' => 0, 'orders' => [], 'buyers' => []])->all();
+        $buyers = [];
         $products = [];
         $service = collect(self::DELIVERIES)->map(fn (string $label, string $key) => ['label' => $label, 'amount' => 0.0, 'orders' => 0])->all();
         $days = [];
@@ -147,11 +163,14 @@ class BrandSales
             $net = max(0, (float) $order->precio_total - (float) $order->envio);
             $gross = array_sum(array_column($pieces, 3));
             $day = $order->created_at->timezone('America/Lima')->toDateString();
+            $buyer = self::buyer($order);
+            $buyers[$buyer] = true;
             foreach ($pieces as [$brand, $name, $qty, $amount]) {
                 $value = $gross > 0 ? $net * $amount / $gross : $net / max(1, count($pieces));
                 $brands[$brand]['amount'] += $value;
                 $brands[$brand]['units'] += $qty;
                 $brands[$brand]['orders'][$order->id] = true;
+                $brands[$brand]['buyers'][$buyer] = true;
                 $productKey = $brand.'|'.$name;
                 $products[$productKey] ??= ['brand' => $brand, 'name' => ProductName::title($name), 'units' => 0, 'amount' => 0.0, 'orders' => []];
                 $products[$productKey]['units'] += $qty;
@@ -172,6 +191,7 @@ class BrandSales
             'amount' => round($brand['amount'], 2),
             'units' => $brand['units'],
             'orders' => count($brand['orders']),
+            'buyers' => count($brand['buyers']),
             'average' => count($brand['orders']) ? round($brand['amount'] / count($brand['orders']), 2) : 0.0,
             'share' => $totalAmount > 0 ? round($brand['amount'] / $totalAmount * 100, 1) : 0.0,
         ])->values()->all();
@@ -183,6 +203,7 @@ class BrandSales
                 'amount' => round($totalAmount, 2),
                 'units' => array_sum(array_column($brands, 'units')),
                 'orders' => $orders->count(),
+                'buyers' => count($buyers),
                 'average' => $orders->count() ? round($totalAmount / $orders->count(), 2) : 0.0,
                 'revenue' => round($totalAmount + $serviceTotal, 2),
             ],

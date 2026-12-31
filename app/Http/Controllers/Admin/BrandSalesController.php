@@ -89,9 +89,19 @@ class BrandSalesController extends Controller
     /** @return array{0: string, 1: CarbonImmutable, 2: CarbonImmutable} */
     private function range(Request $request): array
     {
+        return self::rangeFor($request, 'mes');
+    }
+
+    /**
+     * Periodo elegido (?periodo=, y desde/hasta con «rango») en días de Lima. También lo usa el Dashboard.
+     *
+     * @return array{0: string, 1: CarbonImmutable, 2: CarbonImmutable}
+     */
+    public static function rangeFor(Request $request, string $default): array
+    {
         // Los días del reporte son los de Lima; BrandSales los pasa a UTC para consultar.
         $now = CarbonImmutable::now('America/Lima');
-        $period = array_key_exists((string) $request->query('periodo'), self::PERIODS) ? (string) $request->query('periodo') : 'mes';
+        $period = array_key_exists((string) $request->query('periodo'), self::PERIODS) ? (string) $request->query('periodo') : $default;
 
         [$from, $to] = match ($period) {
             'hoy' => [$now->startOfDay(), $now->endOfDay()],
@@ -99,14 +109,14 @@ class BrandSalesController extends Controller
             '30d' => [$now->subDays(29)->startOfDay(), $now->endOfDay()],
             'mes_anterior' => [$now->subMonthNoOverflow()->startOfMonth(), $now->subMonthNoOverflow()->endOfMonth()],
             'anio' => [$now->startOfYear(), $now->endOfDay()],
-            'rango' => [$this->date($request->query('desde'), $now->startOfMonth())->startOfDay(), $this->date($request->query('hasta'), $now)->endOfDay()],
+            'rango' => [self::date($request->query('desde'), $now->startOfMonth())->startOfDay(), self::date($request->query('hasta'), $now)->endOfDay()],
             default => [$now->startOfMonth(), $now->endOfDay()],
         };
 
         return [$period, $from->min($to), $to->max($from)];
     }
 
-    private function date(mixed $value, CarbonImmutable $fallback): CarbonImmutable
+    private static function date(mixed $value, CarbonImmutable $fallback): CarbonImmutable
     {
         try {
             return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? CarbonImmutable::parse($value, 'America/Lima') : $fallback;
