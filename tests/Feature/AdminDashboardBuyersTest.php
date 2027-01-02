@@ -50,6 +50,7 @@ class AdminDashboardBuyersTest extends TestCase
             ->assertSeeInOrder(['Ticket promedio', 'S/ 60.00'])
             ->assertSeeInOrder(['Compradores', '2'])
             ->assertSee('Overshark hombre')
+            ->assertDontSee('Zazu (distribución)')
             ->assertDontSee('S/ 1,179.00') // el que espera pago sale en pedidos recientes, no en las ventas
             ->assertSee('Pedidos recientes');
     }

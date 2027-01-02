@@ -79,7 +79,7 @@
                     <svg class="pointer-events-none absolute left-3 top-1/2 size-4.5 -translate-y-1/2 text-admin-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12 12 3h8v8l-9 9-8-8Z"/><circle cx="16" cy="8" r="1.5"/></svg>
                     <select name="marca" class="{{ $select }}">
                         <option value="">Todas las marcas</option>
-                        @foreach (BrandSales::BRANDS as $key => $name)
+                        @foreach (collect(BrandSales::BRANDS)->except('zazu') as $key => $name)
                             <option value="{{ $key }}" @selected($brand === $key)>{{ $name }}</option>
                         @endforeach
                     </select>

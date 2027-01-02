@@ -36,7 +36,9 @@ final class SalesDashboard
         return [
             'kpis' => self::kpis(self::figures($current, $brand), self::figures($previous, $brand)),
             'days' => self::days($current, $from, $to, $brand),
-            'brands' => collect($current['brands'])->values()->map(fn (array $row, int $i) => $row + ['color' => self::COLORS[$i] ?? '#c9ced6'])->all(),
+            // Zazu (distribución) no es una marca que se venda: solo aparece si por error se le asignó alguna prenda.
+            'brands' => collect($current['brands'])->values()->map(fn (array $row, int $i) => $row + ['color' => self::COLORS[$i] ?? '#c9ced6'])
+                ->reject(fn (array $row) => $row['key'] === 'zazu' && $row['amount'] <= 0)->values()->all(),
             'brandsTotal' => (float) $current['total']['amount'],
             'recent' => self::recent($channel),
         ];
